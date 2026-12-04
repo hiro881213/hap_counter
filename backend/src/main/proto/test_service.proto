@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package hapcounter.v1;
+
+option java_package = "com.example.hapcounter.grpc";
+option java_multiple_files = true;
+
+service TestService {
+  rpc GetTest(GetTestRequest) returns (GetTestResponse);
+}
+
+message GetTestRequest {}
+
+message GetTestResponse {
+  string message = 1;
+}

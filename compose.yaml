@@ -8,6 +8,7 @@ services:
     command: ["mvn", "spring-boot:run"]
     ports:
       - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
   frontend:
     image: node:24
     working_dir: /app

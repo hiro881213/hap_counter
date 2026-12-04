@@ -32,3 +32,19 @@ npm start
 ```
 
 [http://localhost:4200](http://localhost:4200) を開きます。Angular の開発サーバーが `/api/test` をポート 8080 の Spring Boot に転送します。
+
+
+## gRPC API
+
+API 契約は `backend/src/main/proto/test_service.proto` にあります。Maven がビルド時に Protobuf の型と gRPC のスタブを生成します。
+
+Spring Boot がポート 9090 で `hapcounter.v1.TestService/GetTest` を公開します。Angular が使う HTTP の `GET /api/test` は同じ RPC を呼び出して、その応答をテキストで返します。
+
+`grpcurl` がインストールされていれば、プロジェクトのルートから RPC を直接確認できます。
+
+```sh
+grpcurl -plaintext -import-path backend/src/main/proto -proto test_service.proto \
+  -d '{}' localhost:9090 hapcounter.v1.TestService/GetTest
+```
+
+レスポンスは `{"message":"TEST"}` です。
