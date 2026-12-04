@@ -1,7 +1,7 @@
 {
   "version": 1,
   "projects": {
-    "frontend": {
+    "admin-web": {
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
@@ -12,20 +12,18 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "outputPath": "dist/frontend"
+            "outputPath": "dist/admin-web"
           }
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "frontend:build",
-            "proxyConfig": "proxy.conf.cjs"
+            "buildTarget": "admin-web:build",
+            "proxyConfig": "proxy.conf.cjs",
+            "port": 4300
           }
         }
       }
     }
-  },
-  "cli": {
-    "analytics": "7bf6d215-981f-40e4-89ca-fc8cbe1ca5d5"
   }
 }

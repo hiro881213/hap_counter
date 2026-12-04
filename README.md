@@ -1,16 +1,16 @@
 # hap_counter
 
-Angular 22 の画面を開くと、Kotlin / Spring Boot の `GET /api/test` を呼び出し、レスポンス本文の `TEST` を表示します。
+`public` は公開画面の Angular モジュールです。Kotlin / Spring Boot の `GET /api/test` を呼び出し、`TEST` を表示します。`admin-web` は管理画面用の独立した Angular モジュールです。
 
 ## Docker で起動
 
 Docker Desktop を起動し、このディレクトリで実行します。
 
 ```sh
-docker compose up --build
+docker compose up --build --remove-orphans
 ```
 
-両方のサーバーが起動したら [http://localhost:4200](http://localhost:4200) を開きます。API 単体は `curl -i http://localhost:8080/api/test` で確認でき、HTTP 200 と `TEST` が返ります。
+起動後は[公開画面](http://localhost:4200)と[管理画面](http://localhost:4300)を開けます。API 単体は `curl -i http://localhost:8080/api/test` で確認でき、HTTP 200 と `TEST` が返ります。
 
 ## ローカルで起動
 
@@ -27,12 +27,20 @@ mvn spring-boot:run
 
 ```sh
 npm install --global npm@12.2.3
-cd frontend
-npm install
+cd public
+npm ci
 npm start
 ```
 
-[http://localhost:4200](http://localhost:4200) を開きます。Angular の開発サーバーが `/api/test` をポート 8080 の Spring Boot に転送します。
+管理画面を起動するには、別のターミナルでリポジトリのルートから実行します。
+
+```sh
+cd admin-web
+npm ci
+npm start
+```
+
+公開画面はポート 4200、管理画面はポート 4300 で起動します。どちらの Angular 開発サーバーも `/api` 以下のリクエストをポート 8080 の Spring Boot に転送します。
 
 ## OpenAPI
 

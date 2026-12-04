@@ -8,19 +8,33 @@ services:
     command: ["mvn", "spring-boot:run"]
     ports:
       - "127.0.0.1:8080:8080"
-  frontend:
-    build: ./frontend
+  public:
+    build: ./public
     working_dir: /app
     volumes:
-      - ./frontend:/app
+      - ./public:/app
       - node-modules:/app/node_modules
       - angular-cache:/app/.angular/cache
     environment:
       API_TARGET: http://backend:8080
-    command: ["sh", "-c", "npm install --no-package-lock && npm start -- --host 0.0.0.0"]
+    command: ["sh", "-c", "npm ci && npm start -- --host 0.0.0.0"]
     ports:
       - "127.0.0.1:4200:4200"
+  admin-web:
+    build: ./admin-web
+    working_dir: /app
+    volumes:
+      - ./admin-web:/app
+      - admin-node-modules:/app/node_modules
+      - admin-angular-cache:/app/.angular/cache
+    environment:
+      API_TARGET: http://backend:8080
+    command: ["sh", "-c", "npm ci && npm start -- --host 0.0.0.0"]
+    ports:
+      - "127.0.0.1:4300:4300"
 volumes:
   maven-cache:
   node-modules:
   angular-cache:
+  admin-node-modules:
+  admin-angular-cache:

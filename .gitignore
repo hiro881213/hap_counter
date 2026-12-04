@@ -1,4 +1,7 @@
-frontend/node_modules/
-frontend/.angular/
-frontend/dist/
-backend/target/
+/public/node_modules/
+/public/.angular/
+/public/dist/
+/admin-web/node_modules/
+/admin-web/.angular/
+/admin-web/dist/
+/backend/target/
