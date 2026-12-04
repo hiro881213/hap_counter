@@ -5,6 +5,7 @@ info:
 paths:
   /api/test:
     get:
+      tags: [Test]
       operationId: getTest
       summary: Returns the API test response
       responses:

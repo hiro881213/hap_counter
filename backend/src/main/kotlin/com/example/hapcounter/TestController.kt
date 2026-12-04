@@ -1,10 +1,10 @@
 package com.example.hapcounter
 
-import com.example.hapcounter.api.ApiApi
+import com.example.hapcounter.api.TestApi
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-class TestController : ApiApi {
+class TestController : TestApi {
     override fun getTest(): ResponseEntity<String> = ResponseEntity.ok("TEST")
 }

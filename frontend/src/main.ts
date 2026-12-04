@@ -1,12 +1,12 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 @Component({
   selector: 'app-root',
   template: '<main><p role="status">{{ message() }}</p></main>',
 })
-class AppComponent {
+class AppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   protected readonly message = signal('読み込み中…');
 
@@ -18,4 +18,6 @@ class AppComponent {
   }
 }
 
-bootstrapApplication(AppComponent).catch((error) => console.error(error));
+bootstrapApplication(AppComponent, {
+  providers: [provideHttpClient()],
+}).catch((error) => console.error(error));

@@ -49,6 +49,7 @@
                             <configOptions>
                                 <interfaceOnly>true</interfaceOnly>
                                 <skipDefaultInterface>true</skipDefaultInterface>
+                                <useTags>true</useTags>
                                 <useSpringBoot3>true</useSpringBoot3>
                                 <useBeanValidation>false</useBeanValidation>
                                 <openApiNullable>false</openApiNullable>
