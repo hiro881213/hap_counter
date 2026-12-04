@@ -1,0 +1,24 @@
+services:
+  backend:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+      - maven-cache:/root/.m2
+    command: ["mvn", "spring-boot:run"]
+    ports:
+      - "127.0.0.1:8080:8080"
+  frontend:
+    image: node:24
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - node-modules:/app/node_modules
+    environment:
+      API_TARGET: http://backend:8080
+    command: ["sh", "-c", "npm install --no-package-lock && npm start -- --host 0.0.0.0"]
+    ports:
+      - "127.0.0.1:4200:4200"
+volumes:
+  maven-cache:
+  node-modules:
