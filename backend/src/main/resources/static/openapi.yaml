@@ -1,0 +1,17 @@
+openapi: 3.0.3
+info:
+  title: Hap Counter API
+  version: 1.0.0
+paths:
+  /api/test:
+    get:
+      operationId: getTest
+      summary: Returns the API test response
+      responses:
+        '200':
+          description: Test response
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: TEST
