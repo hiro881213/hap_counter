@@ -2,7 +2,7 @@
   <header class="list-header">
     <h1>店舗一覧</h1>
     <div class="list-actions">
-      <button type="button" class="icon-button" aria-label="店舗を追加" (click)="openAddDialog(addBarDialog)">
+      <button type="button" class="icon-button" aria-label="店舗を追加" [disabled]="loading()" (click)="openAddDialog(addBarDialog)">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
           <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z" />
         </svg>
@@ -47,15 +47,25 @@
 
 <ng-template #addBarDialog>
   <h2 mat-dialog-title>店舗追加</h2>
-  <mat-dialog-content class="add-dialog-content">
-    <div class="store-name-field-wrap">
-      <mat-form-field class="store-name-field" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>店舗名</mat-label>
-        <input matInput maxlength="64" />
-      </mat-form-field>
-    </div>
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button type="button" mat-dialog-close>閉じる</button>
-  </mat-dialog-actions>
+  <form (submit)="saveBar($event)">
+    <mat-dialog-content class="add-dialog-content">
+      <div class="store-name-field-wrap">
+        <mat-form-field class="store-name-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>店舗名</mat-label>
+          <input matInput required #nameInput [value]="storeName()" [readonly]="saving()"
+            (input)="storeName.set(nameInput.value)" />
+          <mat-hint>64文字以内</mat-hint>
+        </mat-form-field>
+      </div>
+      @if (saveFailed()) {
+        <p role="alert">店舗を保存できませんでした。もう一度お試しください。</p>
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button type="button" mat-dialog-close [disabled]="saving()">閉じる</button>
+      <button mat-flat-button type="submit" [disabled]="saving() || !validStoreName()">
+        {{ saving() ? '保存中…' : '保存' }}
+      </button>
+    </mat-dialog-actions>
+  </form>
 </ng-template>

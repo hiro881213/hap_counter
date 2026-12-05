@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal, type OnInit, type TemplateRef } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
@@ -21,16 +21,48 @@ interface HappingBar {
 class AdminAppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
+  private addDialogRef?: MatDialogRef<unknown>;
   protected readonly bars = signal<readonly HappingBar[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly loading = computed(() => this.bars() === null && !this.loadFailed());
+  protected readonly storeName = signal('');
+  protected readonly saving = signal(false);
+  protected readonly saveFailed = signal(false);
+  protected readonly validStoreName = computed(() => {
+    const length = Array.from(this.storeName().trim()).length;
+    return length >= 1 && length <= 64;
+  });
 
   ngOnInit(): void {
     this.reloadBars();
   }
 
   protected openAddDialog(template: TemplateRef<unknown>): void {
-    this.dialog.open(template, { width: '22rem', maxWidth: 'calc(100vw - 2rem)' });
+    this.storeName.set('');
+    this.saveFailed.set(false);
+    this.addDialogRef = this.dialog.open(template, { width: '22rem', maxWidth: 'calc(100vw - 2rem)' });
+  }
+
+  protected saveBar(event: Event): void {
+    event.preventDefault();
+    const dialogRef = this.addDialogRef;
+    if (!dialogRef || this.saving() || !this.validStoreName()) return;
+
+    this.saving.set(true);
+    this.saveFailed.set(false);
+    dialogRef.disableClose = true;
+    this.http.post<HappingBar>('/api/admin/happing-bars', { name: this.storeName().trim() }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        dialogRef.close();
+        this.reloadBars();
+      },
+      error: () => {
+        this.saving.set(false);
+        dialogRef.disableClose = false;
+        this.saveFailed.set(true);
+      },
+    });
   }
 
   protected reloadBars(): void {

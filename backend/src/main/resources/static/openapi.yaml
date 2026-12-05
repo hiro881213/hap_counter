@@ -30,8 +30,35 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/HappingBarInfo'
+    post:
+      tags: [AdminHappingBars]
+      operationId: createHappingBar
+      summary: Creates a happing bar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateHappingBarRequest'
+      responses:
+        '201':
+          description: Created happing bar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HappingBarInfo'
+        '400':
+          description: Store name is missing, blank, or longer than 64 characters
 components:
   schemas:
+    CreateHappingBarRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
     HappingBarInfo:
       type: object
       required: [id, name]
