@@ -1,106 +1,57 @@
-@use '../../shared/list-loading';
+@use '../../shared/admin-list';
 
 :host {
-  display: block;
-  color: #182537;
+  --list-table-width: 56rem;
+  --list-heading-color: #1e3a5f;
+  --list-action-border: #c7daef;
+  --list-action-color: #1d5a97;
+  --list-action-hover: #eef6ff;
+  --list-action-focus: #1d5a97;
+  --list-line: #dbe5f1;
+  --list-muted: #475569;
+  --list-track-color: #d9eafd;
+  --list-header-background: #edf4fc;
+  --list-row-hover: #f3f8fe;
+  --list-ink: #182537;
+  --list-shadow-color: #244b7830;
 }
 
-main {
-  max-inline-size: 56rem;
-  margin-inline: auto;
-  padding: clamp(1rem, 5vw, 3rem);
-}
-
-.add-dialog-content {
-  padding-block-end: 0;
-}
-
-.store-name-field-wrap {
-  padding-block-start: 1rem;
-}
-
-.store-name-field {
-  inline-size: 100%;
+.store-id-column {
+  inline-size: 42%;
 }
 
 table {
   inline-size: 100%;
-  border-collapse: collapse;
-  font-size: 0.9375rem;
-  text-align: start;
-}
-
-th,
-td {
-  padding: 0.8rem;
-  border-block-end: 1px solid #dce3eb;
-  text-align: start;
-  overflow-wrap: anywhere;
-}
-
-th {
-  background: #eff3f8;
-}
-
-.store-cell {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  min-inline-size: 24rem;
 }
 
 .store-row {
   cursor: pointer;
 }
 
+.list-trash {
+  background: #fff0f2;
+  color: #b91c1c;
+}
+
 .store-name-button {
-  min-inline-size: 0;
+  max-inline-size: 100%;
   padding: 0;
   border: 0;
+  border-radius: 0.25rem;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: start;
   overflow-wrap: anywhere;
-  cursor: inherit;
-}
-
-.delete-button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  padding: 5px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: #fff;
-  color: #b91c1c;
   cursor: pointer;
 
+  &:hover {
+    text-decoration: underline;
+  }
+
   &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
+    outline: 2px solid var(--list-action-focus);
+    outline-offset: 3px;
   }
-}
-
-tbody tr:hover,
-tbody tr:focus-within {
-  background: #f0f9ff;
-}
-
-@media (hover: hover) {
-  .delete-button {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  tr:hover .delete-button,
-  tr:focus-within .delete-button {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-
-.identifier {
-  color: #475569;
-  font: 0.875rem ui-monospace, monospace;
 }

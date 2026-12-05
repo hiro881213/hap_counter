@@ -1,0 +1,79 @@
+@use '@angular/material' as mat;
+
+:host {
+  --editor-accent: #9f243c;
+  --editor-accent-soft: #fff0f2;
+  --editor-heading: #761d31;
+  --editor-label: #82384a;
+  --editor-label-disabled: #946f79;
+  --editor-border: #e8dce1;
+  --editor-outline: #aa979f;
+  --editor-tint: #fce5ea;
+  --editor-surface: #fff9fa;
+  --editor-gutter: clamp(1rem, 5vw, 1.75rem);
+
+  @include mat.theme-overrides((
+    primary: var(--editor-accent),
+    on-primary: #fff,
+    outline: var(--editor-outline),
+  ));
+
+  @include mat.form-field-overrides((
+    outlined-container-shape: 0.875rem,
+    outlined-label-text-color: var(--editor-label),
+    outlined-hover-label-text-color: var(--editor-heading),
+    outlined-focus-label-text-color: var(--editor-accent),
+    outlined-disabled-label-text-color: var(--editor-label-disabled),
+  ));
+}
+
+.editor-dialog-title {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 1.5rem var(--editor-gutter) 1.25rem;
+  background: radial-gradient(ellipse at top right, var(--editor-tint), transparent 75%), var(--editor-surface);
+  border-block-end: 1px solid var(--editor-border);
+  color: var(--editor-heading);
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.35;
+
+  &::before {
+    display: none;
+  }
+}
+
+.editor-dialog-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.editor-dialog-content.mat-mdc-dialog-content {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 1rem;
+  min-block-size: 0;
+  max-block-size: none;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 1.25rem var(--editor-gutter) 1.5rem;
+}
+
+.editor-dialog-actions {
+  flex-shrink: 0;
+  padding: 0.875rem var(--editor-gutter);
+  border-block-start: 1px solid var(--editor-border);
+  background: var(--editor-surface);
+
+  button {
+    inline-size: 5.5rem;
+    padding-inline: 0.5rem;
+  }
+}
+
+.editor-field {
+  inline-size: 100%;
+}

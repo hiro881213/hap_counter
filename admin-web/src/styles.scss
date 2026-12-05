@@ -27,7 +27,7 @@ body {
   inline-size: min(13rem, calc(100vw - 2rem));
 }
 
-.location-add-dialog {
+.admin-record-editor {
   @include mat.dialog-overrides((
     container-color: #fff,
     container-shape: 1.75rem,

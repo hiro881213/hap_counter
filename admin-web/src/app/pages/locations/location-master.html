@@ -3,24 +3,24 @@
     title="場所マスタ"
     addLabel="場所を追加"
     refreshLabel="場所マスタ一覧を更新"
-    [addDisabled]="busy()"
-    [refreshDisabled]="busy()"
+    [addDisabled]="list.busy()"
+    [refreshDisabled]="list.busy()"
     (add)="openAddDialog()"
-    (refresh)="reloadLocations()"
+    (refresh)="list.reload()"
   />
 
-  @if (updateError(); as message) {
-    <p class="location-status location-status-error location-update-error" role="alert">{{ message }}</p>
+  @if (list.updateError(); as message) {
+    <p class="list-status list-status-error list-update-error" role="alert">{{ message }}</p>
   }
-  @if (busy()) {
+  @if (list.busy()) {
     <div class="loading">
       <mat-progress-bar mode="indeterminate" aria-label="場所マスタを処理中" />
     </div>
-  } @else if (loadFailed()) {
-    <p class="location-status location-status-error" role="alert">場所マスタを取得できませんでした。</p>
-  } @else if (locations(); as entries) {
+  } @else if (list.loadFailed()) {
+    <p class="list-status list-status-error" role="alert">場所マスタを取得できませんでした。</p>
+  } @else if (list.records(); as entries) {
     @if (entries.length === 0) {
-      <p class="location-status" role="status">登録済みの場所はありません。</p>
+      <p class="list-status" role="status">登録済みの場所はありません。</p>
     } @else {
       <div class="table-scroll" tabindex="0" role="region" aria-label="場所マスタ一覧">
         <table aria-label="場所マスタ">
@@ -29,7 +29,7 @@
             <col class="location-name-column" span="3" />
             <col class="identifier-column" />
             <col class="timestamp-column" span="2" />
-            <col class="location-actions-column" />
+            <col class="list-actions-column" />
           </colgroup>
           <thead>
             <tr>
@@ -49,7 +49,7 @@
               @let expanded = expandedLocationIds().has(location.identifierId);
               @let level = row.node.level;
               <tr [class.expanded-row]="expanded">
-                <td class="location-id">
+                <td class="list-id">
                   <div class="location-identifier" [style.--level]="row.depth">
                     @if (row.node.children.length) {
                       <button type="button" class="location-toggle" [attr.aria-expanded]="expanded"
@@ -69,10 +69,10 @@
                 <td><span class="location-code">{{ location.identifier }}</span></td>
                 <td class="timestamp">{{ location.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
                 <td class="timestamp">{{ location.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
-                <td class="location-actions">
+                <td class="list-row-actions">
                   @if (row.node.children.length === 0) {
-                    <button type="button" class="location-trash" [attr.aria-label]="location.name + 'を削除'"
-                      (click)="openDeleteDialog(deleteLocationDialog, location)">
+                    <button type="button" class="list-trash" [attr.aria-label]="location.name + 'を削除'"
+                      (click)="openDeleteDialog(location)">
                       <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
                         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5-1-1h-5l-1 1H5v2h14V4z" />
                       </svg>
@@ -87,14 +87,3 @@
     }
   }
 </main>
-
-<ng-template #deleteLocationDialog let-location>
-  <h2 mat-dialog-title>場所を削除</h2>
-  <mat-dialog-content>
-    <p>「{{ location.name }}」を削除しますか？</p>
-  </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-button type="button" mat-dialog-close data-cancel-delete>キャンセル</button>
-    <button mat-flat-button type="button" [mat-dialog-close]="true">OK</button>
-  </mat-dialog-actions>
-</ng-template>

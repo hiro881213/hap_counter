@@ -1,67 +1,11 @@
 @use '@angular/material' as mat;
+@use '../../../shared/record-editor';
 
 :host {
-  --location-accent: #9f243c;
-  --location-accent-soft: #fff0f2;
-  --location-heading: #761d31;
-  --location-label: #82384a;
-  --location-label-disabled: #946f79;
-  --location-border: #e8dce1;
-  --location-gutter: clamp(1rem, 5vw, 1.75rem);
-
-  @include mat.theme-overrides((
-    primary: var(--location-accent),
-    on-primary: #fff,
-    outline: #aa979f,
-  ));
-
-  @include mat.form-field-overrides((
-    outlined-container-shape: 0.875rem,
-    outlined-label-text-color: var(--location-label),
-    outlined-hover-label-text-color: var(--location-heading),
-    outlined-focus-label-text-color: var(--location-accent),
-    outlined-disabled-label-text-color: var(--location-label-disabled),
-  ));
-
   @include mat.radio-overrides((
-    label-text-color: var(--location-label),
-    disabled-label-color: var(--location-label-disabled),
+    label-text-color: var(--editor-label),
+    disabled-label-color: var(--editor-label-disabled),
   ));
-}
-
-.location-dialog-title {
-  flex-shrink: 0;
-  margin: 0;
-  padding: 1.5rem var(--location-gutter) 1.25rem;
-  background: radial-gradient(ellipse at top right, #fce5ea, transparent 75%), #fff9fa;
-  border-block-end: 1px solid var(--location-border);
-  color: var(--location-heading);
-  font-size: 1.625rem;
-  font-weight: 700;
-  line-height: 1.35;
-
-  &::before {
-    display: none;
-  }
-}
-
-.location-dialog-form {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-block-size: 0;
-}
-
-.location-dialog-content.mat-mdc-dialog-content {
-  display: grid;
-  flex: 1;
-  align-content: start;
-  gap: 1rem;
-  min-block-size: 0;
-  max-block-size: none;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: 1.25rem var(--location-gutter) 1.5rem;
 }
 
 .location-type-field {
@@ -70,7 +14,7 @@
 }
 
 .location-type-label {
-  color: var(--location-heading);
+  color: var(--editor-heading);
   font-size: 0.875rem;
   font-weight: 650;
 }
@@ -86,7 +30,7 @@
     flex: 1 0 auto;
     min-block-size: 3rem;
     padding-inline: 0.375rem 0.625rem;
-    border: 1px solid var(--location-border);
+    border: 1px solid var(--editor-border);
     border-radius: 0.875rem;
     background: #fffafa;
 
@@ -95,8 +39,8 @@
     }
 
     &.mat-mdc-radio-checked {
-      border-color: var(--location-accent);
-      background: var(--location-accent-soft);
+      border-color: var(--editor-accent);
+      background: var(--editor-accent-soft);
     }
   }
 }
@@ -105,20 +49,4 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
   gap: 1rem;
-}
-
-.location-field {
-  inline-size: 100%;
-}
-
-.location-dialog-actions {
-  flex-shrink: 0;
-  padding: 0.875rem var(--location-gutter);
-  border-block-start: 1px solid var(--location-border);
-  background: #fff9fa;
-
-  button {
-    inline-size: 5.5rem;
-    padding-inline: 0.5rem;
-  }
 }

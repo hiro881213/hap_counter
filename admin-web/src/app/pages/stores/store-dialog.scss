@@ -1,0 +1,12 @@
+@use '../../shared/record-editor';
+
+:host {
+  --editor-accent: #1d5a97;
+  --editor-heading: #1e3a5f;
+  --editor-label: #36587d;
+  --editor-label-disabled: #637991;
+  --editor-border: #dbe5f1;
+  --editor-outline: #899cb2;
+  --editor-tint: #dceafb;
+  --editor-surface: #f6faff;
+}
