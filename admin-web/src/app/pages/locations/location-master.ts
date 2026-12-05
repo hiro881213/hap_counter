@@ -18,6 +18,16 @@ interface LocationInfo {
   readonly updatedAt: string;
 }
 
+interface LocationNode {
+  readonly location: LocationInfo;
+  readonly children: LocationNode[];
+}
+
+interface LocationRow {
+  readonly node: LocationNode;
+  readonly depth: number;
+}
+
 @Component({
   selector: 'app-location-master',
   imports: [DatePipe, MatProgressBarModule, ListHeaderComponent],
@@ -33,9 +43,59 @@ export class LocationMasterComponent implements OnInit {
     (location) => location.middleCategoryId == null && location.minorCategoryId == null,
   ) ?? null);
   protected readonly loading = computed(() => this.locations() === null && !this.loadFailed());
+  protected readonly expandedLocationIds = signal<ReadonlySet<string>>(new Set());
+  private readonly locationTree = computed(() => {
+    const nodes = (this.locations() ?? []).map((location): LocationNode => ({ location, children: [] }));
+    const regions = new Map<string, LocationNode>();
+    const prefectures = new Map<string, LocationNode>();
+    for (const node of nodes) {
+      const { majorCategoryId, middleCategoryId, minorCategoryId } = node.location;
+      if (minorCategoryId != null) continue;
+      if (middleCategoryId == null) {
+        regions.set(majorCategoryId, node);
+      } else {
+        prefectures.set(`${majorCategoryId}/${middleCategoryId}`, node);
+      }
+    }
+
+    const roots: LocationNode[] = [];
+    for (const node of nodes) {
+      const { majorCategoryId, middleCategoryId, minorCategoryId } = node.location;
+      let parent: LocationNode | undefined;
+      if (minorCategoryId != null) {
+        parent = prefectures.get(`${majorCategoryId}/${middleCategoryId}`);
+      } else if (middleCategoryId != null) {
+        parent = regions.get(majorCategoryId);
+      }
+      (parent?.children ?? roots).push(node);
+    }
+    return roots;
+  });
+  protected readonly visibleRows = computed(() => {
+    const expandedIds = this.expandedLocationIds();
+    function visibleNodes(nodes: readonly LocationNode[], depth: number): LocationRow[] {
+      return nodes.flatMap((node) => [
+        { node, depth },
+        ...(expandedIds.has(node.location.identifierId) ? visibleNodes(node.children, depth + 1) : []),
+      ]);
+    }
+    return visibleNodes(this.locationTree(), 0);
+  });
 
   ngOnInit(): void {
     this.reloadLocations();
+  }
+
+  protected toggleLocation(identifierId: string): void {
+    this.expandedLocationIds.update((expandedIds) => {
+      const next = new Set(expandedIds);
+      if (next.has(identifierId)) {
+        next.delete(identifierId);
+      } else {
+        next.add(identifierId);
+      }
+      return next;
+    });
   }
 
   protected openAddDialog(): void {

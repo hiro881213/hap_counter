@@ -28,7 +28,8 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
             SELECT identifier_id, major_category_id, middle_category_id, minor_category_id,
                    name, identifier, created_at, updated_at
             FROM location_master
-            ORDER BY name, identifier
+            ORDER BY major_category_id, middle_category_id NULLS FIRST, minor_category_id NULLS FIRST,
+                     name, identifier
             """.trimIndent(),
         ).query { row, _ -> locationInfo(row) }.list()
 

@@ -94,7 +94,7 @@ paths:
       summary: Lists location master records
       responses:
         '200':
-          description: Location master records ordered by name and identifier
+          description: Location master records ordered by major, middle, and minor category IDs, with parent records first
           content:
             application/json:
               schema:

@@ -16,6 +16,13 @@
     } @else {
       <div class="table-scroll" tabindex="0" role="region" aria-label="場所マスタ一覧">
         <table aria-label="場所マスタ">
+          <colgroup>
+            <col class="location-id-column" />
+            <col class="category-id-column" span="3" />
+            <col class="location-name-column" />
+            <col class="identifier-column" />
+            <col class="timestamp-column" span="2" />
+          </colgroup>
           <thead>
             <tr>
               <th scope="col">識別ID</th>
@@ -29,9 +36,24 @@
             </tr>
           </thead>
           <tbody>
-            @for (location of entries; track location.identifierId) {
+            @for (row of visibleRows(); track row.node.location.identifierId) {
+              @let location = row.node.location;
+              @let expanded = expandedLocationIds().has(location.identifierId);
               <tr>
-                <td class="identifier">{{ location.identifierId }}</td>
+                <td class="identifier">
+                  <div class="location-identifier" [style.--level]="row.depth">
+                    @if (row.node.children.length) {
+                      <button type="button" class="location-toggle" [attr.aria-expanded]="expanded"
+                        [attr.aria-label]="location.name + 'の下位分類を' + (expanded ? '閉じる' : '展開')"
+                        (click)="toggleLocation(location.identifierId)">
+                        <span aria-hidden="true">▶</span>
+                      </button>
+                    } @else {
+                      <span class="location-toggle-space" aria-hidden="true"></span>
+                    }
+                    <span>{{ location.identifierId }}</span>
+                  </div>
+                </td>
                 <td class="identifier">{{ location.majorCategoryId }}</td>
                 <td class="identifier">{{ location.middleCategoryId ?? '—' }}</td>
                 <td class="identifier">{{ location.minorCategoryId ?? '—' }}</td>
