@@ -1,6 +1,7 @@
 package com.example.hapcounter
 
 import com.example.hapcounter.api.AdminLocationsApi
+import com.example.hapcounter.api.model.CreateLocationPrefectureRequest
 import com.example.hapcounter.api.model.CreateLocationRegionRequest
 import com.example.hapcounter.api.model.LocationInfo
 import java.sql.ResultSet
@@ -8,6 +9,7 @@ import java.time.OffsetDateTime
 import java.util.UUID
 import javax.sql.DataSource
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.simple.JdbcClient
@@ -36,12 +38,7 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
     override fun createLocationRegion(request: CreateLocationRegionRequest): ResponseEntity<LocationInfo> {
         val name = request.name.orEmpty()
         val identifier = request.identifier.orEmpty()
-        if (name.isBlank() || name.codePointCount(0, name.length) > 64 || '\u0000' in name) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Location name must contain 1 to 64 characters")
-        }
-        if (!identifierPattern.matches(identifier)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifier must contain 1 to 32 ASCII letters")
-        }
+        validateLocationFields(name, identifier)
 
         val created = jdbc.sql(
             """
@@ -59,6 +56,49 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
 
         if (created.isEmpty) return ResponseEntity.status(HttpStatus.CONFLICT).build()
         return ResponseEntity.status(HttpStatus.CREATED).body(created.get())
+    }
+
+    override fun createLocationPrefecture(request: CreateLocationPrefectureRequest): ResponseEntity<LocationInfo> {
+        val majorCategoryId = request.majorCategoryId
+            ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required")
+        val name = request.name.orEmpty()
+        val identifier = request.identifier.orEmpty()
+        validateLocationFields(name, identifier)
+
+        val created = try {
+            jdbc.sql(
+                """
+                INSERT INTO location_master (major_category_id, middle_category_id, minor_category_id, name, identifier)
+                SELECT :majorCategoryId, :middleCategoryId, NULL, :name, :identifier
+                WHERE EXISTS (
+                    SELECT 1 FROM location_master
+                    WHERE major_category_id = :majorCategoryId
+                      AND middle_category_id IS NULL AND minor_category_id IS NULL
+                )
+                RETURNING identifier_id, major_category_id, middle_category_id, minor_category_id,
+                          name, identifier, created_at, updated_at
+                """.trimIndent(),
+            ).param("majorCategoryId", majorCategoryId)
+                .param("middleCategoryId", UUID.randomUUID())
+                .param("name", name)
+                .param("identifier", identifier)
+                .query { row, _ -> locationInfo(row) }
+                .optional()
+        } catch (_: DuplicateKeyException) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build()
+        }
+
+        if (created.isEmpty) return ResponseEntity.notFound().build()
+        return ResponseEntity.status(HttpStatus.CREATED).body(created.get())
+    }
+
+    private fun validateLocationFields(name: String, identifier: String) {
+        if (name.isBlank() || name.codePointCount(0, name.length) > 64 || '\u0000' in name) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Location name must contain 1 to 64 characters")
+        }
+        if (!identifierPattern.matches(identifier)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifier must contain 1 to 32 ASCII letters")
+        }
     }
 
     private fun locationInfo(row: ResultSet): LocationInfo = LocationInfo()

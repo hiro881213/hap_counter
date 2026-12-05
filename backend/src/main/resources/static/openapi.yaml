@@ -122,12 +122,49 @@ paths:
           description: Invalid name or identifier
         '409':
           description: Identifier is already registered
+  /api/admin/locations/prefectures:
+    post:
+      tags: [AdminLocations]
+      operationId: createLocationPrefecture
+      summary: Registers a prefecture under an existing region
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLocationPrefectureRequest'
+      responses:
+        '201':
+          description: Created prefecture
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationInfo'
+        '400':
+          description: Invalid region ID, name, or identifier
+        '404':
+          description: Region is not registered
+        '409':
+          description: Identifier is already registered
 components:
   schemas:
     CreateLocationRegionRequest:
       type: object
       required: [name, identifier]
       properties:
+        name:
+          type: string
+          description: Non-blank name of at most 64 characters
+        identifier:
+          type: string
+          pattern: '^[A-Za-z]{1,32}$'
+    CreateLocationPrefectureRequest:
+      type: object
+      required: [majorCategoryId, name, identifier]
+      properties:
+        majorCategoryId:
+          type: string
+          format: uuid
         name:
           type: string
           description: Non-blank name of at most 64 characters

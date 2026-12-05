@@ -4,7 +4,7 @@ import { Component, computed, inject, signal, type OnInit } from '@angular/core'
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ListHeaderComponent } from '../../shared/list-header/list-header';
-import { AddLocationDialogComponent } from './add-location-dialog';
+import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location-dialog';
 import { locationsUrl } from './locations-url';
 
 interface LocationInfo {
@@ -29,6 +29,9 @@ export class LocationMasterComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   protected readonly locations = signal<readonly LocationInfo[] | null>(null);
   protected readonly loadFailed = signal(false);
+  private readonly regions = computed(() => this.locations()?.filter(
+    (location) => location.middleCategoryId == null && location.minorCategoryId == null,
+  ) ?? null);
   protected readonly loading = computed(() => this.locations() === null && !this.loadFailed());
 
   ngOnInit(): void {
@@ -36,7 +39,8 @@ export class LocationMasterComponent implements OnInit {
   }
 
   protected openAddDialog(): void {
-    this.dialog.open<AddLocationDialogComponent, never, boolean>(AddLocationDialogComponent, {
+    this.dialog.open<AddLocationDialogComponent, AddLocationDialogData, boolean>(AddLocationDialogComponent, {
+      data: { regions: this.regions, loadFailed: this.loadFailed.asReadonly() },
       width: '32rem',
       maxWidth: 'calc(100vw - 2rem)',
     }).afterClosed().subscribe((saved) => {
