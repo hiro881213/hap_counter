@@ -1,28 +1,24 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, type OnInit } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { createAdminListState } from '../../shared/admin-list-state';
-import { confirmDelete } from '../../shared/delete-confirmation-dialog';
-import { ListHeaderComponent } from '../../shared/list-header/list-header';
+import { createAdminListState } from '../../shared/admin-list/admin-list-state';
+import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { StoreDialogComponent, type HappingBar } from './store-dialog';
 
 const happingBarsUrl = '/api/admin/happing-bars';
 
 @Component({
   selector: 'app-store-list',
-  imports: [MatProgressBarModule, ListHeaderComponent],
+  imports: [AdminListComponent, ListDeleteButtonComponent],
   templateUrl: './store-list.html',
   styleUrl: './store-list.scss',
 })
-export class StoreListComponent implements OnInit {
+export class StoreListComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly list = createAdminListState(() => this.http.get<readonly HappingBar[]>(happingBarsUrl));
-
-  ngOnInit(): void {
-    this.list.reload();
-  }
 
   protected openStoreDialog(bar?: HappingBar): void {
     this.dialog.open<StoreDialogComponent, HappingBar | null, string>(StoreDialogComponent, {

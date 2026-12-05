@@ -1,6 +1,14 @@
 import { type HttpErrorResponse } from '@angular/common/http';
-import { computed, signal } from '@angular/core';
+import { computed, signal, type Signal } from '@angular/core';
 import type { Observable } from 'rxjs';
+
+export interface AdminListViewState {
+  readonly records: Signal<readonly unknown[] | null>;
+  readonly loadFailed: Signal<boolean>;
+  readonly updateError: Signal<string | null>;
+  readonly busy: Signal<boolean>;
+  reload(): void;
+}
 
 export function createAdminListState<T>(load: () => Observable<readonly T[]>) {
   const records = signal<readonly T[] | null>(null);

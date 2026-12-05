@@ -1,0 +1,106 @@
+@use '@angular/material' as mat;
+
+:host {
+  @include mat.progress-bar-overrides((
+    active-indicator-color: var(--list-action-color),
+    track-color: var(--list-track-color),
+  ));
+}
+
+main {
+  max-inline-size: calc(var(--list-table-width) + 2px);
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+.table-scroll,
+.list-status {
+  border: 1px solid var(--list-line);
+  border-radius: 1.25rem;
+  background: #fff;
+  box-shadow: 0 10px 28px -14px var(--list-shadow-color);
+}
+
+.table-scroll {
+  overflow-x: auto;
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus);
+    outline-offset: 3px;
+  }
+}
+
+.list-status {
+  margin: 0;
+  padding: 1.75rem 1rem;
+  color: var(--list-muted);
+  text-align: center;
+}
+
+.list-status-error {
+  color: #761d31;
+  background: #fff8fa;
+}
+
+.list-update-error {
+  margin-block-end: 1rem;
+}
+
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  color: var(--list-heading-color, inherit);
+  font-size: clamp(1.5rem, 3.5vw, 1.875rem);
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.list-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--list-action-border, #7dd3fc);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--list-action-color, #0284c7);
+  cursor: pointer;
+
+  &:hover:enabled {
+    background: var(--list-action-hover, #f0f9ff);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus, #0369a1);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  mat-progress-bar {
+    inline-size: min(20rem, 80vw);
+  }
+}

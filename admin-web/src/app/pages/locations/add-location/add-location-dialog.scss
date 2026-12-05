@@ -1,5 +1,5 @@
 @use '@angular/material' as mat;
-@use '../../../shared/record-editor';
+@use '../../../shared/dialogs/record-editor';
 
 :host {
   @include mat.radio-overrides((

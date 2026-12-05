@@ -1,11 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal, type OnInit } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { createAdminListState } from '../../shared/admin-list-state';
-import { confirmDelete } from '../../shared/delete-confirmation-dialog';
-import { ListHeaderComponent } from '../../shared/list-header/list-header';
+import { createAdminListState } from '../../shared/admin-list/admin-list-state';
+import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from './location-hierarchy';
 import type { CreateLocationRequest, LocationInfo } from './location-model';
@@ -14,11 +14,11 @@ const locationsUrl = '/api/admin/locations';
 
 @Component({
   selector: 'app-location-master',
-  imports: [DatePipe, MatProgressBarModule, ListHeaderComponent],
+  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent],
   templateUrl: './location-master.html',
   styleUrl: './location-master.scss',
 })
-export class LocationMasterComponent implements OnInit {
+export class LocationMasterComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly list = createAdminListState(() => this.http.get<readonly LocationInfo[]>(locationsUrl));
@@ -29,10 +29,6 @@ export class LocationMasterComponent implements OnInit {
   protected readonly visibleRows = computed(() =>
     visibleLocationRows(this.hierarchy().roots, this.expandedLocationIds()),
   );
-
-  ngOnInit(): void {
-    this.list.reload();
-  }
 
   protected toggleLocation(identifierId: string): void {
     this.expandedLocationIds.update((expandedIds) => {

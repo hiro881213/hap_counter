@@ -1,6 +1,3 @@
-@use '@angular/material' as mat;
-@use 'list-loading';
-
 :host {
   --list-heading-color: #761d31;
   --list-action-border: #e8cbd3;
@@ -14,38 +11,6 @@
   --list-row-hover: #faf8f9;
   --list-ink: #332730;
   --list-shadow-color: #66223835;
-
-  @include mat.progress-bar-overrides((
-    active-indicator-color: var(--list-action-color),
-    track-color: var(--list-track-color),
-  ));
-}
-
-main {
-  max-inline-size: calc(var(--list-table-width) + 2px);
-  margin-inline: auto;
-  padding: clamp(1rem, 5vw, 3rem);
-}
-
-app-list-header {
-  display: block;
-}
-
-.table-scroll,
-.list-status {
-  border: 1px solid var(--list-line);
-  border-radius: 1.25rem;
-  background: #fff;
-  box-shadow: 0 10px 28px -14px var(--list-shadow-color);
-}
-
-.table-scroll {
-  overflow-x: auto;
-
-  &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
-    outline-offset: 3px;
-  }
 }
 
 table {
@@ -132,20 +97,4 @@ tbody tr:hover .list-trash,
     opacity: 1;
     pointer-events: auto;
   }
-}
-
-.list-status {
-  margin: 0;
-  padding: 1.75rem 1rem;
-  color: var(--list-muted);
-  text-align: center;
-}
-
-.list-status-error {
-  color: #761d31;
-  background: #fff8fa;
-}
-
-.list-update-error {
-  margin-block-end: 1rem;
 }
