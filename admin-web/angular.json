@@ -17,6 +17,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
+            "inlineStyleLanguage": "scss",
             "outputPath": "dist/admin-web",
             "styles": ["@angular/material/prebuilt-themes/azure-blue.css"]
           }

@@ -10,7 +10,7 @@ Docker Desktop を起動し、このディレクトリで実行します。
 docker compose up --build --remove-orphans
 ```
 
-起動後は[公開画面](http://localhost:4200)と[管理画面](http://localhost:4300)を開けます。API 単体は `curl -i http://localhost:8080/api/test` で確認でき、HTTP 200 と `TEST` が返ります。
+起動後は[公開画面](http://localhost:4200)と[管理ホーム](http://localhost:4300)を開けます。管理ホームの「店舗一覧」から店舗の管理画面に移動できます。API 単体は `curl -i http://localhost:8080/api/test` で確認でき、HTTP 200 と `TEST` が返ります。
 
 ## ローカルで起動
 
@@ -62,6 +62,14 @@ db/migration/ddl/
 ```
 
 DDL を追加するたびに、最後に使った SQL のバージョン番号を 1 つ増やします。ディレクトリが切り替わっても番号は通しです。適用済み SQL の変更は、新しい番号の SQL を追加して行います。Flyway は適用履歴を `flyway_schema_history` に記録します。
+
+場所マスタ `location_master` の登録日時・更新日時は `TIMESTAMPTZ` で保存します。日本時間の `yy/mm/dd hh:mm:ss` 形式で取得する場合は次のように指定します。
+
+```sql
+SELECT to_char(created_at AT TIME ZONE 'Asia/Tokyo', 'YY/MM/DD HH24:MI:SS') AS created_at,
+       to_char(updated_at AT TIME ZONE 'Asia/Tokyo', 'YY/MM/DD HH24:MI:SS') AS updated_at
+FROM location_master;
+```
 
 ## OpenAPI
 
