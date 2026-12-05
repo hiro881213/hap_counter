@@ -1,5 +1,6 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { Component, inject, signal, type OnInit } from '@angular/core';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { bootstrapApplication } from '@angular/platform-browser';
 
 interface HappingBar {
@@ -9,6 +10,7 @@ interface HappingBar {
 
 @Component({
   selector: 'app-root',
+  imports: [MatProgressBarModule],
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
 })

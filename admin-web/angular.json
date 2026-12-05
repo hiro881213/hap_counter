@@ -17,7 +17,8 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
-            "outputPath": "dist/admin-web"
+            "outputPath": "dist/admin-web",
+            "styles": ["@angular/material/prebuilt-themes/azure-blue.css"]
           }
         },
         "serve": {
