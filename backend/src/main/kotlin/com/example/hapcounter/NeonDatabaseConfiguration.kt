@@ -2,6 +2,7 @@ package com.example.hapcounter
 
 import java.net.URI
 import javax.sql.DataSource
+import org.flywaydb.core.Flyway
 import org.postgresql.ds.PGSimpleDataSource
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
@@ -15,17 +16,28 @@ import org.springframework.jdbc.core.simple.JdbcClient
 @ConditionalOnProperty(name = ["DATABASE_URL"])
 class NeonDatabaseConfiguration {
     @Bean
-    fun neonDataSource(@Value("\${DATABASE_URL}") databaseUrl: String): DataSource {
+    fun neonDataSource(@Value("\${DATABASE_URL}") databaseUrl: String): DataSource =
+        postgresDataSource(databaseUrl)
+
+    @Bean(initMethod = "migrate")
+    fun flyway(@Value("\${DATABASE_URL_UNPOOLED}") databaseUrl: String): Flyway =
+        Flyway.configure()
+            .dataSource(postgresDataSource(databaseUrl))
+            .locations("classpath:db/migration/ddl")
+            .validateMigrationNaming(true)
+            .load()
+
+    private fun postgresDataSource(databaseUrl: String): DataSource {
         val uri = try {
             URI(databaseUrl)
         } catch (_: java.net.URISyntaxException) {
-            throw IllegalArgumentException("DATABASE_URL must be a valid PostgreSQL URI")
+            throw IllegalArgumentException("The database URL must be a valid PostgreSQL URI")
         }
         val credentials = uri.userInfo?.split(':', limit = 2)
         val database = uri.path?.removePrefix("/")
         require(uri.scheme in setOf("postgresql", "postgres") && uri.host != null &&
             credentials?.size == 2 && credentials.all { it.isNotEmpty() } && !database.isNullOrBlank()
-        ) { "DATABASE_URL must include a PostgreSQL host, database, username, and password" }
+        ) { "The database URL must include a PostgreSQL host, database, username, and password" }
 
         return PGSimpleDataSource().apply {
             setServerNames(arrayOf(uri.host))

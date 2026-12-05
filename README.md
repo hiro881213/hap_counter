@@ -44,9 +44,24 @@ npm start
 
 ## Neon の開発用 PostgreSQL
 
-リポジトリのルートで `neon init` を使って開発用プロジェクトを紐づけ、`neon deploy` で接続情報を取得します。Docker Compose はバックエンドに `.env.local` または `.env` の設定を読み込みます。Docker を使わずに起動する場合は、バックエンドの実行環境に `DATABASE_URL` を設定します。
+リポジトリのルートで `neon init` を使って開発用プロジェクトを紐づけ、`neon deploy` で接続情報を取得します。Docker Compose はバックエンドに `.env.local` または `.env` の設定を読み込みます。Docker を使わずに起動する場合は、バックエンドの実行環境に `DATABASE_URL` と `DATABASE_URL_UNPOOLED` を設定します。
 
-`DATABASE_URL` が設定されている場合、Spring Boot は起動時に PostgreSQL へ TLS で接続し、`SELECT 1` で疎通を確認します。接続情報を設定せずに起動することもできます。
+DB 接続を有効にすると、起動時に Flyway が `DATABASE_URL_UNPOOLED` の直接接続で DDL を適用します。その後、アプリは `DATABASE_URL` の接続を `SELECT 1` で確認します。両方の URL に同じ DB を指定してください。DB を使わずに起動する場合は `DATABASE_URL` を設定せずに起動できます。
+
+## DDL マイグレーション
+
+SQL は `backend/src/main/resources/db/migration/ddl/` に置きます。`V1_50` に V1〜V50、`V51_100` に V51〜V100 を格納します。
+
+```text
+db/migration/ddl/
+├── V1_50/
+│   ├── V1__create_example.sql
+│   └── V2__add_example_column.sql
+└── V51_100/
+    └── V51__create_another_example.sql
+```
+
+DDL を追加するたびに、最後に使った SQL のバージョン番号を 1 つ増やします。ディレクトリが切り替わっても番号は通しです。適用済み SQL の変更は、新しい番号の SQL を追加して行います。Flyway は適用履歴を `flyway_schema_history` に記録します。
 
 ## OpenAPI
 
