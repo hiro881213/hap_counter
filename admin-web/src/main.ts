@@ -13,6 +13,7 @@ import { StoreListComponent } from './store-list';
       <h1>管理ホーム</h1>
       <nav aria-label="管理メニュー">
         <a mat-stroked-button routerLink="/stores">店舗一覧</a>
+        <a mat-stroked-button routerLink="/locations">場所マスタ</a>
       </nav>
     </main>
   `,
@@ -27,9 +28,33 @@ import { StoreListComponent } from './store-list';
       margin: 0 0 1.25rem;
       font-size: 1.75rem;
     }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
   `,
 })
 class AdminHomeComponent {}
+
+@Component({
+  selector: 'app-location-master',
+  template: '<main><h1>場所マスタ</h1></main>',
+  styles: `
+    main {
+      max-inline-size: 56rem;
+      margin-inline: auto;
+      padding: clamp(1rem, 5vw, 3rem);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.75rem;
+    }
+  `,
+})
+class LocationMasterComponent {}
 
 @Component({
   selector: 'app-root',
@@ -58,6 +83,7 @@ class AdminAppComponent {}
 const routes: Routes = [
   { path: '', pathMatch: 'full', component: AdminHomeComponent, title: 'hap_counter 管理ホーム' },
   { path: 'stores', component: StoreListComponent, title: '店舗一覧 | hap_counter 管理' },
+  { path: 'locations', component: LocationMasterComponent, title: '場所マスタ | hap_counter 管理' },
 ];
 
 bootstrapApplication(AdminAppComponent, {
