@@ -5,3 +5,7 @@
 /admin-web/.angular/
 /admin-web/dist/
 /backend/target/
+/.env
+/.env.local
+.neon
+node_modules/

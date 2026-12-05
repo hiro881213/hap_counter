@@ -42,6 +42,12 @@ npm start
 
 公開画面はポート 4200、管理画面はポート 4300 で起動します。どちらの Angular 開発サーバーも `/api` 以下のリクエストをポート 8080 の Spring Boot に転送します。
 
+## Neon の開発用 PostgreSQL
+
+リポジトリのルートで `neon init` を使って開発用プロジェクトを紐づけ、`neon deploy` で接続情報を取得します。Docker Compose はバックエンドに `.env.local` または `.env` の設定を読み込みます。Docker を使わずに起動する場合は、バックエンドの実行環境に `DATABASE_URL` を設定します。
+
+`DATABASE_URL` が設定されている場合、Spring Boot は起動時に PostgreSQL へ TLS で接続し、`SELECT 1` で疎通を確認します。接続情報を設定せずに起動することもできます。
+
 ## OpenAPI
 
 API 契約は `backend/src/main/resources/static/openapi.yaml` で管理します。Maven がビルド時に Spring MVC の API インターフェースを生成し、Kotlin のコントローラーが実装します。
