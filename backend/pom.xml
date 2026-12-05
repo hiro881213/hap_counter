@@ -118,6 +118,7 @@
                             <inputSpec>${project.basedir}/src/main/resources/static/openapi.yaml</inputSpec>
                             <generatorName>spring</generatorName>
                             <apiPackage>com.example.hapcounter.api</apiPackage>
+                            <modelPackage>com.example.hapcounter.api.model</modelPackage>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <configOptions>
                                 <interfaceOnly>true</interfaceOnly>

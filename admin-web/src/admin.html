@@ -1,0 +1,30 @@
+<main>
+  <h1>店舗一覧</h1>
+
+  @if (loadFailed()) {
+    <p role="alert">店舗一覧を取得できませんでした。</p>
+  } @else if (bars(); as entries) {
+    @if (entries.length === 0) {
+      <p role="status">登録済みの店舗はありません。</p>
+    } @else {
+      <table aria-label="店舗一覧">
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">店舗名</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bar of entries; track bar.id) {
+            <tr>
+              <td class="identifier">{{ bar.id }}</td>
+              <td>{{ bar.name }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  } @else {
+    <p role="status">読み込み中…</p>
+  }
+</main>

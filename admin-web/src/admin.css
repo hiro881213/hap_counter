@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  color: #182537;
+  font-family: system-ui, sans-serif;
+}
+
+main {
+  max-inline-size: 56rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.75rem;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+th,
+td {
+  padding: 0.8rem;
+  border-block-end: 1px solid #dce3eb;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+th {
+  background: #eff3f8;
+}
+
+.identifier {
+  color: #475569;
+  font: 0.875rem ui-monospace, monospace;
+}

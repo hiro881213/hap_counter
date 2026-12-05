@@ -1,10 +1,30 @@
-import { Component } from '@angular/core';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { Component, inject, signal, type OnInit } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
+
+interface HappingBar {
+  readonly id: string;
+  readonly name: string;
+}
 
 @Component({
   selector: 'app-root',
-  template: '<main><h1>管理画面</h1></main>',
+  templateUrl: './admin.html',
+  styleUrl: './admin.css',
 })
-class AdminAppComponent {}
+class AdminAppComponent implements OnInit {
+  private readonly http = inject(HttpClient);
+  protected readonly bars = signal<readonly HappingBar[] | null>(null);
+  protected readonly loadFailed = signal(false);
 
-bootstrapApplication(AdminAppComponent).catch((error) => console.error(error));
+  ngOnInit(): void {
+    this.http.get<readonly HappingBar[]>('/api/admin/happing-bars').subscribe({
+      next: (bars) => this.bars.set(bars),
+      error: () => this.loadFailed.set(true),
+    });
+  }
+}
+
+bootstrapApplication(AdminAppComponent, {
+  providers: [provideHttpClient()],
+}).catch((error) => console.error(error));

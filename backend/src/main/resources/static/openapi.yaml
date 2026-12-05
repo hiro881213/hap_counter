@@ -16,3 +16,29 @@ paths:
               schema:
                 type: string
               example: TEST
+  /api/admin/happing-bars:
+    get:
+      tags: [AdminHappingBars]
+      operationId: listHappingBars
+      summary: Lists the happing bars for the admin screen
+      responses:
+        '200':
+          description: Happing bars ordered by name and ID
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/HappingBarInfo'
+components:
+  schemas:
+    HappingBarInfo:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 64
