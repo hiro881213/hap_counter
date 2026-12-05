@@ -103,6 +103,22 @@ th {
   gap: 0.75rem;
 }
 
+.store-row {
+  cursor: pointer;
+}
+
+.store-name-button {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: inherit;
+}
+
 .delete-button {
   display: grid;
   place-items: center;

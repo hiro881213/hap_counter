@@ -39,7 +39,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateHappingBarRequest'
+              $ref: '#/components/schemas/SaveHappingBarRequest'
       responses:
         '201':
           description: Created happing bar
@@ -50,17 +50,38 @@ paths:
         '400':
           description: Store name is missing, blank, or longer than 64 characters
   /api/admin/happing-bars/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [AdminHappingBars]
+      operationId: updateHappingBar
+      summary: Updates the name of a happing bar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveHappingBarRequest'
+      responses:
+        '200':
+          description: Updated happing bar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HappingBarInfo'
+        '400':
+          description: Invalid ID or store name
+        '404':
+          description: Happing bar not found
     delete:
       tags: [AdminHappingBars]
       operationId: deleteHappingBar
       summary: Deletes a happing bar
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       responses:
         '204':
           description: Happing bar deleted
@@ -68,7 +89,7 @@ paths:
           description: Happing bar not found
 components:
   schemas:
-    CreateHappingBarRequest:
+    SaveHappingBarRequest:
       type: object
       required: [name]
       properties:

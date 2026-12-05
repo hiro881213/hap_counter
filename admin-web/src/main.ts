@@ -12,6 +12,8 @@ interface HappingBar {
   readonly name: string;
 }
 
+const happingBarsUrl = '/api/admin/happing-bars';
+
 @Component({
   selector: 'app-root',
   imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatProgressBarModule],
@@ -21,12 +23,13 @@ interface HappingBar {
 class AdminAppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
-  private addDialogRef?: MatDialogRef<unknown>;
+  private storeDialogRef?: MatDialogRef<unknown>;
   private deleteDialogRef?: MatDialogRef<unknown>;
   protected readonly bars = signal<readonly HappingBar[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly loading = computed(() => this.bars() === null && !this.loadFailed());
   protected readonly storeName = signal('');
+  protected readonly editingBarId = signal<string | null>(null);
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
   protected readonly deleting = signal(false);
@@ -40,21 +43,28 @@ class AdminAppComponent implements OnInit {
     this.reloadBars();
   }
 
-  protected openAddDialog(template: TemplateRef<unknown>): void {
-    this.storeName.set('');
+  protected openStoreDialog(template: TemplateRef<unknown>, bar?: HappingBar): void {
+    this.editingBarId.set(bar?.id ?? null);
+    this.storeName.set(bar?.name ?? '');
     this.saveFailed.set(false);
-    this.addDialogRef = this.dialog.open(template, { width: '22rem', maxWidth: 'calc(100vw - 2rem)' });
+    this.storeDialogRef = this.dialog.open(template, { width: '22rem', maxWidth: 'calc(100vw - 2rem)' });
   }
 
   protected saveBar(event: Event): void {
     event.preventDefault();
-    const dialogRef = this.addDialogRef;
+    const dialogRef = this.storeDialogRef;
     if (!dialogRef || this.saving() || !this.validStoreName()) return;
 
     this.saving.set(true);
     this.saveFailed.set(false);
     dialogRef.disableClose = true;
-    this.http.post<HappingBar>('/api/admin/happing-bars', { name: this.storeName().trim() }).subscribe({
+    const id = this.editingBarId();
+    const body = { name: this.storeName().trim() };
+    const request = id === null
+      ? this.http.post<HappingBar>(happingBarsUrl, body)
+      : this.http.put<HappingBar>(`${happingBarsUrl}/${encodeURIComponent(id)}`, body);
+
+    request.subscribe({
       next: () => {
         this.saving.set(false);
         dialogRef.close();
@@ -71,7 +81,7 @@ class AdminAppComponent implements OnInit {
   protected reloadBars(): void {
     this.bars.set(null);
     this.loadFailed.set(false);
-    this.http.get<readonly HappingBar[]>('/api/admin/happing-bars').subscribe({
+    this.http.get<readonly HappingBar[]>(happingBarsUrl).subscribe({
       next: (bars) => this.bars.set(bars),
       error: () => this.loadFailed.set(true),
     });
@@ -94,7 +104,7 @@ class AdminAppComponent implements OnInit {
     this.deleting.set(true);
     this.deleteFailed.set(false);
     dialogRef.disableClose = true;
-    this.http.delete<void>(`/api/admin/happing-bars/${encodeURIComponent(id)}`).subscribe({
+    this.http.delete<void>(`${happingBarsUrl}/${encodeURIComponent(id)}`).subscribe({
       next: () => {
         this.deleting.set(false);
         dialogRef.close();

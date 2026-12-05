@@ -2,7 +2,7 @@
   <header class="list-header">
     <h1>店舗一覧</h1>
     <div class="list-actions">
-      <button type="button" class="icon-button" aria-label="店舗を追加" [disabled]="loading()" (click)="openAddDialog(addBarDialog)">
+      <button type="button" class="icon-button" aria-label="店舗を追加" [disabled]="loading()" (click)="openStoreDialog(storeDialog)">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
           <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z" />
         </svg>
@@ -30,13 +30,15 @@
         </thead>
         <tbody>
           @for (bar of entries; track bar.id) {
-            <tr>
+            <tr class="store-row" (click)="openStoreDialog(storeDialog, bar)">
               <td class="identifier">{{ bar.id }}</td>
               <td>
                 <div class="store-cell">
-                  <span>{{ bar.name }}</span>
+                  <button type="button" class="store-name-button" [attr.aria-label]="bar.name + 'を更新'">
+                    {{ bar.name }}
+                  </button>
                   <button type="button" class="delete-button" [attr.aria-label]="bar.name + 'を削除'"
-                    (click)="openDeleteDialog(deleteBarDialog, bar)">
+                    (click)="$event.stopPropagation(); openDeleteDialog(deleteBarDialog, bar)">
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
                       <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5-1-1h-5l-1 1H5v2h14V4z" />
                     </svg>
@@ -55,8 +57,8 @@
   }
 </main>
 
-<ng-template #addBarDialog>
-  <h2 mat-dialog-title>店舗追加</h2>
+<ng-template #storeDialog>
+  <h2 mat-dialog-title>{{ editingBarId() === null ? '店舗追加' : '店舗更新' }}</h2>
   <form (submit)="saveBar($event)">
     <mat-dialog-content class="add-dialog-content">
       <div class="store-name-field-wrap">
