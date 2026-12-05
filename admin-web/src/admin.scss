@@ -15,6 +15,18 @@ h1 {
   font-size: 1.75rem;
 }
 
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  mat-progress-bar {
+    inline-size: min(20rem, 80vw);
+  }
+}
+
 table {
   inline-size: 100%;
   border-collapse: collapse;
