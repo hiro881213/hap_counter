@@ -14,6 +14,9 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.support.JdbcTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
@@ -21,6 +24,9 @@ import org.springframework.web.server.ResponseStatusException
 @ConditionalOnProperty(name = ["DATABASE_URL"])
 class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
     private val jdbc = JdbcClient.create(dataSource)
+    private val deleteTransaction = TransactionTemplate(JdbcTransactionManager(dataSource)).apply {
+        isolationLevel = TransactionDefinition.ISOLATION_READ_COMMITTED
+    }
     private val identifierPattern = Regex("[A-Za-z]{1,32}")
 
     override fun listLocations(): ResponseEntity<List<LocationInfo>> {
@@ -55,6 +61,38 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
         return insertLocation(majorCategoryId, middleCategoryId, request.name.orEmpty(), request.identifier.orEmpty())
     }
 
+    override fun deleteLocation(identifierId: UUID): ResponseEntity<Void> = checkNotNull(
+        deleteTransaction.execute<ResponseEntity<Void>> {
+            // Lock the same row that a child registration locks, then check children with a fresh snapshot.
+            val location = jdbc.sql("SELECT identifier_id FROM location_master WHERE identifier_id = :id FOR UPDATE")
+                .param("id", identifierId)
+                .query(UUID::class.java)
+                .optional()
+            if (location.isEmpty) return@execute ResponseEntity.notFound().build()
+
+            val deleted = jdbc.sql(
+                """
+                DELETE FROM location_master AS target
+                WHERE target.identifier_id = :id
+                  AND NOT EXISTS (
+                      SELECT 1 FROM location_master AS child
+                      WHERE child.major_category_id = target.major_category_id
+                        AND target.minor_category_id IS NULL
+                        AND (
+                            (target.middle_category_id IS NULL
+                             AND (child.middle_category_id IS NOT NULL OR child.minor_category_id IS NOT NULL))
+                            OR (child.middle_category_id = target.middle_category_id
+                                AND child.minor_category_id IS NOT NULL)
+                        )
+                  )
+                """.trimIndent(),
+            ).param("id", identifierId).update()
+
+            if (deleted == 0) ResponseEntity.status(HttpStatus.CONFLICT).build()
+            else ResponseEntity.noContent().build()
+        },
+    )
+
     private fun insertLocation(
         parentMajorCategoryId: UUID?,
         parentMiddleCategoryId: UUID?,
@@ -80,6 +118,7 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
                     WHERE major_category_id = :majorCategoryId
                       AND middle_category_id IS NOT DISTINCT FROM CAST(:parentMiddleCategoryId AS UUID)
                       AND minor_category_id IS NULL
+                    FOR KEY SHARE
                 )
                 RETURNING identifier_id, major_category_id, middle_category_id, minor_category_id,
                           name, identifier, created_at, updated_at

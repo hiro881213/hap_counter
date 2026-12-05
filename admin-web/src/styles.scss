@@ -27,6 +27,13 @@ body {
   inline-size: min(13rem, calc(100vw - 2rem));
 }
 
+.location-add-dialog {
+  @include mat.dialog-overrides((
+    container-color: #fff,
+    container-shape: 1.75rem,
+  ));
+}
+
 .admin-navigation-menu {
   @include mat.menu-overrides((
     container-color: #fff,

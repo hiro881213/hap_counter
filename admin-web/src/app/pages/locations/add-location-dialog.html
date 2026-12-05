@@ -1,6 +1,6 @@
-<h2 mat-dialog-title>場所を追加</h2>
-<form (submit)="saveLocation($event)">
-  <mat-dialog-content>
+<h2 mat-dialog-title class="location-dialog-title">場所を追加</h2>
+<form class="location-dialog-form" (submit)="saveLocation($event)">
+  <mat-dialog-content class="location-dialog-content">
     <div class="location-type-field">
       <span id="location-type-label" class="location-type-label">場所区分</span>
       <mat-radio-group
@@ -61,29 +61,29 @@
       </mat-form-field>
     }
     @if (locationType() !== null) {
-      <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>名称</mat-label>
-        <input matInput type="text" required #nameInput [value]="name()" [readonly]="saving()"
-          (input)="name.set(nameInput.value)" />
-        <mat-hint>64文字以内</mat-hint>
-      </mat-form-field>
-      <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>識別子</mat-label>
-        <input matInput type="text" required #identifierInput [value]="identifier()" [readonly]="saving()"
-          (input)="identifier.set(identifierInput.value)" />
-        <mat-hint>半角英字1〜32文字</mat-hint>
-      </mat-form-field>
+      <div class="location-details">
+        <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>名称</mat-label>
+          <input matInput type="text" required #nameInput [value]="name()" [readonly]="saving()"
+            (input)="name.set(nameInput.value)" />
+          <mat-hint>64文字以内</mat-hint>
+        </mat-form-field>
+        <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>識別子</mat-label>
+          <input matInput type="text" required #identifierInput [value]="identifier()" [readonly]="saving()"
+            (input)="identifier.set(identifierInput.value)" />
+          <mat-hint>半角英字1〜32文字</mat-hint>
+        </mat-form-field>
+      </div>
     }
     @if (saveError(); as message) {
-      <p role="alert">{{ message }}</p>
+      <p class="location-save-error" role="alert">{{ message }}</p>
     }
   </mat-dialog-content>
-  <mat-dialog-actions align="end">
+  <mat-dialog-actions class="location-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close [disabled]="saving()">閉じる</button>
-    @if (locationType() !== null) {
-      <button mat-flat-button type="submit" [disabled]="saving() || !canSave()">
-        {{ saving() ? '保存中…' : '保存' }}
-      </button>
-    }
+    <button mat-flat-button type="submit" [disabled]="saving() || !canSave()">
+      {{ saving() ? '保存中…' : '保存' }}
+    </button>
   </mat-dialog-actions>
 </form>

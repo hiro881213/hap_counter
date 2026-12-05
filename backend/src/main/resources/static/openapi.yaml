@@ -175,6 +175,25 @@ paths:
           description: Prefecture is not registered under the given region
         '409':
           description: Identifier is already registered
+  /api/admin/locations/{identifierId}:
+    delete:
+      tags: [AdminLocations]
+      operationId: deleteLocation
+      summary: Deletes a location with no child categories
+      parameters:
+        - name: identifierId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted location
+        '404':
+          description: Location not found
+        '409':
+          description: Location has child categories
 components:
   schemas:
     CreateLocationRequest:
