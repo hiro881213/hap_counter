@@ -1,3 +1,5 @@
+@use '../../shared/list-loading';
+
 :host {
   display: block;
   color: #182537;
@@ -10,24 +12,6 @@ main {
   padding: clamp(1rem, 5vw, 3rem);
 }
 
-.list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-block-end: 1.25rem;
-}
-
-h1 {
-  margin: 0;
-  font-size: 1.75rem;
-}
-
-.list-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
 .add-dialog-content {
   padding-block-end: 0;
 }
@@ -38,44 +22,6 @@ h1 {
 
 .store-name-field {
   inline-size: 100%;
-}
-
-.icon-button {
-  display: grid;
-  place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  border: 1px solid #7dd3fc;
-  border-radius: 50%;
-  background: #fff;
-  color: #0284c7;
-  cursor: pointer;
-
-  &:hover:enabled {
-    background: #f0f9ff;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #0369a1;
-    outline-offset: 2px;
-  }
-
-  &:disabled {
-    opacity: 0.55;
-    cursor: default;
-  }
-}
-
-.loading {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-
-  mat-progress-bar {
-    inline-size: min(20rem, 80vw);
-  }
 }
 
 table {

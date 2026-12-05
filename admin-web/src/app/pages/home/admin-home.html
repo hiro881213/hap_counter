@@ -1,7 +1,39 @@
 <main>
-  <h1>管理ホーム</h1>
-  <nav aria-label="管理メニュー">
-    <a mat-stroked-button routerLink="/stores">店舗一覧</a>
-    <a mat-stroked-button routerLink="/locations">場所マスタ</a>
+  <section class="hero" aria-labelledby="home-title">
+    <h1 id="home-title">管理ホーム</h1>
+    <p>店舗と場所マスタを管理できます。</p>
+  </section>
+
+  <nav class="dashboard-grid" aria-label="管理メニュー">
+    <mat-card appearance="outlined" class="dashboard-card stores-card">
+      <mat-card-header>
+        <div mat-card-avatar class="card-icon">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4h16l2 5a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2zM5 12v8h14v-8m-9 8v-5h4v5" />
+          </svg>
+        </div>
+        <h2 mat-card-title>店舗一覧</h2>
+      </mat-card-header>
+      <mat-card-content><p>店舗の追加、名称の変更、削除ができます。</p></mat-card-content>
+      <mat-card-actions>
+        <a mat-button class="open-page" routerLink="/stores">店舗一覧を開く <span aria-hidden="true">→</span></a>
+      </mat-card-actions>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="dashboard-card locations-card">
+      <mat-card-header>
+        <div mat-card-avatar class="card-icon">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
+            <circle cx="12" cy="10" r="2.5" />
+          </svg>
+        </div>
+        <h2 mat-card-title>場所マスタ</h2>
+      </mat-card-header>
+      <mat-card-content><p>登録済みの場所と、大・中・小分類を確認できます。</p></mat-card-content>
+      <mat-card-actions>
+        <a mat-button class="open-page" routerLink="/locations">場所マスタを開く <span aria-hidden="true">→</span></a>
+      </mat-card-actions>
+    </mat-card>
   </nav>
 </main>

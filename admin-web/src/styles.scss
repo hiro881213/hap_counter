@@ -1,0 +1,19 @@
+@use '@angular/material' as mat;
+
+.navigation-trigger,
+.admin-navigation-menu {
+  box-sizing: border-box;
+  inline-size: min(13rem, calc(100vw - 2rem));
+}
+
+.admin-navigation-menu {
+  @include mat.menu-overrides((
+    container-color: #fff,
+    container-shape: 1rem,
+    item-hover-state-layer-color: #f0f9ff,
+    item-focus-state-layer-color: #e0f2fe,
+  ));
+
+  margin-block-start: 0.4rem;
+  border: 1px solid #dce3eb;
+}

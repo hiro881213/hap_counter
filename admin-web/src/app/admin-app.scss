@@ -8,3 +8,22 @@ header {
   padding: 0.5rem clamp(1rem, 5vw, 3rem);
   border-block-end: 1px solid #dce3eb;
 }
+
+.navigation-trigger {
+  color: #075985;
+}
+
+.navigation-chevron {
+  margin-inline-start: 0.4rem;
+  vertical-align: middle;
+}
+
+.navigation-trigger[aria-expanded='true'] .navigation-chevron {
+  transform: rotate(180deg);
+}
+
+.navigation-icon {
+  margin-inline-end: 0.75rem;
+  color: #0369a1;
+  vertical-align: middle;
+}

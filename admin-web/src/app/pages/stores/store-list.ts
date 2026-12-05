@@ -5,6 +5,7 @@ import { MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { ListHeaderComponent } from '../../shared/list-header/list-header';
 
 interface HappingBar {
   readonly id: string;
@@ -15,7 +16,7 @@ const happingBarsUrl = '/api/admin/happing-bars';
 
 @Component({
   selector: 'app-store-list',
-  imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatProgressBarModule],
+  imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatProgressBarModule, ListHeaderComponent],
   templateUrl: './store-list.html',
   styleUrl: './store-list.scss',
 })

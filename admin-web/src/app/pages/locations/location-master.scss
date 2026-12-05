@@ -1,12 +1,29 @@
+@use '@angular/material' as mat;
+@use '../../shared/list-loading';
+
+:host {
+  --list-heading-color: #991b1b;
+  --list-action-border: #fca5a5;
+  --list-action-color: #b91c1c;
+  --list-action-hover: #fef2f2;
+  --list-action-focus: #b91c1c;
+
+  @include mat.progress-bar-overrides((
+    active-indicator-color: #b91c1c,
+    track-color: #fee2e2,
+  ));
+}
+
 main {
   max-inline-size: 90rem;
   margin-inline: auto;
   padding: clamp(1rem, 5vw, 3rem);
 }
 
-h1 {
-  margin: 0 0 1.25rem;
-  font-size: 1.75rem;
+app-list-header {
+  display: block;
+  max-inline-size: 56rem;
+  margin-inline: auto;
 }
 
 .table-scroll {
@@ -26,7 +43,8 @@ td {
 }
 
 th {
-  background: #eff3f8;
+  background: #fef2f2;
+  color: #991b1b;
   white-space: nowrap;
 }
 

@@ -1,5 +1,12 @@
 <main>
-  <h1>場所マスタ</h1>
+  <app-list-header
+    title="場所マスタ"
+    addLabel="場所を追加"
+    refreshLabel="場所マスタ一覧を更新"
+    [addDisabled]="true"
+    [refreshDisabled]="loading()"
+    (refresh)="reloadLocations()"
+  />
 
   @if (loadFailed()) {
     <p role="alert">場所マスタを取得できませんでした。</p>
@@ -39,6 +46,8 @@
       </div>
     }
   } @else {
-    <mat-progress-bar mode="indeterminate" aria-label="場所マスタを読み込み中" />
+    <div class="loading">
+      <mat-progress-bar mode="indeterminate" aria-label="場所マスタを読み込み中" />
+    </div>
   }
 </main>

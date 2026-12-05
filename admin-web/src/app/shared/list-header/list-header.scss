@@ -1,0 +1,44 @@
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+
+h1 {
+  margin: 0;
+  color: var(--list-heading-color, inherit);
+  font-size: 1.75rem;
+}
+
+.list-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border: 1px solid var(--list-action-border, #7dd3fc);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--list-action-color, #0284c7);
+  cursor: pointer;
+
+  &:hover:enabled {
+    background: var(--list-action-hover, #f0f9ff);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus, #0369a1);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}

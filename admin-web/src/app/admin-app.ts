@@ -1,11 +1,19 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { MatMenuModule } from '@angular/material/menu';
+import { isActive, Router, RouterLink, RouterOutlet } from '@angular/router';
+
+const matchPage = { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
 
 @Component({
   selector: 'app-root',
-  imports: [MatButtonModule, RouterLink, RouterOutlet],
+  imports: [MatButtonModule, MatMenuModule, RouterLink, RouterOutlet],
   templateUrl: './admin-app.html',
   styleUrl: './admin-app.scss',
 })
-export class AdminAppComponent {}
+export class AdminAppComponent {
+  private readonly router = inject(Router);
+  protected readonly homeActive = isActive('/', this.router, matchPage);
+  protected readonly storesActive = isActive('/stores', this.router, matchPage);
+  protected readonly locationsActive = isActive('/locations', this.router, matchPage);
+}
