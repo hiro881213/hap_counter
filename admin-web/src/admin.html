@@ -1,5 +1,19 @@
 <main>
-  <h1>店舗一覧</h1>
+  <header class="list-header">
+    <h1>店舗一覧</h1>
+    <div class="list-actions">
+      <button type="button" class="icon-button" aria-label="店舗を追加" (click)="openAddDialog(addBarDialog)">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+          <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z" />
+        </svg>
+      </button>
+      <button type="button" class="icon-button" aria-label="店舗一覧を更新" [disabled]="loading()" (click)="reloadBars()">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="currentColor">
+          <path d="M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26l1.46-1.46A5.87 5.87 0 0 1 6 12c0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.45.83.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z" />
+        </svg>
+      </button>
+    </div>
+  </header>
 
   @if (loadFailed()) {
     <p role="alert">店舗一覧を取得できませんでした。</p>
@@ -30,3 +44,18 @@
     </div>
   }
 </main>
+
+<ng-template #addBarDialog>
+  <h2 mat-dialog-title>店舗追加</h2>
+  <mat-dialog-content class="add-dialog-content">
+    <div class="store-name-field-wrap">
+      <mat-form-field class="store-name-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>店舗名</mat-label>
+        <input matInput maxlength="64" />
+      </mat-form-field>
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>閉じる</button>
+  </mat-dialog-actions>
+</ng-template>
