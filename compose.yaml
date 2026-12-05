@@ -9,6 +9,7 @@ services:
         required: false
     volumes:
       - ./backend:/app
+      - ./db:/db:ro
       - maven-cache:/root/.m2
     command: ["mvn", "spring-boot:run"]
     ports:

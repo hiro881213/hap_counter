@@ -50,7 +50,7 @@ DB 接続を有効にすると、起動時に Flyway が `DATABASE_URL_UNPOOLED`
 
 ## DDL マイグレーション
 
-SQL は `backend/src/main/resources/db/migration/ddl/` に置きます。`V1_50` に V1〜V50、`V51_100` に V51〜V100 を格納します。
+SQL はリポジトリ直下の `db/migration/ddl/` に置きます。`V1_50` に V1〜V50、`V51_100` に V51〜V100 を格納します。Maven がこのディレクトリのマイグレーションをバックエンドの JAR に同梱します。
 
 ```text
 db/migration/ddl/
