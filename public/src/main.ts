@@ -5,6 +5,7 @@ import { bootstrapApplication } from '@angular/platform-browser';
 @Component({
   selector: 'app-root',
   template: '<main><p role="status">{{ message() }}</p></main>',
+  styleUrl: './styles.scss',
 })
 class AppComponent implements OnInit {
   private readonly http = inject(HttpClient);

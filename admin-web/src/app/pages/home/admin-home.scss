@@ -25,7 +25,8 @@ main {
 
 h1 {
   margin: 0;
-  font-size: clamp(2rem, 5vw, 3rem);
+  font-size: clamp(1.875rem, 5vw, 2.75rem);
+  line-height: 1.25;
   letter-spacing: 0.03em;
 }
 
@@ -59,12 +60,14 @@ h1 {
     margin: 0;
     color: #182537;
     font-size: 1.25rem;
+    line-height: 1.4;
     font-weight: 650;
   }
 
   mat-card-content p {
     margin: 0;
     color: #506174;
+    font-size: 0.9375rem;
     line-height: 1.65;
   }
 

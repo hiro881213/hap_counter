@@ -3,7 +3,6 @@
 :host {
   display: block;
   color: #182537;
-  font-family: system-ui, sans-serif;
 }
 
 main {
@@ -27,6 +26,7 @@ main {
 table {
   inline-size: 100%;
   border-collapse: collapse;
+  font-size: 0.9375rem;
   text-align: start;
 }
 
