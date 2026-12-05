@@ -13,7 +13,7 @@
     <artifactId>hap-counter</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <properties>
-        <java.version>17</java.version>
+        <java.version>27</java.version>
         <kotlin.version>2.5.0</kotlin.version>
         <openapi-generator.version>7.28.0</openapi-generator.version>
     </properties>
