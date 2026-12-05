@@ -6,29 +6,11 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import type { Observable } from 'rxjs';
 import { ListHeaderComponent } from '../../shared/list-header/list-header';
-import { AddLocationDialogComponent, type AddLocationDialogData, type CreateLocationRequest } from './add-location-dialog';
-import { locationsUrl } from './locations-url';
+import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
+import { buildLocationHierarchy, visibleLocationRows } from './location-hierarchy';
+import type { CreateLocationRequest, LocationInfo } from './location-model';
 
-interface LocationInfo {
-  readonly identifierId: string;
-  readonly majorCategoryId: string;
-  readonly middleCategoryId?: string | null;
-  readonly minorCategoryId?: string | null;
-  readonly name: string;
-  readonly identifier: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-interface LocationNode {
-  readonly location: LocationInfo;
-  readonly children: LocationNode[];
-}
-
-interface LocationRow {
-  readonly node: LocationNode;
-  readonly depth: number;
-}
+const locationsUrl = '/api/admin/locations';
 
 @Component({
   selector: 'app-location-master',
@@ -43,51 +25,14 @@ export class LocationMasterComponent implements OnInit {
   protected readonly updateError = signal<string | null>(null);
   protected readonly locations = signal<readonly LocationInfo[] | null>(null);
   protected readonly loadFailed = signal(false);
-  private readonly regions = computed(() => this.locations()?.filter(
-    (location) => location.middleCategoryId == null && location.minorCategoryId == null,
-  ) ?? null);
-  private readonly prefectures = computed(() => this.locations()?.filter(
-    (location) => location.middleCategoryId != null && location.minorCategoryId == null,
-  ) ?? []);
+  private readonly hierarchy = computed(() => buildLocationHierarchy(this.locations() ?? []));
+  private readonly regions = computed(() => this.locations() === null ? null : this.hierarchy().regions);
+  private readonly prefectures = computed(() => this.hierarchy().prefectures);
   protected readonly busy = computed(() => this.updating() || (this.locations() === null && !this.loadFailed()));
   protected readonly expandedLocationIds = signal<ReadonlySet<string>>(new Set());
-  private readonly locationTree = computed(() => {
-    const nodes = (this.locations() ?? []).map((location): LocationNode => ({ location, children: [] }));
-    const regions = new Map<string, LocationNode>();
-    const prefectures = new Map<string, LocationNode>();
-    for (const node of nodes) {
-      const { majorCategoryId, middleCategoryId, minorCategoryId } = node.location;
-      if (minorCategoryId != null) continue;
-      if (middleCategoryId == null) {
-        regions.set(majorCategoryId, node);
-      } else {
-        prefectures.set(`${majorCategoryId}/${middleCategoryId}`, node);
-      }
-    }
-
-    const roots: LocationNode[] = [];
-    for (const node of nodes) {
-      const { majorCategoryId, middleCategoryId, minorCategoryId } = node.location;
-      let parent: LocationNode | undefined;
-      if (minorCategoryId != null) {
-        parent = prefectures.get(`${majorCategoryId}/${middleCategoryId}`);
-      } else if (middleCategoryId != null) {
-        parent = regions.get(majorCategoryId);
-      }
-      (parent?.children ?? roots).push(node);
-    }
-    return roots;
-  });
-  protected readonly visibleRows = computed(() => {
-    const expandedIds = this.expandedLocationIds();
-    function visibleNodes(nodes: readonly LocationNode[], depth: number): LocationRow[] {
-      return nodes.flatMap((node) => [
-        { node, depth },
-        ...(expandedIds.has(node.location.identifierId) ? visibleNodes(node.children, depth + 1) : []),
-      ]);
-    }
-    return visibleNodes(this.locationTree(), 0);
-  });
+  protected readonly visibleRows = computed(() =>
+    visibleLocationRows(this.hierarchy().roots, this.expandedLocationIds()),
+  );
 
   ngOnInit(): void {
     this.reloadLocations();

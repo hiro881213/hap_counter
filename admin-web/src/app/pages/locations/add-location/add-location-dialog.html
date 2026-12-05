@@ -1,0 +1,60 @@
+<h2 mat-dialog-title class="location-dialog-title">場所を追加</h2>
+<form class="location-dialog-form" (submit)="saveLocation($event)">
+  <mat-dialog-content class="location-dialog-content">
+    <div class="location-type-field">
+      <span id="location-type-label" class="location-type-label">場所区分</span>
+      <mat-radio-group
+        class="location-types"
+        aria-labelledby="location-type-label"
+        [value]="locationType()"
+        (change)="locationType.set($event.value)"
+      >
+        <mat-radio-button value="region">地方</mat-radio-button>
+        <mat-radio-button value="prefecture">都道府県</mat-radio-button>
+        <mat-radio-button value="district">地区</mat-radio-button>
+      </mat-radio-group>
+    </div>
+    @if (locationType() === 'prefecture' || locationType() === 'district') {
+      <app-location-category-select
+        [label]="locationType() === 'district' ? '大分類（地方）' : '地方'"
+        [options]="data.regions() ?? []"
+        [statusHint]="regionHint()"
+        noMatchHint="一致する地方はありません。"
+        [(query)]="regionQuery"
+        [selected]="selectedRegion()"
+        (selectedChange)="selectRegion($event)"
+      />
+    }
+    @if (locationType() === 'district') {
+      <app-location-category-select
+        label="中分類（都道府県）"
+        [options]="prefecturesInRegion()"
+        [statusHint]="prefectureHint()"
+        noMatchHint="一致する都道府県はありません。"
+        [(query)]="prefectureQuery"
+        [selected]="selectedPrefecture()"
+        (selectedChange)="selectedPrefecture.set($event)"
+      />
+    }
+    @if (locationType() !== null) {
+      <div class="location-details">
+        <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>名称</mat-label>
+          <input matInput type="text" required #nameInput [value]="name()"
+            (input)="name.set(nameInput.value)" />
+          <mat-hint>64文字以内</mat-hint>
+        </mat-form-field>
+        <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>識別子</mat-label>
+          <input matInput type="text" required #identifierInput [value]="identifier()"
+            (input)="identifier.set(identifierInput.value)" />
+          <mat-hint>半角英字1〜32文字</mat-hint>
+        </mat-form-field>
+      </div>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions class="location-dialog-actions" align="end">
+    <button mat-button type="button" mat-dialog-close>閉じる</button>
+    <button mat-flat-button type="submit" [disabled]="!canSave()">保存</button>
+  </mat-dialog-actions>
+</form>
