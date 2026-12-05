@@ -101,8 +101,39 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/LocationInfo'
+    post:
+      tags: [AdminLocations]
+      operationId: createLocationRegion
+      summary: Registers a region as a major category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLocationRegionRequest'
+      responses:
+        '201':
+          description: Created region
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationInfo'
+        '400':
+          description: Invalid name or identifier
+        '409':
+          description: Identifier is already registered
 components:
   schemas:
+    CreateLocationRegionRequest:
+      type: object
+      required: [name, identifier]
+      properties:
+        name:
+          type: string
+          description: Non-blank name of at most 64 characters
+        identifier:
+          type: string
+          pattern: '^[A-Za-z]{1,32}$'
     LocationInfo:
       type: object
       required: [identifierId, majorCategoryId, name, identifier, createdAt, updatedAt]
