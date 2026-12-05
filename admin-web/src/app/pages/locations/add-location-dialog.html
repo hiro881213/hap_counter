@@ -15,14 +15,14 @@
         <mat-radio-button value="district">地区</mat-radio-button>
       </mat-radio-group>
     </div>
-    @if (locationType() === 'prefecture') {
+    @if (locationType() === 'prefecture' || locationType() === 'district') {
       @let regions = data.regions();
       <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
-        <mat-label>地方</mat-label>
+        <mat-label>{{ locationType() === 'district' ? '大分類（地方）' : '地方' }}</mat-label>
         <input matInput type="text" #regionInput autocomplete="off" [value]="selectedRegion()?.name ?? regionQuery()"
           [disabled]="saving() || !regions?.length" [matAutocomplete]="regionOptions"
           (input)="searchRegions(regionInput.value)" />
-        <mat-autocomplete #regionOptions="matAutocomplete" [displayWith]="displayRegion"
+        <mat-autocomplete #regionOptions="matAutocomplete" [displayWith]="displayCategory"
           (optionSelected)="selectRegion($event.option.value)">
           @for (region of filteredRegions(); track region.majorCategoryId) {
             <mat-option [value]="region">{{ region.name }}</mat-option>
@@ -39,7 +39,28 @@
         }
       </mat-form-field>
     }
-    @if (showsLocationFields()) {
+    @if (locationType() === 'district') {
+      <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>中分類（都道府県）</mat-label>
+        <input matInput type="text" #prefectureInput autocomplete="off"
+          [value]="selectedPrefecture()?.name ?? prefectureQuery()" [disabled]="saving() || !prefecturesInRegion().length"
+          [matAutocomplete]="prefectureOptions" (input)="searchPrefectures(prefectureInput.value)" />
+        <mat-autocomplete #prefectureOptions="matAutocomplete" [displayWith]="displayCategory"
+          (optionSelected)="selectPrefecture($event.option.value)">
+          @for (prefecture of filteredPrefectures(); track prefecture.middleCategoryId) {
+            <mat-option [value]="prefecture">{{ prefecture.name }}</mat-option>
+          }
+        </mat-autocomplete>
+        @if (!selectedRegion()) {
+          <mat-hint>先に大分類を選択してください。</mat-hint>
+        } @else if (prefecturesInRegion().length === 0) {
+          <mat-hint>この地方に登録済みの都道府県はありません。</mat-hint>
+        } @else if (filteredPrefectures().length === 0) {
+          <mat-hint>一致する都道府県はありません。</mat-hint>
+        }
+      </mat-form-field>
+    }
+    @if (locationType() !== null) {
       <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
         <mat-label>名称</mat-label>
         <input matInput type="text" required #nameInput [value]="name()" [readonly]="saving()"
@@ -59,7 +80,7 @@
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button mat-button type="button" mat-dialog-close [disabled]="saving()">閉じる</button>
-    @if (showsLocationFields()) {
+    @if (locationType() !== null) {
       <button mat-flat-button type="submit" [disabled]="saving() || !canSave()">
         {{ saving() ? '保存中…' : '保存' }}
       </button>

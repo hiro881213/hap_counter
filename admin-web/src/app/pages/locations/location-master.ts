@@ -42,6 +42,9 @@ export class LocationMasterComponent implements OnInit {
   private readonly regions = computed(() => this.locations()?.filter(
     (location) => location.middleCategoryId == null && location.minorCategoryId == null,
   ) ?? null);
+  private readonly prefectures = computed(() => this.locations()?.filter(
+    (location) => location.middleCategoryId != null && location.minorCategoryId == null,
+  ) ?? []);
   protected readonly loading = computed(() => this.locations() === null && !this.loadFailed());
   protected readonly expandedLocationIds = signal<ReadonlySet<string>>(new Set());
   private readonly locationTree = computed(() => {
@@ -100,7 +103,7 @@ export class LocationMasterComponent implements OnInit {
 
   protected openAddDialog(): void {
     this.dialog.open<AddLocationDialogComponent, AddLocationDialogData, boolean>(AddLocationDialogComponent, {
-      data: { regions: this.regions, loadFailed: this.loadFailed.asReadonly() },
+      data: { regions: this.regions, prefectures: this.prefectures, loadFailed: this.loadFailed.asReadonly() },
       width: '32rem',
       maxWidth: 'calc(100vw - 2rem)',
     }).afterClosed().subscribe((saved) => {

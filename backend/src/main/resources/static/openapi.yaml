@@ -103,29 +103,33 @@ paths:
                   $ref: '#/components/schemas/LocationInfo'
     post:
       tags: [AdminLocations]
-      operationId: createLocationRegion
-      summary: Registers a region as a major category
+      operationId: createLocation
+      summary: Registers a region, prefecture, or district
+      description: Omit both category IDs for a region, supply only the major category ID for a prefecture, and supply both IDs for a district.
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateLocationRegionRequest'
+              $ref: '#/components/schemas/CreateLocationRequest'
       responses:
         '201':
-          description: Created region
+          description: Created location
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/LocationInfo'
         '400':
-          description: Invalid name or identifier
+          description: Invalid parent IDs, name, or identifier
+        '404':
+          description: The specified parent location is not registered
         '409':
           description: Identifier is already registered
   /api/admin/locations/prefectures:
     post:
       tags: [AdminLocations]
       operationId: createLocationPrefecture
+      deprecated: true
       summary: Registers a prefecture under an existing region
       requestBody:
         required: true
@@ -146,12 +150,45 @@ paths:
           description: Region is not registered
         '409':
           description: Identifier is already registered
+  /api/admin/locations/districts:
+    post:
+      tags: [AdminLocations]
+      operationId: createLocationDistrict
+      deprecated: true
+      summary: Registers a district under an existing prefecture
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLocationDistrictRequest'
+      responses:
+        '201':
+          description: Created district
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationInfo'
+        '400':
+          description: Invalid category ID, name, or identifier
+        '404':
+          description: Prefecture is not registered under the given region
+        '409':
+          description: Identifier is already registered
 components:
   schemas:
-    CreateLocationRegionRequest:
+    CreateLocationRequest:
       type: object
       required: [name, identifier]
       properties:
+        majorCategoryId:
+          type: string
+          format: uuid
+          description: Existing region ID for a prefecture or district
+        middleCategoryId:
+          type: string
+          format: uuid
+          description: Existing prefecture ID for a district. Requires majorCategoryId.
         name:
           type: string
           description: Non-blank name of at most 64 characters
@@ -163,6 +200,22 @@ components:
       required: [majorCategoryId, name, identifier]
       properties:
         majorCategoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Non-blank name of at most 64 characters
+        identifier:
+          type: string
+          pattern: '^[A-Za-z]{1,32}$'
+    CreateLocationDistrictRequest:
+      type: object
+      required: [majorCategoryId, middleCategoryId, name, identifier]
+      properties:
+        majorCategoryId:
+          type: string
+          format: uuid
+        middleCategoryId:
           type: string
           format: uuid
         name:

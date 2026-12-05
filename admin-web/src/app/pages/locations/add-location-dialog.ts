@@ -9,13 +9,15 @@ import { MatRadioModule } from '@angular/material/radio';
 
 import { locationsUrl } from './locations-url';
 
-interface RegionOption {
+interface LocationCategoryOption {
   readonly majorCategoryId: string;
+  readonly middleCategoryId?: string | null;
   readonly name: string;
 }
 
 export interface AddLocationDialogData {
-  readonly regions: Signal<readonly RegionOption[] | null>;
+  readonly regions: Signal<readonly LocationCategoryOption[] | null>;
+  readonly prefectures: Signal<readonly LocationCategoryOption[]>;
   readonly loadFailed: Signal<boolean>;
 }
 
@@ -31,50 +33,78 @@ export class AddLocationDialogComponent {
   protected readonly data = inject<AddLocationDialogData>(MAT_DIALOG_DATA);
   protected readonly locationType = signal<'region' | 'prefecture' | 'district' | null>(null);
   protected readonly regionQuery = signal('');
-  protected readonly selectedRegion = signal<RegionOption | null>(null);
-  protected readonly filteredRegions = computed(() => {
-    const query = this.regionQuery().trim().toLowerCase();
-    return this.data.regions()?.filter((region) => region.name.toLowerCase().includes(query)) ?? [];
+  protected readonly selectedRegion = signal<LocationCategoryOption | null>(null);
+  protected readonly prefectureQuery = signal('');
+  protected readonly selectedPrefecture = signal<LocationCategoryOption | null>(null);
+  protected readonly prefecturesInRegion = computed(() => {
+    const regionId = this.selectedRegion()?.majorCategoryId;
+    return this.data.prefectures().filter((prefecture) => prefecture.majorCategoryId === regionId);
   });
-  protected readonly displayRegion = (region: RegionOption | null): string => region?.name ?? '';
+  protected readonly filteredRegions = computed(() =>
+    this.filterCategories(this.data.regions() ?? [], this.regionQuery()),
+  );
+  protected readonly filteredPrefectures = computed(() =>
+    this.filterCategories(this.prefecturesInRegion(), this.prefectureQuery()),
+  );
+  protected readonly displayCategory = (category: LocationCategoryOption | null): string => category?.name ?? '';
   protected readonly name = signal('');
   protected readonly identifier = signal('');
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly showsLocationFields = computed(() =>
-    this.locationType() === 'region' || this.locationType() === 'prefecture',
-  );
+  private readonly parentCategories = computed(() => {
+    const type = this.locationType();
+    const region = this.selectedRegion();
+    const prefecture = this.selectedPrefecture();
+    if (type === 'region') return {};
+    if (type === 'prefecture' && region) {
+      return { majorCategoryId: region.majorCategoryId };
+    }
+    if (type === 'district' && region && prefecture?.middleCategoryId &&
+        prefecture.majorCategoryId === region.majorCategoryId) {
+      return { majorCategoryId: region.majorCategoryId, middleCategoryId: prefecture.middleCategoryId };
+    }
+    return null;
+  });
   protected readonly canSave = computed(() => {
     const name = this.name();
-    const hasRequiredRegion = this.locationType() !== 'prefecture' || this.selectedRegion() !== null;
-    return this.showsLocationFields() && hasRequiredRegion && name.trim().length > 0 &&
+    return this.parentCategories() !== null && name.trim().length > 0 &&
       Array.from(name).length <= 64 && /^[A-Za-z]{1,32}$/.test(this.identifier());
   });
 
   protected searchRegions(value: string): void {
     this.selectedRegion.set(null);
     this.regionQuery.set(value);
+    this.searchPrefectures('');
   }
 
-  protected selectRegion(region: RegionOption): void {
+  protected selectRegion(region: LocationCategoryOption): void {
+    if (this.selectedRegion()?.majorCategoryId !== region.majorCategoryId) {
+      this.searchPrefectures('');
+    }
     this.selectedRegion.set(region);
     this.regionQuery.set('');
   }
 
+  protected searchPrefectures(value: string): void {
+    this.selectedPrefecture.set(null);
+    this.prefectureQuery.set(value);
+  }
+
+  protected selectPrefecture(prefecture: LocationCategoryOption): void {
+    this.selectedPrefecture.set(prefecture);
+    this.prefectureQuery.set('');
+  }
+
   protected saveLocation(event: Event): void {
     event.preventDefault();
-    if (this.saving() || !this.canSave()) return;
+    const parentCategories = this.parentCategories();
+    if (!parentCategories || this.saving() || !this.canSave()) return;
 
+    const type = this.locationType();
     this.saving.set(true);
     this.saveError.set(null);
     this.dialogRef.disableClose = true;
-    const fields = { name: this.name(), identifier: this.identifier() };
-    const region = this.locationType() === 'prefecture' ? this.selectedRegion() : null;
-    const request = region
-      ? this.http.post(`${locationsUrl}/prefectures`, { ...fields, majorCategoryId: region.majorCategoryId })
-      : this.http.post(locationsUrl, fields);
-
-    request.subscribe({
+    this.http.post(locationsUrl, { name: this.name(), identifier: this.identifier(), ...parentCategories }).subscribe({
       next: () => {
         this.saving.set(false);
         this.dialogRef.close(true);
@@ -84,12 +114,19 @@ export class AddLocationDialogComponent {
         this.dialogRef.disableClose = false;
         if (error.status === 409) {
           this.saveError.set('この識別子はすでに登録されています。');
-        } else if (region && error.status === 404) {
+        } else if (type === 'district' && error.status === 404) {
+          this.saveError.set('選択した地方と都道府県の組み合わせが見つかりません。選び直してください。');
+        } else if (type === 'prefecture' && error.status === 404) {
           this.saveError.set('選択した地方が見つかりません。地方を選び直してください。');
         } else {
           this.saveError.set('場所を保存できませんでした。もう一度お試しください。');
         }
       },
     });
+  }
+
+  private filterCategories(categories: readonly LocationCategoryOption[], query: string): LocationCategoryOption[] {
+    const search = query.trim().toLowerCase();
+    return categories.filter((category) => category.name.toLowerCase().includes(search));
   }
 }
