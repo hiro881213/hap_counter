@@ -3,8 +3,8 @@
     title="場所マスタ"
     addLabel="場所を追加"
     refreshLabel="場所マスタ一覧を更新"
-    [addDisabled]="true"
     [refreshDisabled]="loading()"
+    (add)="openAddDialog(addLocationDialog)"
     (refresh)="reloadLocations()"
   />
 
@@ -51,3 +51,20 @@
     </div>
   }
 </main>
+
+<ng-template #addLocationDialog>
+  <h2 mat-dialog-title>場所を追加</h2>
+  <mat-dialog-content>
+    <div class="location-type-field">
+      <span id="location-type-label" class="location-type-label">場所区分</span>
+      <mat-radio-group class="location-types" aria-labelledby="location-type-label">
+        <mat-radio-button value="region">地方</mat-radio-button>
+        <mat-radio-button value="prefecture">都道府県</mat-radio-button>
+        <mat-radio-button value="district">地区</mat-radio-button>
+      </mat-radio-group>
+    </div>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close>閉じる</button>
+  </mat-dialog-actions>
+</ng-template>
