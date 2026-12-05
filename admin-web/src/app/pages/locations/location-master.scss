@@ -59,26 +59,3 @@ th {
 .timestamp {
   white-space: nowrap;
 }
-
-.location-type-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
-}
-
-.location-type-label {
-  font-weight: 600;
-}
-
-.location-types {
-  display: flex;
-  flex: 1 1 16rem;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-
-.location-text-field {
-  inline-size: 100%;
-  margin-block-start: 1rem;
-}
