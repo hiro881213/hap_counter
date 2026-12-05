@@ -7,7 +7,6 @@
         class="location-types"
         aria-labelledby="location-type-label"
         [value]="locationType()"
-        [disabled]="saving()"
         (change)="locationType.set($event.value)"
       >
         <mat-radio-button value="region">地方</mat-radio-button>
@@ -20,7 +19,7 @@
       <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ locationType() === 'district' ? '大分類（地方）' : '地方' }}</mat-label>
         <input matInput type="text" #regionInput autocomplete="off" [value]="selectedRegion()?.name ?? regionQuery()"
-          [disabled]="saving() || !regions?.length" [matAutocomplete]="regionOptions"
+          [disabled]="!regions?.length" [matAutocomplete]="regionOptions"
           (input)="searchRegions(regionInput.value)" />
         <mat-autocomplete #regionOptions="matAutocomplete" [displayWith]="displayCategory"
           (optionSelected)="selectRegion($event.option.value)">
@@ -43,7 +42,7 @@
       <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
         <mat-label>中分類（都道府県）</mat-label>
         <input matInput type="text" #prefectureInput autocomplete="off"
-          [value]="selectedPrefecture()?.name ?? prefectureQuery()" [disabled]="saving() || !prefecturesInRegion().length"
+          [value]="selectedPrefecture()?.name ?? prefectureQuery()" [disabled]="!prefecturesInRegion().length"
           [matAutocomplete]="prefectureOptions" (input)="searchPrefectures(prefectureInput.value)" />
         <mat-autocomplete #prefectureOptions="matAutocomplete" [displayWith]="displayCategory"
           (optionSelected)="selectPrefecture($event.option.value)">
@@ -64,26 +63,21 @@
       <div class="location-details">
         <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
           <mat-label>名称</mat-label>
-          <input matInput type="text" required #nameInput [value]="name()" [readonly]="saving()"
+          <input matInput type="text" required #nameInput [value]="name()"
             (input)="name.set(nameInput.value)" />
           <mat-hint>64文字以内</mat-hint>
         </mat-form-field>
         <mat-form-field class="location-field" appearance="outline" subscriptSizing="dynamic">
           <mat-label>識別子</mat-label>
-          <input matInput type="text" required #identifierInput [value]="identifier()" [readonly]="saving()"
+          <input matInput type="text" required #identifierInput [value]="identifier()"
             (input)="identifier.set(identifierInput.value)" />
           <mat-hint>半角英字1〜32文字</mat-hint>
         </mat-form-field>
       </div>
     }
-    @if (saveError(); as message) {
-      <p class="location-save-error" role="alert">{{ message }}</p>
-    }
   </mat-dialog-content>
   <mat-dialog-actions class="location-dialog-actions" align="end">
-    <button mat-button type="button" mat-dialog-close [disabled]="saving()">閉じる</button>
-    <button mat-flat-button type="submit" [disabled]="saving() || !canSave()">
-      {{ saving() ? '保存中…' : '保存' }}
-    </button>
+    <button mat-button type="button" mat-dialog-close>閉じる</button>
+    <button mat-flat-button type="submit" [disabled]="!canSave()">保存</button>
   </mat-dialog-actions>
 </form>

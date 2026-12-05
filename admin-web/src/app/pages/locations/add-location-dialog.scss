@@ -111,14 +111,6 @@
   inline-size: 100%;
 }
 
-.location-save-error {
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  background: var(--location-accent-soft);
-  color: #8e1c33;
-}
-
 .location-dialog-actions {
   flex-shrink: 0;
   padding: 0.875rem var(--location-gutter);

@@ -1,4 +1,3 @@
-import { HttpClient, type HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal, type Signal } from '@angular/core';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -6,8 +5,6 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
-
-import { locationsUrl } from './locations-url';
 
 interface LocationCategoryOption {
   readonly majorCategoryId: string;
@@ -21,6 +18,13 @@ export interface AddLocationDialogData {
   readonly loadFailed: Signal<boolean>;
 }
 
+export interface CreateLocationRequest {
+  readonly name: string;
+  readonly identifier: string;
+  readonly majorCategoryId?: string;
+  readonly middleCategoryId?: string;
+}
+
 @Component({
   selector: 'app-add-location-dialog',
   imports: [MatAutocompleteModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatRadioModule],
@@ -28,8 +32,7 @@ export interface AddLocationDialogData {
   styleUrl: './add-location-dialog.scss',
 })
 export class AddLocationDialogComponent {
-  private readonly http = inject(HttpClient);
-  private readonly dialogRef = inject<MatDialogRef<AddLocationDialogComponent, boolean>>(MatDialogRef);
+  private readonly dialogRef = inject<MatDialogRef<AddLocationDialogComponent, CreateLocationRequest>>(MatDialogRef);
   protected readonly data = inject<AddLocationDialogData>(MAT_DIALOG_DATA);
   protected readonly locationType = signal<'region' | 'prefecture' | 'district' | null>(null);
   protected readonly regionQuery = signal('');
@@ -49,8 +52,6 @@ export class AddLocationDialogComponent {
   protected readonly displayCategory = (category: LocationCategoryOption | null): string => category?.name ?? '';
   protected readonly name = signal('');
   protected readonly identifier = signal('');
-  protected readonly saving = signal(false);
-  protected readonly saveError = signal<string | null>(null);
   private readonly parentCategories = computed(() => {
     const type = this.locationType();
     const region = this.selectedRegion();
@@ -98,31 +99,9 @@ export class AddLocationDialogComponent {
   protected saveLocation(event: Event): void {
     event.preventDefault();
     const parentCategories = this.parentCategories();
-    if (!parentCategories || this.saving() || !this.canSave()) return;
+    if (!parentCategories || !this.canSave()) return;
 
-    const type = this.locationType();
-    this.saving.set(true);
-    this.saveError.set(null);
-    this.dialogRef.disableClose = true;
-    this.http.post(locationsUrl, { name: this.name(), identifier: this.identifier(), ...parentCategories }).subscribe({
-      next: () => {
-        this.saving.set(false);
-        this.dialogRef.close(true);
-      },
-      error: (error: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.dialogRef.disableClose = false;
-        if (error.status === 409) {
-          this.saveError.set('この識別子はすでに登録されています。');
-        } else if (type === 'district' && error.status === 404) {
-          this.saveError.set('選択した地方と都道府県の組み合わせが見つかりません。選び直してください。');
-        } else if (type === 'prefecture' && error.status === 404) {
-          this.saveError.set('選択した地方が見つかりません。地方を選び直してください。');
-        } else {
-          this.saveError.set('場所を保存できませんでした。もう一度お試しください。');
-        }
-      },
-    });
+    this.dialogRef.close({ name: this.name(), identifier: this.identifier(), ...parentCategories });
   }
 
   private filterCategories(categories: readonly LocationCategoryOption[], query: string): LocationCategoryOption[] {
