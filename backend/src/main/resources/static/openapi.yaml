@@ -49,6 +49,23 @@ paths:
                 $ref: '#/components/schemas/HappingBarInfo'
         '400':
           description: Store name is missing, blank, or longer than 64 characters
+  /api/admin/happing-bars/{id}:
+    delete:
+      tags: [AdminHappingBars]
+      operationId: deleteHappingBar
+      summary: Deletes a happing bar
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Happing bar deleted
+        '404':
+          description: Happing bar not found
 components:
   schemas:
     CreateHappingBarRequest:

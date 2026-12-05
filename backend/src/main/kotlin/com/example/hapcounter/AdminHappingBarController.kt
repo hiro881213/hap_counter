@@ -37,4 +37,12 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             .update()
         return ResponseEntity.status(HttpStatus.CREATED).body(HappingBarInfo(id, name))
     }
+
+    override fun deleteHappingBar(id: UUID): ResponseEntity<Void> {
+        val deleted = jdbc.sql("DELETE FROM happing_bar_info WHERE id = :id")
+            .param("id", id)
+            .update()
+
+        return if (deleted == 0) ResponseEntity.notFound().build() else ResponseEntity.noContent().build()
+    }
 }

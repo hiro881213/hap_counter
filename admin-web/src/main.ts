@@ -22,12 +22,15 @@ class AdminAppComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private addDialogRef?: MatDialogRef<unknown>;
+  private deleteDialogRef?: MatDialogRef<unknown>;
   protected readonly bars = signal<readonly HappingBar[] | null>(null);
   protected readonly loadFailed = signal(false);
   protected readonly loading = computed(() => this.bars() === null && !this.loadFailed());
   protected readonly storeName = signal('');
   protected readonly saving = signal(false);
   protected readonly saveFailed = signal(false);
+  protected readonly deleting = signal(false);
+  protected readonly deleteFailed = signal(false);
   protected readonly validStoreName = computed(() => {
     const length = Array.from(this.storeName().trim()).length;
     return length >= 1 && length <= 64;
@@ -71,6 +74,37 @@ class AdminAppComponent implements OnInit {
     this.http.get<readonly HappingBar[]>('/api/admin/happing-bars').subscribe({
       next: (bars) => this.bars.set(bars),
       error: () => this.loadFailed.set(true),
+    });
+  }
+
+  protected openDeleteDialog(template: TemplateRef<unknown>, bar: HappingBar): void {
+    this.deleteFailed.set(false);
+    this.deleteDialogRef = this.dialog.open(template, {
+      data: bar,
+      autoFocus: '[data-cancel-delete]',
+      width: '22rem',
+      maxWidth: 'calc(100vw - 2rem)',
+    });
+  }
+
+  protected deleteBar(id: string): void {
+    const dialogRef = this.deleteDialogRef;
+    if (!dialogRef || this.deleting()) return;
+
+    this.deleting.set(true);
+    this.deleteFailed.set(false);
+    dialogRef.disableClose = true;
+    this.http.delete<void>(`/api/admin/happing-bars/${encodeURIComponent(id)}`).subscribe({
+      next: () => {
+        this.deleting.set(false);
+        dialogRef.close();
+        this.reloadBars();
+      },
+      error: () => {
+        this.deleting.set(false);
+        dialogRef.disableClose = false;
+        this.deleteFailed.set(true);
+      },
     });
   }
 }
