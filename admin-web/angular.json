@@ -5,6 +5,11 @@
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
       "architect": {
         "build": {
           "builder": "@angular/build:application",

@@ -10,7 +10,7 @@ interface HappingBar {
 @Component({
   selector: 'app-root',
   templateUrl: './admin.html',
-  styleUrl: './admin.css',
+  styleUrl: './admin.scss',
 })
 class AdminAppComponent implements OnInit {
   private readonly http = inject(HttpClient);

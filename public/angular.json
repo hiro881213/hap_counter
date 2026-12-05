@@ -5,6 +5,11 @@
       "projectType": "application",
       "root": "",
       "sourceRoot": "src",
+      "schematics": {
+        "@schematics/angular:component": {
+          "style": "scss"
+        }
+      },
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -12,6 +17,7 @@
             "browser": "src/main.ts",
             "index": "src/index.html",
             "tsConfig": "tsconfig.json",
+            "styles": ["src/styles.scss"],
             "outputPath": "dist/public"
           }
         },
