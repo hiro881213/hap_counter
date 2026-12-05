@@ -87,8 +87,52 @@ paths:
           description: Happing bar deleted
         '404':
           description: Happing bar not found
+  /api/admin/locations:
+    get:
+      tags: [AdminLocations]
+      operationId: listLocations
+      summary: Lists location master records
+      responses:
+        '200':
+          description: Location master records ordered by name and identifier
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LocationInfo'
 components:
   schemas:
+    LocationInfo:
+      type: object
+      required: [identifierId, majorCategoryId, name, identifier, createdAt, updatedAt]
+      properties:
+        identifierId:
+          type: string
+          format: uuid
+        majorCategoryId:
+          type: string
+          format: uuid
+        middleCategoryId:
+          type: string
+          format: uuid
+          nullable: true
+        minorCategoryId:
+          type: string
+          format: uuid
+          nullable: true
+        name:
+          type: string
+          maxLength: 64
+        identifier:
+          type: string
+          maxLength: 32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     SaveHappingBarRequest:
       type: object
       required: [name]

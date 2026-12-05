@@ -3,6 +3,7 @@ import { Component } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { provideRouter, RouterLink, RouterOutlet, type Routes } from '@angular/router';
+import { LocationMasterComponent } from './location-master';
 import { StoreListComponent } from './store-list';
 
 @Component({
@@ -37,24 +38,6 @@ import { StoreListComponent } from './store-list';
   `,
 })
 class AdminHomeComponent {}
-
-@Component({
-  selector: 'app-location-master',
-  template: '<main><h1>場所マスタ</h1></main>',
-  styles: `
-    main {
-      max-inline-size: 56rem;
-      margin-inline: auto;
-      padding: clamp(1rem, 5vw, 3rem);
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 1.75rem;
-    }
-  `,
-})
-class LocationMasterComponent {}
 
 @Component({
   selector: 'app-root',

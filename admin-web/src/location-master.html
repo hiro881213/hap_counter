@@ -1,0 +1,44 @@
+<main>
+  <h1>場所マスタ</h1>
+
+  @if (loadFailed()) {
+    <p role="alert">場所マスタを取得できませんでした。</p>
+  } @else if (locations(); as entries) {
+    @if (entries.length === 0) {
+      <p role="status">登録済みの場所はありません。</p>
+    } @else {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="場所マスタ一覧">
+        <table aria-label="場所マスタ">
+          <thead>
+            <tr>
+              <th scope="col">識別ID</th>
+              <th scope="col">大分類ID</th>
+              <th scope="col">中分類ID</th>
+              <th scope="col">小分類ID</th>
+              <th scope="col">場所名</th>
+              <th scope="col">識別子</th>
+              <th scope="col">登録日付</th>
+              <th scope="col">更新日付</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (location of entries; track location.identifierId) {
+              <tr>
+                <td class="identifier">{{ location.identifierId }}</td>
+                <td class="identifier">{{ location.majorCategoryId }}</td>
+                <td class="identifier">{{ location.middleCategoryId ?? '—' }}</td>
+                <td class="identifier">{{ location.minorCategoryId ?? '—' }}</td>
+                <td>{{ location.name }}</td>
+                <td>{{ location.identifier }}</td>
+                <td class="timestamp">{{ location.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+                <td class="timestamp">{{ location.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else {
+    <mat-progress-bar mode="indeterminate" aria-label="場所マスタを読み込み中" />
+  }
+</main>

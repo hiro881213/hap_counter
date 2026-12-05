@@ -1,0 +1,42 @@
+main {
+  max-inline-size: 90rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.75rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.75rem;
+  border-block-end: 1px solid #dce3eb;
+  text-align: start;
+}
+
+th {
+  background: #eff3f8;
+  white-space: nowrap;
+}
+
+.identifier {
+  min-inline-size: 9rem;
+  color: #475569;
+  font: 0.875rem ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.timestamp {
+  white-space: nowrap;
+}
