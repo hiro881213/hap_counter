@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  color: #182537;
+  font-family: system-ui, sans-serif;
+}
+
+header {
+  padding: 0.5rem clamp(1rem, 5vw, 3rem);
+  border-block-end: 1px solid #dce3eb;
+}

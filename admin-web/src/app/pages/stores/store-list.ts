@@ -16,8 +16,8 @@ const happingBarsUrl = '/api/admin/happing-bars';
 @Component({
   selector: 'app-store-list',
   imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatProgressBarModule],
-  templateUrl: './admin.html',
-  styleUrl: './admin.scss',
+  templateUrl: './store-list.html',
+  styleUrl: './store-list.scss',
 })
 export class StoreListComponent implements OnInit {
   private readonly http = inject(HttpClient);
