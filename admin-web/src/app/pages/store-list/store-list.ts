@@ -1,11 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { createAdminListState } from '../../shared/admin-list/admin-list-state';
-import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
-import { StoreDialogComponent, type HappingBar } from './store-dialog';
+import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { StoreDialogComponent } from './store-dialog/store-dialog';
+
+interface HappingBar {
+  readonly id: string;
+  readonly name: string;
+}
 
 const happingBarsUrl = '/api/admin/happing-bars';
 
@@ -21,8 +26,8 @@ export class StoreListComponent {
   protected readonly list = createAdminListState(() => this.http.get<readonly HappingBar[]>(happingBarsUrl));
 
   protected openStoreDialog(bar?: HappingBar): void {
-    this.dialog.open<StoreDialogComponent, HappingBar | null, string>(StoreDialogComponent, {
-      data: bar ?? null,
+    this.dialog.open<StoreDialogComponent, string | null, string>(StoreDialogComponent, {
+      data: bar?.name ?? null,
       panelClass: 'admin-record-editor',
       exitAnimationDuration: 0,
       width: '35rem',
