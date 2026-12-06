@@ -1,4 +1,6 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -12,6 +14,8 @@ function mount(data: StoreDialogData) {
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
     ],
@@ -20,10 +24,52 @@ function mount(data: StoreDialogData) {
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
   const form = page.querySelector('form')!;
-  return { page, close, form, loader: TestbedHarnessEnvironment.loader(fixture) };
+  return { page, close, form, fixture, loader: TestbedHarnessEnvironment.loader(fixture) };
 }
 
 describe('StoreDialogComponent', () => {
+  it('checks the entered URL and updates the icon after a success or a failure', async () => {
+    const { page, loader, fixture, close } = mount({ locations: null });
+    const http = TestBed.inject(HttpTestingController);
+    const input = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
+    const button = page.querySelector<HTMLButtonElement>('.bbs-url-check')!;
+
+    await input.setValue('https://example.org/bbs');
+    button.click();
+    fixture.detectChanges();
+    expect(button.getAttribute('aria-label')).toBe('疎通確認中');
+    const first = http.expectOne('/batch-api/check-bbs-url');
+    expect(first.request.method).toBe('POST');
+    expect(first.request.body).toEqual({ url: 'https://example.org/bbs' });
+    first.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(button.classList.contains('bbs-url-success')).toBe(true);
+
+    button.click();
+    http.expectOne('/batch-api/check-bbs-url').flush(null, { status: 422, statusText: 'Unprocessable Content' });
+    fixture.detectChanges();
+    expect(button.classList.contains('bbs-url-error')).toBe(true);
+    expect(button.getAttribute('aria-label')).toBe('疎通確認失敗');
+
+    await input.setValue('https://example.net/bbs');
+    expect(button.getAttribute('aria-label')).toBe('疎通確認');
+    expect(close).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('cancels the pending check when the URL changes', async () => {
+    const { page, loader } = mount({ locations: null });
+    const http = TestBed.inject(HttpTestingController);
+    const input = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
+    await input.setValue('https://example.org/bbs');
+    page.querySelector<HTMLButtonElement>('.bbs-url-check')!.click();
+    const request = http.expectOne('/batch-api/check-bbs-url');
+
+    await input.setValue('https://example.net/bbs');
+    expect(request.cancelled).toBe(true);
+    http.verify();
+  });
+
   it('requires a district when creating and returns the selected district identifier ID', async () => {
     const { form, loader, close } = mount({ locations: buildStoreLocations([region, prefecture, district]) });
     await (await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue(' 確認店舗 ');

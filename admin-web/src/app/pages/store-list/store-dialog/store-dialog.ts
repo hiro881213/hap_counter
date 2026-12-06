@@ -1,10 +1,13 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import type { Subscription } from 'rxjs';
 import type { StoreLocations } from '../store-locations';
 
 export interface StoreDetails {
@@ -34,6 +37,16 @@ export interface StoreDialogResult {
 })
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private bbsCheck?: Subscription;
+  protected readonly bbsStatus = signal<'idle' | 'checking' | 'success' | 'error'>('idle');
+  protected readonly bbsStatusLabel = computed(() => ({
+    idle: '疎通確認',
+    checking: '疎通確認中',
+    success: '疎通確認成功',
+    error: '疎通確認失敗',
+  })[this.bbsStatus()]);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
   protected readonly creating = this.data.store === undefined;
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
@@ -70,6 +83,25 @@ export class StoreDialogComponent {
       hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
     };
   });
+
+  protected updateBbsUrl(value: string): void {
+    this.bbsCheck?.unsubscribe();
+    this.hpBbsUrl.set(value);
+    this.bbsStatus.set('idle');
+  }
+
+  protected checkBbsUrl(): void {
+    const url = this.hpBbsUrl().trim();
+    if (!url || this.bbsStatus() === 'checking') return;
+
+    this.bbsStatus.set('checking');
+    this.bbsCheck = this.http.post<void>('/batch-api/check-bbs-url', { url }, { timeout: 12_000 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.bbsStatus.set('success'),
+        error: () => this.bbsStatus.set('error'),
+      });
+  }
 
   protected save(event: Event): void {
     event.preventDefault();

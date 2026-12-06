@@ -24,15 +24,19 @@ Node.js 26.14.0 以上の 26 系を使用します。リポジトリのルート
 
 ```sh
 npm --prefix batch ci
-npm --prefix batch run check-bbs-url -- '<happing_bar_info.id のUUID>'
+npm --prefix batch run check-bbs-url -- 'https://example.org/bbs'
 ```
 
-接続先DBは環境変数 `DATABASE_URL` で指定します。ルートの `.env.local` からも読み込めます。
+引数には認証情報を含まない HTTP(S) URL を1つ指定します。指定 URL に
+HTTP GET を送り、リダイレクト後のステータスが 2xx なら終了コード 0 を返します。
+HTTP の待ち時間は最大10秒です。不正な URL、HTTP エラー、接続エラーの場合は
+終了コード 1 を返します。
 
-指定した店舗の `hp_bbs_url` に HTTP GET を送り、リダイレクト後の
-HTTP ステータスが 2xx なら終了コード 0 を返します。HTTP の待ち時間は
-最大10秒です。店舗やURLが未登録の場合、HTTP エラーや接続エラーの場合は
-終了コード 1 を返します。判定は HTTP ステータスに基づきます。
+## 管理画面から実行
+
+`npm --prefix batch start` でローカルのバッチ API を起動します。店舗追加画面からは
+公開ネットワーク上の HTTP/HTTPS の標準ポートに接続でき、最大5回までリダイレクトをたどります。
+Docker Compose では管理画面のプロキシ経由で接続します。
 
 ## テスト
 
@@ -40,4 +44,4 @@ HTTP ステータスが 2xx なら終了コード 0 を返します。HTTP の�
 npm --prefix batch test
 ```
 
-テストではDBとHTTP通信を模擬するため、DB接続情報は不要です。
+テストでは HTTP 通信を模擬します。

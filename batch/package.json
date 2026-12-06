@@ -6,10 +6,8 @@
     "node": "^26.14.0"
   },
   "scripts": {
-    "test": "node --test \"src/jobs/**/*.spec.ts\"",
-    "check-bbs-url": "node --env-file-if-exists=../.env.local src/cli/check-bbs-url.ts"
-  },
-  "dependencies": {
-    "pg": "^8.23.1"
+    "start": "node src/http/server.ts",
+    "test": "node --test \"src/**/*.spec.ts\"",
+    "check-bbs-url": "node src/cli/check-bbs-url.ts"
   }
 }

@@ -32,6 +32,12 @@ npm ci
 npm start
 ```
 
+店舗追加画面の BBS URL の疎通確認を使う場合は、別のターミナルでバッチ API を起動します。Docker Compose では自動的に起動します。
+
+```sh
+npm --prefix batch start
+```
+
 管理画面を起動するには、別のターミナルでリポジトリのルートから実行します。
 
 ```sh
@@ -40,7 +46,7 @@ npm ci
 npm start
 ```
 
-公開画面はポート 4200、管理画面はポート 4300 で起動します。どちらの Angular 開発サーバーも `/api` 以下のリクエストをポート 8080 の Spring Boot に転送します。
+公開画面はポート 4200、管理画面はポート 4300 で起動します。どちらの Angular 開発サーバーも `/api` 以下のリクエストをポート 8080 の Spring Boot に転送します。管理画面の `/batch-api` はポート 8090 のバッチ API に転送されます。
 
 ## Neon の開発用 PostgreSQL
 
