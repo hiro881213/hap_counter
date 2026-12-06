@@ -1,0 +1,37 @@
+name: hap-counter-test
+
+services:
+  postgres-test:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: hap_counter_test
+      POSTGRES_USER: hap_counter_test
+      POSTGRES_PASSWORD: local-test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hap_counter_test", "-d", "hap_counter_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  backend-test:
+    image: maven:3.10.2-eclipse-temurin-27-resolute
+    working_dir: /app
+    environment:
+      HAP_COUNTER_TEST_JDBC_URL: jdbc:postgresql://postgres-test:5432/hap_counter_test
+      HAP_COUNTER_TEST_DB_USER: hap_counter_test
+      HAP_COUNTER_TEST_DB_PASSWORD: local-test
+    volumes:
+      - ./backend:/app:ro
+      - ./db:/db:ro
+      - backend-target:/app/target
+      - maven-cache:/root/.m2
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    command: ["mvn", "test"]
+
+volumes:
+  backend-target:
+  maven-cache:

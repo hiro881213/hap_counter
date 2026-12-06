@@ -1,0 +1,195 @@
+package com.example.hapcounter
+
+import com.jayway.jsonpath.DocumentContext
+import com.jayway.jsonpath.JsonPath
+import java.time.OffsetDateTime
+import java.util.UUID
+import org.flywaydb.core.Flyway
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
+import org.postgresql.ds.PGSimpleDataSource
+import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import tools.jackson.databind.json.JsonMapper
+
+@EnabledIfEnvironmentVariable(named = "HAP_COUNTER_TEST_JDBC_URL", matches = ".+")
+class AdminApiTest {
+    private val locations = "/api/admin/locations"
+    private val stores = "/api/admin/happing-bars"
+    private val json = JsonMapper.builder().build()
+    private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
+    private lateinit var dataSource: PGSimpleDataSource
+    private lateinit var mvc: MockMvc
+
+    @BeforeEach
+    fun preparePostgres() {
+        val url = System.getenv("HAP_COUNTER_TEST_JDBC_URL")
+        require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
+            "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
+        }
+        dataSource = PGSimpleDataSource().apply {
+            setURL(url)
+            user = System.getenv("HAP_COUNTER_TEST_DB_USER")
+            password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
+            currentSchema = schema
+        }
+        Flyway.configure()
+            .dataSource(dataSource)
+            .schemas(schema)
+            .locations("classpath:db/migration/ddl")
+            .validateMigrationNaming(true)
+            .load()
+            .migrate()
+        mvc = MockMvcBuilders.standaloneSetup(
+            AdminLocationController(dataSource),
+            AdminHappingBarController(dataSource),
+        ).build()
+    }
+
+    @AfterEach
+    fun removeTestSchema() {
+        if (::dataSource.isInitialized) {
+            JdbcClient.create(dataSource).sql("DROP SCHEMA IF EXISTS $schema CASCADE").update()
+        }
+    }
+
+    @Test
+    fun `counts district stores and rolls them up through both parent levels`() {
+        val region = createLocation("関東", "Kanto")
+        val major = region.read<String>("$.majorCategoryId")
+        val tokyo = createLocation("東京都", "Tokyo", "majorCategoryId" to major)
+        val kanagawa = createLocation("神奈川県", "Kanagawa", "majorCategoryId" to major)
+        val shinjuku = createDistrict("新宿", "Shinjuku", major, tokyo)
+        val ueno = createDistrict("上野", "Ueno", major, tokyo)
+        val yokohama = createDistrict("横浜", "Yokohama", major, kanagawa)
+        createDistrict("川崎", "Kawasaki", major, kanagawa)
+        createLocation("関西", "Kansai")
+
+        repeat(2) { createStore("新宿店舗${it + 1}", shinjuku.read("$.identifierId")) }
+        createStore("上野店舗", ueno.read("$.identifierId"))
+        createStore("横浜店舗", yokohama.read("$.identifierId"))
+        createStore("場所未設定の店舗")
+
+        val counts = listedLocations().associate { row -> row["identifier"] to row["storeCount"] }
+        assertEquals(
+            mapOf("Kanto" to 4, "Tokyo" to 3, "Kanagawa" to 1, "Shinjuku" to 2, "Ueno" to 1,
+                "Yokohama" to 1, "Kawasaki" to 0, "Kansai" to 0),
+            counts,
+        )
+    }
+
+    @Test
+    fun `rejects invalid location fields, missing parents, and duplicate identifiers`() {
+        val unknownId = UUID.randomUUID()
+        mvc.perform(jsonRequest(post(locations), "name" to "　", "identifier" to "Kanto"))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(post(locations), "name" to "関東", "identifier" to "Kanto1"))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(post(locations), "name" to "新宿", "identifier" to "Shinjuku",
+            "middleCategoryId" to unknownId))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(post(locations), "name" to "東京都", "identifier" to "Tokyo",
+            "majorCategoryId" to unknownId))
+            .andExpect(status().isNotFound)
+        createLocation("関東", "Kanto")
+        mvc.perform(jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto"))
+            .andExpect(status().isConflict)
+    }
+
+    @Test
+    fun `preserves a district assignment and creation time when editing a store`() {
+        val region = createLocation("関東", "Kanto")
+        val major = region.read<String>("$.majorCategoryId")
+        val prefecture = createLocation("東京都", "Tokyo", "majorCategoryId" to major)
+        val district = createDistrict("新宿", "Shinjuku", major, prefecture)
+        val districtId = district.read<String>("$.identifierId")
+        val created = createStore("  店舗名  ", districtId)
+        val storeId = created.read<String>("$.id")
+        val createdAt = created.read<String>("$.createdAt")
+
+        assertEquals("店舗名", created.read<String>("$.name"))
+        assertEquals(districtId, created.read<String>("$.locationId"))
+        assertEquals(createdAt, created.read<String>("$.updatedAt"))
+        val updated = JsonPath.parse(mvc.perform(jsonRequest(put("$stores/$storeId"), "name" to "更新店舗"))
+            .andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8))
+
+        assertEquals("更新店舗", updated.read<String>("$.name"))
+        assertEquals(districtId, updated.read<String>("$.locationId"))
+        assertEquals(createdAt, updated.read<String>("$.createdAt"))
+        assertTrue(OffsetDateTime.parse(updated.read("$.updatedAt")).isAfter(OffsetDateTime.parse(createdAt)))
+
+        val listedStore = JsonPath.parse(
+            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
+        assertEquals(storeId, listedStore.read<String>("$[0].id"))
+        assertEquals(districtId, listedStore.read<String>("$[0].locationId"))
+        assertEquals(createdAt, listedStore.read<String>("$[0].createdAt"))
+        assertEquals(updated.read<String>("$.updatedAt"), listedStore.read<String>("$[0].updatedAt"))
+
+        mvc.perform(jsonRequest(post(stores), "name" to "地区以外", "locationId" to region.read<String>("$.identifierId")))
+            .andExpect(status().isConflict)
+        mvc.perform(jsonRequest(post(stores), "name" to "空白店舗", "locationId" to "not-a-uuid"))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(put("$stores/${UUID.randomUUID()}"), "name" to "未登録店舗"))
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `protects locations with children or assigned stores and allows deleting unreferenced rows`() {
+        val region = createLocation("関東", "Kanto")
+        val major = region.read<String>("$.majorCategoryId")
+        val prefecture = createLocation("東京都", "Tokyo", "majorCategoryId" to major)
+        val district = createDistrict("新宿", "Shinjuku", major, prefecture)
+        val districtId = district.read<String>("$.identifierId")
+        val storeId = createStore("新宿店舗", districtId).read<String>("$.id")
+
+        for (location in listOf(region, prefecture, district)) {
+            mvc.perform(delete("$locations/${location.read<String>("$.identifierId")}"))
+                .andExpect(status().isConflict)
+        }
+
+        mvc.perform(delete("$stores/$storeId")).andExpect(status().isNoContent)
+        mvc.perform(delete("$stores/$storeId")).andExpect(status().isNotFound)
+        mvc.perform(delete("$locations/$districtId")).andExpect(status().isNoContent)
+        mvc.perform(delete("$locations/$districtId")).andExpect(status().isNotFound)
+        assertEquals(setOf("Kanto", "Tokyo"), listedLocations().map { it["identifier"] }.toSet())
+        assertTrue(listedLocations().all { it["storeCount"] == 0 })
+    }
+
+    private fun createDistrict(name: String, identifier: String, major: String, prefecture: DocumentContext) =
+        createLocation(name, identifier, "majorCategoryId" to major,
+            "middleCategoryId" to prefecture.read<String>("$.middleCategoryId"))
+
+    private fun createLocation(name: String, identifier: String, vararg parents: Pair<String, Any>) =
+        JsonPath.parse(mvc.perform(jsonRequest(post(locations), "name" to name, "identifier" to identifier, *parents))
+            .andExpect(status().isCreated)
+            .andReturn().response.getContentAsString(Charsets.UTF_8))
+
+    private fun createStore(name: String, locationId: String? = null): DocumentContext {
+        val fields = if (locationId == null) arrayOf("name" to name) else arrayOf("name" to name, "locationId" to locationId)
+        return JsonPath.parse(mvc.perform(jsonRequest(post(stores), *fields))
+            .andExpect(status().isCreated)
+            .andReturn().response.getContentAsString(Charsets.UTF_8))
+    }
+
+    private fun listedLocations(): List<Map<String, Any>> = JsonPath.read(
+        mvc.perform(get(locations)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        "$",
+    )
+
+    private fun jsonRequest(request: MockHttpServletRequestBuilder, vararg fields: Pair<String, Any>) =
+        request.contentType(APPLICATION_JSON).content(json.writeValueAsBytes(mapOf(*fields)))
+}

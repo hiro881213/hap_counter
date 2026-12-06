@@ -1,0 +1,85 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
+import { StoreListComponent } from './store-list';
+
+const storesUrl = '/api/admin/happing-bars';
+const locationsUrl = '/api/admin/locations';
+
+describe('StoreListComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function mount() {
+    const fixture = TestBed.createComponent(StoreListComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    return {
+      page,
+      fixture,
+      http: TestBed.inject(HttpTestingController),
+      addButton: page.querySelector<HTMLButtonElement>('button[aria-label="店舗を追加"]')!,
+    };
+  }
+
+  it('disables addition and explains why if only regions and prefectures exist', async () => {
+    const { page, fixture, http, addButton } = mount();
+    http.expectOne(storesUrl).flush([]);
+    http.expectOne(locationsUrl).flush([region, prefecture]);
+    await fixture.whenStable();
+
+    expect(addButton.disabled).toBe(true);
+    const descriptionId = page.querySelector('.add-action')?.getAttribute('aria-describedby');
+    expect(descriptionId).toBeTruthy();
+    expect(document.getElementById(descriptionId!)?.textContent).toContain('地区が登録されていません');
+  });
+
+  it('displays store location breadcrumbs and the saved dates', () => {
+    const { page, fixture, http, addButton } = mount();
+    http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '確認店舗', locationId: district.identifierId,
+        createdAt: fixtureTimestamp, updatedAt: '2026-01-16T06:07:08Z' },
+    ]);
+    http.expectOne(locationsUrl).flush([region, prefecture, district]);
+    fixture.detectChanges();
+
+    expect(addButton.disabled).toBe(false);
+    expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
+      .toEqual(['関東', '東京都', '新宿']);
+    expect(Array.from(page.querySelectorAll('.list-timestamp'), (cell) => cell.textContent?.trim()))
+      .toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
+  });
+
+  it('posts the selected district, shows progress, and reloads after saving', () => {
+    const { page, fixture, http, addButton } = mount();
+    const places = [region, prefecture, district];
+    http.expectOne(storesUrl).flush([]);
+    http.expectOne(locationsUrl).flush(places);
+    fixture.detectChanges();
+
+    const body = { name: '確認店舗', locationId: district.identifierId };
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(body),
+    } as unknown as ReturnType<MatDialog['open']>);
+    addButton.click();
+    fixture.detectChanges();
+    expect(page.querySelector('[role="progressbar"]')).not.toBeNull();
+    const save = http.expectOne({ method: 'POST', url: storesUrl });
+    expect(save.request.body).toEqual(body);
+    const store = { id: 'store-a', ...body, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    save.flush(store);
+    http.expectOne({ method: 'GET', url: storesUrl }).flush([store]);
+    http.expectOne(locationsUrl).flush(places);
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="progressbar"]')).toBeNull();
+    expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
+  });
+});

@@ -1,0 +1,74 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { district, prefecture, region } from '../../testing/location-fixtures';
+import { LocationMasterComponent } from './location-master';
+
+const locationsUrl = '/api/admin/locations';
+
+describe('LocationMasterComponent', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  function mount() {
+    const fixture = TestBed.createComponent(LocationMasterComponent);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(locationsUrl).flush([region, prefecture, district]);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    return { fixture, http, page };
+  }
+
+  function click(page: HTMLElement, label: string): void {
+    page.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+  }
+
+  it('reveals descendants and their store totals when their parent is expanded', () => {
+    const { fixture, page } = mount();
+    const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), (cell) => cell.textContent?.trim());
+
+    expect(counts()).toEqual(['3']);
+    expect(page.querySelector('button[aria-label="関東を削除"]')).toBeNull();
+    click(page, '関東の下位分類を展開');
+    fixture.detectChanges();
+    expect(counts()).toEqual(['3', '3']);
+
+    click(page, '東京都の下位分類を展開');
+    fixture.detectChanges();
+    expect(counts()).toEqual(['3', '3', '3']);
+    expect(page.querySelector('button[aria-label="新宿を削除"]')).not.toBeNull();
+
+    click(page, '関東の下位分類を閉じる');
+    fixture.detectChanges();
+    expect(counts()).toEqual(['3']);
+  });
+
+  it('shows progress during a confirmed deletion and displays a conflict on the list', () => {
+    const { fixture, page, http } = mount();
+    click(page, '関東の下位分類を展開');
+    fixture.detectChanges();
+    click(page, '東京都の下位分類を展開');
+    fixture.detectChanges();
+
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    click(page, '新宿を削除');
+    fixture.detectChanges();
+    expect(page.querySelector('[role="progressbar"]')).not.toBeNull();
+
+    http.expectOne({ method: 'DELETE', url: `${locationsUrl}/${district.identifierId}` })
+      .flush(null, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(page.querySelector('[role="progressbar"]')).toBeNull();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できません');
+    expect(page.querySelector('button[aria-label="新宿を削除"]')).not.toBeNull();
+  });
+});
