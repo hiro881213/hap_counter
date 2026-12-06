@@ -48,7 +48,7 @@ export class StoreDialogComponent {
     error: '疎通確認失敗',
   })[this.bbsStatus()]);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  protected readonly creating = this.data.store === undefined;
+  private readonly creating = this.data.store === undefined;
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
@@ -75,7 +75,7 @@ export class StoreDialogComponent {
     const hpHomeUrl = this.hpHomeUrl().trim();
     const hpBbsUrl = this.hpBbsUrl().trim();
     if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
-    if (this.creating && hpBbsUrl && this.bbsStatus() !== 'success') return null;
+    if (hpBbsUrl && this.bbsStatus() !== 'success') return null;
 
     return {
       name,
