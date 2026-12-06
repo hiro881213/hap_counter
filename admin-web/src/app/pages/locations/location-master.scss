@@ -16,10 +16,6 @@
   inline-size: 6rem;
 }
 
-.timestamp-column {
-  inline-size: 9rem;
-}
-
 tbody tr.expanded-row {
   background: #fff2f5;
 }
@@ -83,11 +79,4 @@ tbody tr.expanded-row {
   color: #644250;
   font: 0.75rem/1.5 ui-monospace, monospace;
   box-sizing: border-box;
-}
-
-.timestamp {
-  color: var(--list-muted);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }

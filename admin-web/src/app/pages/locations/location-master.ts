@@ -7,7 +7,7 @@ import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
-import { buildLocationHierarchy, visibleLocationRows } from './location-hierarchy';
+import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
 import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationInfo } from '../../shared/location-catalog';
 
 @Component({
@@ -63,7 +63,7 @@ export class LocationMasterComponent {
   private deleteLocation(identifierId: string): void {
     const request = this.http.delete<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`);
     this.list.update(request, (status) => status === 409
-      ? 'この場所には下位分類があるため削除できません。'
+      ? '下位分類がある場所や、店舗に紐づいている場所は削除できません。'
       : '場所を削除できませんでした。もう一度お試しください。');
   }
 

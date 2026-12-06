@@ -13,26 +13,31 @@
 <ng-template #table>
   <table aria-label="店舗一覧">
     <colgroup>
-      <col class="store-id-column" />
+      <col class="store-name-column" />
       <col />
+      <col class="list-timestamp-column" span="2" />
       <col class="list-actions-column" />
     </colgroup>
     <thead>
       <tr>
-        <th scope="col">ID</th>
         <th scope="col">店舗名</th>
+        <th scope="col">場所</th>
+        <th scope="col">登録日付</th>
+        <th scope="col">更新日付</th>
         <th scope="col" aria-label="操作"></th>
       </tr>
     </thead>
     <tbody>
       @for (bar of list.records(); track bar.id) {
         <tr class="store-row" (click)="openStoreDialog(bar)">
-          <td class="list-id">{{ bar.id }}</td>
           <td>
             <button type="button" class="store-name-button" [attr.aria-label]="bar.name + 'を更新'">
               {{ bar.name }}
             </button>
           </td>
+          <td>{{ (bar.locationId ? districtPaths().get(bar.locationId) : null) ?? '-' }}</td>
+          <td class="list-timestamp">{{ bar.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+          <td class="list-timestamp">{{ bar.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">
             <button appListDelete [attr.aria-label]="bar.name + 'を削除'"
               (click)="$event.stopPropagation(); openDeleteDialog(bar)"></button>

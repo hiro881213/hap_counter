@@ -6,9 +6,43 @@
       <input matInput required #nameInput [value]="name()" (input)="name.set(nameInput.value)" />
       <mat-hint>64文字以内</mat-hint>
     </mat-form-field>
+    @if (creating) {
+      <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu">
+        <span class="location-picker-content">
+          <span class="location-picker-label">場所</span>
+          <span class="location-picker-value">{{ selectedPlace()?.path ?? '場所を選択' }}</span>
+          <span class="location-picker-arrow" aria-hidden="true"></span>
+        </span>
+      </button>
+      <mat-menu #locationMenu="matMenu" aria-label="地方">
+        @for (region of regions; track region.location.identifierId) {
+          <button mat-menu-item type="button" [matMenuTriggerFor]="prefectureMenu"
+            [disabled]="region.children.length === 0">
+            {{ region.location.name }}
+          </button>
+          <mat-menu #prefectureMenu="matMenu" [aria-label]="region.location.name + 'の都道府県'">
+            @for (prefecture of region.children; track prefecture.location.identifierId) {
+              <button mat-menu-item type="button" [matMenuTriggerFor]="districtMenu"
+                [disabled]="prefecture.children.length === 0">
+                {{ prefecture.location.name }}
+              </button>
+              <mat-menu #districtMenu="matMenu" [aria-label]="prefecture.location.name + 'の地区'">
+                @for (district of prefecture.children; track district.location.identifierId) {
+                  <button mat-menu-item type="button" role="menuitemradio"
+                    [attr.aria-checked]="selectedPlace()?.id === district.location.identifierId"
+                    (click)="selectDistrict(region.location, prefecture.location, district.location)">
+                    {{ district.location.name }}
+                  </button>
+                }
+              </mat-menu>
+            }
+          </mat-menu>
+        }
+      </mat-menu>
+    }
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>
-    <button mat-flat-button type="submit" [disabled]="validatedName() === null">保存</button>
+    <button mat-flat-button type="submit" [disabled]="saveRequest() === null">保存</button>
   </mat-dialog-actions>
 </form>

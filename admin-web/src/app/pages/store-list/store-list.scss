@@ -1,7 +1,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 56rem;
+  --list-table-width: 52rem;
   --list-heading-color: #1e3a5f;
   --list-action-border: #c7daef;
   --list-action-color: #1d5a97;
@@ -16,13 +16,8 @@
   --list-shadow-color: #244b7830;
 }
 
-.store-id-column {
-  inline-size: 42%;
-}
-
-table {
-  inline-size: 100%;
-  min-inline-size: 24rem;
+.store-name-column {
+  inline-size: 12rem;
 }
 
 .store-row {

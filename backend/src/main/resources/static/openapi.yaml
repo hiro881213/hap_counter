@@ -39,7 +39,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SaveHappingBarRequest'
+              $ref: '#/components/schemas/CreateHappingBarRequest'
       responses:
         '201':
           description: Created happing bar
@@ -48,7 +48,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/HappingBarInfo'
         '400':
-          description: Store name is missing, blank, or longer than 64 characters
+          description: Invalid store name or location ID format
+        '409':
+          description: The selected district no longer exists or the location is not a district
   /api/admin/happing-bars/{id}:
     parameters:
       - name: id
@@ -193,7 +195,7 @@ paths:
         '404':
           description: Location not found
         '409':
-          description: Location has child categories
+          description: Location has child categories or is assigned to a store
 components:
   schemas:
     CreateLocationRequest:
@@ -273,6 +275,18 @@ components:
         updatedAt:
           type: string
           format: date-time
+    CreateHappingBarRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        locationId:
+          type: string
+          format: uuid
+          description: Identifier ID of the selected district
     SaveHappingBarRequest:
       type: object
       required: [name]
@@ -283,7 +297,7 @@ components:
           maxLength: 64
     HappingBarInfo:
       type: object
-      required: [id, name]
+      required: [id, name, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -291,3 +305,13 @@ components:
         name:
           type: string
           maxLength: 64
+        locationId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

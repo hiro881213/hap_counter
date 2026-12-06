@@ -10,3 +10,44 @@
   --editor-tint: #dceafb;
   --editor-surface: #f6faff;
 }
+
+.location-picker {
+  display: block;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  block-size: auto;
+  padding: 0.5rem 1rem;
+  border-color: var(--editor-outline);
+  border-radius: 0.875rem;
+  text-align: start;
+}
+
+.location-picker-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.location-picker-label {
+  color: var(--editor-label);
+  font-size: 0.75rem;
+}
+
+.location-picker-value {
+  grid-row: 2;
+  color: var(--editor-heading);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.location-picker-arrow {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  transform: rotate(45deg);
+}

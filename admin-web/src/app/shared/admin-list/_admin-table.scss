@@ -98,3 +98,14 @@ tbody tr:hover .list-trash,
     pointer-events: auto;
   }
 }
+
+.list-timestamp-column {
+  inline-size: 9rem;
+}
+
+.list-timestamp {
+  color: var(--list-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

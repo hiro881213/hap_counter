@@ -1,4 +1,4 @@
-import { locationLevel, type LocationInfo, type LocationLevel } from '../../shared/location-catalog';
+import { locationLevel, type LocationInfo, type LocationLevel } from './location-catalog';
 
 interface LocationNode {
   readonly location: LocationInfo;

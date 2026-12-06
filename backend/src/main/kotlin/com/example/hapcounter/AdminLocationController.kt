@@ -75,6 +75,9 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
                 DELETE FROM location_master AS target
                 WHERE target.identifier_id = :id
                   AND NOT EXISTS (
+                      SELECT 1 FROM happing_bar_info WHERE location_id = target.identifier_id
+                  )
+                  AND NOT EXISTS (
                       SELECT 1 FROM location_master AS child
                       WHERE child.major_category_id = target.major_category_id
                         AND target.minor_category_id IS NULL
