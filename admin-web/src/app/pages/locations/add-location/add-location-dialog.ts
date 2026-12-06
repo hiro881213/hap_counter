@@ -9,6 +9,7 @@ import type { CreateLocationRequest, LocationInfo, LocationLevel } from '../../.
 import { LocationCategorySelectComponent } from './location-category-select';
 
 export interface AddLocationDialogData {
+  readonly location?: LocationInfo;
   readonly regions: Signal<readonly LocationInfo[] | null>;
   readonly prefectures: Signal<readonly LocationInfo[]>;
   readonly loadFailed: Signal<boolean>;
@@ -55,8 +56,8 @@ export class AddLocationDialogComponent {
     if (!this.selectedRegion()) return '先に大分類を選択してください。';
     return this.prefecturesInRegion().length === 0 ? 'この地方に登録済みの都道府県はありません。' : undefined;
   });
-  protected readonly name = signal('');
-  protected readonly identifier = signal('');
+  protected readonly name = signal(this.data.location?.name ?? '');
+  protected readonly identifier = signal(this.data.location?.identifier ?? '');
   private readonly parentCategories = computed(() => {
     const type = this.locationType();
     const region = this.selectedRegion();
@@ -74,7 +75,7 @@ export class AddLocationDialogComponent {
   private readonly saveRequest = computed<CreateLocationRequest | null>(() => {
     const name = this.name();
     const identifier = this.identifier();
-    const parents = this.parentCategories();
+    const parents = this.data.location ? {} : this.parentCategories();
     if (!parents || name.trim().length === 0 || Array.from(name).length > 64 ||
         !/^[A-Za-z]{1,32}$/.test(identifier)) {
       return null;

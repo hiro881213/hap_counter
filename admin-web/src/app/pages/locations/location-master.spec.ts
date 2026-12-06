@@ -50,6 +50,25 @@ describe('LocationMasterComponent', () => {
     expect(counts()).toEqual(['3']);
   });
 
+  it('opens the editor from a row and updates the name and identifier only', () => {
+    const { fixture, page, http } = mount();
+    const changes = { name: '関東地方', identifier: 'KantoRegion' };
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(changes),
+    } as unknown as ReturnType<MatDialog['open']>);
+
+    page.querySelector<HTMLTableRowElement>('tbody tr')!.click();
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(open.mock.calls[0]?.[1]?.data).toMatchObject({ location: region });
+    const request = http.expectOne({ method: 'PATCH', url: `${locationsUrl}/${region.identifierId}` });
+    expect(request.request.body).toEqual(changes);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(locationsUrl).flush([{ ...region, ...changes }, prefecture, district]);
+    fixture.detectChanges();
+    expect(page.querySelector('tbody tr')?.textContent).toContain(changes.name);
+  });
+
   it('shows progress during a confirmed deletion and displays a conflict on the list', () => {
     const { fixture, page, http } = mount();
     click(page, '関東の下位分類を展開');

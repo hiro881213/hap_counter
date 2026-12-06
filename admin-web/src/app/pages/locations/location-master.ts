@@ -8,7 +8,7 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
-import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationInfo } from '../../shared/location-catalog';
+import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationInfo, type UpdateLocationRequest } from '../../shared/location-catalog';
 
 @Component({
   selector: 'app-location-master',
@@ -41,17 +41,19 @@ export class LocationMasterComponent {
     });
   }
 
-  protected openAddDialog(): void {
+  protected openLocationDialog(location?: LocationInfo): void {
     this.dialog.open<AddLocationDialogComponent, AddLocationDialogData, CreateLocationRequest>(AddLocationDialogComponent, {
-      data: { regions: this.regions, prefectures: this.prefectures, loadFailed: this.list.loadFailed },
+      data: { location, regions: this.regions, prefectures: this.prefectures, loadFailed: this.list.loadFailed },
       panelClass: 'admin-record-editor',
       exitAnimationDuration: 0,
       width: '35rem',
       maxWidth: 'calc(100vw - 2rem)',
-      height: '35rem',
+      height: location ? undefined : '35rem',
       maxHeight: 'calc(100dvh - 2rem)',
-    }).afterClosed().subscribe((location) => {
-      if (location) this.saveLocation(location);
+    }).afterClosed().subscribe((request) => {
+      if (!request) return;
+      if (location) this.updateLocation(location.identifierId, request);
+      else this.saveLocation(request);
     });
   }
 
@@ -66,6 +68,18 @@ export class LocationMasterComponent {
     this.list.update(request, (status) => status === 409
       ? '下位分類がある場所や、店舗に紐づいている場所は削除できません。'
       : '場所を削除できませんでした。もう一度お試しください。');
+  }
+
+  private updateLocation(identifierId: string, location: UpdateLocationRequest): void {
+    const { name, identifier } = location;
+    this.list.update(
+      this.http.patch<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`, { name, identifier }),
+      (status) => {
+        if (status === 409) return 'この識別子はすでに登録されています。';
+        if (status === 404) return '編集対象の場所が見つかりません。';
+        return '場所を保存できませんでした。もう一度お試しください。';
+      },
+    );
   }
 
   private saveLocation(location: CreateLocationRequest): void {

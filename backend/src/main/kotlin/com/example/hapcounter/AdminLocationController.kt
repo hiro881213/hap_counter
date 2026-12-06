@@ -5,6 +5,7 @@ import com.example.hapcounter.api.model.CreateLocationDistrictRequest
 import com.example.hapcounter.api.model.CreateLocationPrefectureRequest
 import com.example.hapcounter.api.model.CreateLocationRequest
 import com.example.hapcounter.api.model.LocationInfo
+import com.example.hapcounter.api.model.UpdateLocationRequest
 import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -82,6 +83,30 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
         val middleCategoryId = request.middleCategoryId
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Prefecture ID is required")
         return insertLocation(majorCategoryId, middleCategoryId, request.name.orEmpty(), request.identifier.orEmpty())
+    }
+
+    override fun updateLocation(identifierId: UUID, request: UpdateLocationRequest): ResponseEntity<Void> {
+        val name = request.name.orEmpty()
+        val identifier = request.identifier.orEmpty()
+        validateLocationFields(name, identifier)
+
+        val updated = try {
+            jdbc.sql(
+                """
+                UPDATE location_master
+                SET name = :name, identifier = :identifier
+                WHERE identifier_id = :id
+                """.trimIndent(),
+            ).param("name", name)
+                .param("identifier", identifier)
+                .param("id", identifierId)
+                .update()
+        } catch (_: DuplicateKeyException) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).build()
+        }
+
+        return if (updated == 0) ResponseEntity.notFound().build()
+        else ResponseEntity.noContent().build()
     }
 
     override fun deleteLocation(identifierId: UUID): ResponseEntity<Void> = checkNotNull(

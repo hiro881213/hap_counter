@@ -180,17 +180,36 @@ paths:
         '409':
           description: Identifier is already registered
   /api/admin/locations/{identifierId}:
+    parameters:
+      - name: identifierId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [AdminLocations]
+      operationId: updateLocation
+      summary: Updates the name and identifier of a location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLocationRequest'
+      responses:
+        '204':
+          description: Updated location
+        '400':
+          description: Invalid name or identifier
+        '404':
+          description: Location not found
+        '409':
+          description: Identifier is already registered
     delete:
       tags: [AdminLocations]
       operationId: deleteLocation
       summary: Deletes a location with no child categories
-      parameters:
-        - name: identifierId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
       responses:
         '204':
           description: Deleted location
@@ -200,6 +219,16 @@ paths:
           description: Location has child categories or is assigned to a store
 components:
   schemas:
+    UpdateLocationRequest:
+      type: object
+      required: [name, identifier]
+      properties:
+        name:
+          type: string
+          description: Non-blank name of at most 64 characters
+        identifier:
+          type: string
+          pattern: '^[A-Za-z]{1,32}$'
     CreateLocationRequest:
       type: object
       required: [name, identifier]

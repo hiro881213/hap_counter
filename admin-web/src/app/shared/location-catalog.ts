@@ -16,9 +16,12 @@ export interface LocationInfo {
   readonly storeCount?: number;
 }
 
-export interface CreateLocationRequest {
+export interface UpdateLocationRequest {
   readonly name: string;
   readonly identifier: string;
+}
+
+export interface CreateLocationRequest extends UpdateLocationRequest {
   readonly majorCategoryId?: string;
   readonly middleCategoryId?: string;
 }

@@ -6,7 +6,7 @@
   regionLabel="場所マスタ一覧"
   [state]="list"
   [table]="table"
-  (add)="openAddDialog()"
+  (add)="openLocationDialog()"
 />
 
 <ng-template #table>
@@ -34,7 +34,7 @@
       @for (node of visibleRows(); track node.location.identifierId) {
         @let location = node.location;
         @let expanded = expandedLocationIds().has(location.identifierId);
-        <tr [class.expanded-row]="expanded">
+        <tr [class.expanded-row]="expanded" (click)="openLocationDialog(location)">
           @for (level of categoryLevels; track level) {
             <td [class.empty-category]="level !== node.level">
               @if (level === node.level) {
@@ -42,13 +42,14 @@
                   @if (node.children.length) {
                     <button type="button" class="location-toggle" [attr.aria-expanded]="expanded"
                       [attr.aria-label]="location.name + 'の下位分類を' + (expanded ? '閉じる' : '展開')"
-                      (click)="toggleLocation(location.identifierId)">
+                      (click)="$event.stopPropagation(); toggleLocation(location.identifierId)">
                       <span class="location-chevron" aria-hidden="true"></span>
                     </button>
                   } @else if (level !== 'district') {
                     <span class="location-toggle-space" aria-hidden="true"></span>
                   }
-                  <span>{{ location.name }}</span>
+                  <button type="button" class="location-edit" [attr.aria-label]="location.name + 'を編集'"
+                    (click)="$event.stopPropagation(); openLocationDialog(location)">{{ location.name }}</button>
                 </div>
               } @else {
                 -
@@ -62,7 +63,7 @@
           <td class="list-row-actions">
             @if (node.children.length === 0) {
               <button appListDelete [attr.aria-label]="location.name + 'を削除'"
-                (click)="openDeleteDialog(location)"></button>
+                (click)="$event.stopPropagation(); openDeleteDialog(location)"></button>
             }
           </td>
         </tr>

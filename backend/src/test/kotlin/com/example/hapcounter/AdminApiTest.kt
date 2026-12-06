@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -106,6 +107,48 @@ class AdminApiTest {
         createLocation("関東", "Kanto")
         mvc.perform(jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto"))
             .andExpect(status().isConflict)
+    }
+
+    @Test
+    fun `updates location name and identifier while preserving its hierarchy and store assignment`() {
+        val region = createLocation("関東", "Kanto")
+        val major = region.read<String>("$.majorCategoryId")
+        val prefecture = createLocation("東京都", "Tokyo", "majorCategoryId" to major)
+        val district = createDistrict("新宿", "Shinjuku", major, prefecture)
+        val id = district.read<String>("$.identifierId")
+        createStore("新宿店舗", id)
+
+        mvc.perform(jsonRequest(patch("$locations/$id"), "name" to "西新宿", "identifier" to "NishiShinjuku"))
+            .andExpect(status().isNoContent)
+
+        val updated = listedLocations().single { it["identifierId"] == id }
+        assertEquals("西新宿", updated["name"])
+        assertEquals("NishiShinjuku", updated["identifier"])
+        for (field in listOf("majorCategoryId", "middleCategoryId", "minorCategoryId", "createdAt")) {
+            assertEquals(district.read<String>("$.$field"), updated[field])
+        }
+        assertEquals(1, updated["storeCount"])
+        assertTrue(OffsetDateTime.parse(updated["updatedAt"] as String)
+            .isAfter(OffsetDateTime.parse(district.read("$.updatedAt"))))
+    }
+
+    @Test
+    fun `rejects invalid location updates, unknown locations, and duplicate identifiers`() {
+        val id = createLocation("関東", "Kanto").read<String>("$.identifierId")
+        createLocation("関西", "Kansai")
+
+        mvc.perform(jsonRequest(patch("$locations/$id"), "name" to "　", "identifier" to "Kanto"))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(patch("$locations/$id"), "name" to "関東", "identifier" to "Kanto1"))
+            .andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(patch("$locations/${UUID.randomUUID()}"), "name" to "関東", "identifier" to "Kanto"))
+            .andExpect(status().isNotFound)
+        mvc.perform(jsonRequest(patch("$locations/$id"), "name" to "更新名", "identifier" to "Kansai"))
+            .andExpect(status().isConflict)
+
+        val unchanged = listedLocations().single { it["identifierId"] == id }
+        assertEquals("関東", unchanged["name"])
+        assertEquals("Kanto", unchanged["identifier"])
     }
 
     @Test
