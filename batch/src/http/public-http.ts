@@ -61,6 +61,7 @@ async function requestStatus(url: URL, signal: AbortSignal) {
   return new Promise<{ status: number; location?: string }>((resolve, reject) => {
     const outgoing = request(url, {
       agent: false,
+      headers: { 'User-Agent': 'hap-counter-bbs-check/1.0' },
       signal,
       autoSelectFamily: true,
       // 接続にも検証済みのアドレスを使用し、DNS の再解決を避ける。

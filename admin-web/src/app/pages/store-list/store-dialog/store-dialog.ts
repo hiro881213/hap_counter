@@ -75,6 +75,7 @@ export class StoreDialogComponent {
     const hpHomeUrl = this.hpHomeUrl().trim();
     const hpBbsUrl = this.hpBbsUrl().trim();
     if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
+    if (this.creating && hpBbsUrl && this.bbsStatus() !== 'success') return null;
 
     return {
       name,

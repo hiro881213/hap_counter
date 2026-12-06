@@ -71,7 +71,10 @@ describe('StoreDialogComponent', () => {
   });
 
   it('requires a district when creating and returns the selected district identifier ID', async () => {
-    const { form, loader, close } = mount({ locations: buildStoreLocations([region, prefecture, district]) });
+    const { form, loader, close, fixture } = mount({ locations: buildStoreLocations([region, prefecture, district]) });
+    const http = TestBed.inject(HttpTestingController);
+    const save = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const check = form.querySelector<HTMLButtonElement>('.bbs-url-check')!;
     await (await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue(' 確認店舗 ');
     expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
 
@@ -81,8 +84,36 @@ describe('StoreDialogComponent', () => {
     const homeUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpHomeUrl"]' }));
     const bbsUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
     await homeUrl.setValue('https://example.com');
+    expect(save.disabled).toBe(false);
+
     await bbsUrl.setValue('https://example.com/bbs');
+    expect(save.disabled).toBe(true);
     form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(close).not.toHaveBeenCalled();
+
+    check.click();
+    fixture.detectChanges();
+    expect(save.disabled).toBe(true);
+    http.expectOne('/batch-api/check-bbs-url').flush(null, { status: 422, statusText: 'Unprocessable Content' });
+    fixture.detectChanges();
+    expect(save.disabled).toBe(true);
+
+    check.click();
+    http.expectOne('/batch-api/check-bbs-url').flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(save.disabled).toBe(false);
+
+    await bbsUrl.setValue('https://example.org/bbs');
+    expect(save.disabled).toBe(true);
+    await bbsUrl.setValue('');
+    expect(save.disabled).toBe(false);
+
+    await bbsUrl.setValue('https://example.com/bbs');
+    check.click();
+    http.expectOne('/batch-api/check-bbs-url').flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    http.verify();
     expect(close).toHaveBeenCalledWith({
       name: '確認店舗', locationId: district.identifierId,
       hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
