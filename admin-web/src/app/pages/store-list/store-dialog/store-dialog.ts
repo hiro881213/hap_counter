@@ -6,14 +6,16 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import type { StoreLocations } from '../store-locations';
 
+export interface StoreDetails {
+  readonly name: string;
+  readonly locationId?: string | null;
+  readonly hpHomeUrl?: string | null;
+  readonly hpBbsUrl?: string | null;
+}
+
 export interface StoreDialogData {
   readonly locations: StoreLocations | null;
-  readonly store?: {
-    readonly name: string;
-    readonly locationId?: string | null;
-    readonly hpHomeUrl?: string | null;
-    readonly hpBbsUrl?: string | null;
-  };
+  readonly store?: StoreDetails;
 }
 
 export interface StoreDialogResult {
@@ -33,10 +35,13 @@ export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
   private readonly creating = this.data.store === undefined;
+  private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
+  private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal(this.data.store?.name ?? '');
-  protected readonly hpHomeUrl = signal(this.data.store?.hpHomeUrl ?? '');
-  protected readonly hpBbsUrl = signal(this.data.store?.hpBbsUrl ?? '');
+  protected readonly hpHomeUrl = signal(this.initialHomeUrl);
+  protected readonly hpBbsUrl = signal(this.initialBbsUrl);
+  protected readonly urlMaxLength = 32;
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -55,12 +60,13 @@ export class StoreDialogComponent {
 
     const hpHomeUrl = this.hpHomeUrl().trim();
     const hpBbsUrl = this.hpBbsUrl().trim();
-    if (hpHomeUrl.length > 32 || hpBbsUrl.length > 32) return null;
+    if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
+
     return {
       name,
-      ...(district && { locationId: district.id }),
-      ...(hpHomeUrl !== (this.data.store?.hpHomeUrl ?? '') && { hpHomeUrl }),
-      ...(hpBbsUrl !== (this.data.store?.hpBbsUrl ?? '') && { hpBbsUrl }),
+      locationId: district?.id,
+      hpHomeUrl: hpHomeUrl === this.initialHomeUrl ? undefined : hpHomeUrl,
+      hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
     };
   });
 

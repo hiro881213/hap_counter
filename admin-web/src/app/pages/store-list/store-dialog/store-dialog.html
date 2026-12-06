@@ -47,15 +47,15 @@
     </mat-menu>
     <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
       <mat-label>ホームページURL</mat-label>
-      <input matInput name="hpHomeUrl" inputmode="url" maxlength="32"
+      <input matInput name="hpHomeUrl" inputmode="url" [maxLength]="urlMaxLength"
         #homeUrlInput [value]="hpHomeUrl()" (input)="hpHomeUrl.set(homeUrlInput.value)" />
-      <mat-hint>32文字以内</mat-hint>
+      <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
     </mat-form-field>
     <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
       <mat-label>BBS URL</mat-label>
-      <input matInput name="hpBbsUrl" inputmode="url" maxlength="32"
+      <input matInput name="hpBbsUrl" inputmode="url" [maxLength]="urlMaxLength"
         #bbsUrlInput [value]="hpBbsUrl()" (input)="hpBbsUrl.set(bbsUrlInput.value)" />
-      <mat-hint>32文字以内</mat-hint>
+      <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
     </mat-form-field>
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">

@@ -32,7 +32,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         val created = jdbc.sql(
             """
             INSERT INTO happing_bar_info (id, name, location_id, hp_home_url, hp_bbs_url)
-            SELECT :id, :name, CAST(:locationId AS UUID), :hpHomeUrl, :hpBbsUrl
+            SELECT :id, :name, CAST(:locationId AS UUID), NULLIF(:hpHomeUrl, ''), NULLIF(:hpBbsUrl, '')
             WHERE $validDistrictOrOmitted
             RETURNING $storeColumns
             """.trimIndent(),
@@ -55,17 +55,17 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             UPDATE happing_bar_info
             SET name = :name,
                 location_id = COALESCE(CAST(:locationId AS UUID), location_id),
-                hp_home_url = CASE WHEN :updateHomeUrl THEN :hpHomeUrl ELSE hp_home_url END,
-                hp_bbs_url = CASE WHEN :updateBbsUrl THEN :hpBbsUrl ELSE hp_bbs_url END
+                hp_home_url = CASE WHEN CAST(:hpHomeUrl AS VARCHAR) IS NULL THEN hp_home_url
+                                   ELSE NULLIF(:hpHomeUrl, '') END,
+                hp_bbs_url = CASE WHEN CAST(:hpBbsUrl AS VARCHAR) IS NULL THEN hp_bbs_url
+                                  ELSE NULLIF(:hpBbsUrl, '') END
             WHERE id = :id AND $validDistrictOrOmitted
             RETURNING $storeColumns
             """.trimIndent(),
         ).param("id", id)
             .param("name", name)
             .param("locationId", request.locationId)
-            .param("updateHomeUrl", request.hpHomeUrl != null)
             .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
-            .param("updateBbsUrl", request.hpBbsUrl != null)
             .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
             .query { row, _ -> storeInfo(row) }
             .optional()
@@ -105,11 +105,11 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     }
 
     private fun validatedUrl(value: String?): String? {
-        val url = value?.trim().orEmpty()
+        val url = value?.trim() ?: return null
         if (url.length > 32) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store URLs must contain at most 32 characters")
         }
-        return url.ifEmpty { null }
+        return url
     }
 }
 

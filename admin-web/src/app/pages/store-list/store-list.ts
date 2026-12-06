@@ -8,15 +8,13 @@ import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
-import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
+import {
+  StoreDialogComponent, type StoreDetails, type StoreDialogData, type StoreDialogResult,
+} from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 
-interface HappingBar {
+interface HappingBar extends StoreDetails {
   readonly id: string;
-  readonly name: string;
-  readonly locationId?: string | null;
-  readonly hpHomeUrl?: string | null;
-  readonly hpBbsUrl?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
