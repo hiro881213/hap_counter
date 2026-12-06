@@ -1,0 +1,45 @@
+name: Delete merged branch
+
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  delete:
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref != github.event.repository.default_branch &&
+      github.event.pull_request.head.ref != github.event.pull_request.base.ref
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the merged head branch if it has not moved
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          ref="refs/heads/$HEAD_BRANCH"
+          git check-ref-format "$ref"
+          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader"
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $auth"
+
+          current=$(git ls-remote --refs "$remote" "$ref" | cut -f1)
+          if [[ "$current" != "$HEAD_SHA" ]]; then
+            echo "The branch is absent or has moved."
+            exit 0
+          fi
+
+          git init --quiet
+          git push --force-with-lease="$ref:$HEAD_SHA" "$remote" ":$ref"
