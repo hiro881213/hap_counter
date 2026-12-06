@@ -109,3 +109,13 @@ tbody tr:hover .list-trash,
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.list-value-label {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.45rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

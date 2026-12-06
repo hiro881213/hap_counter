@@ -53,7 +53,7 @@
           <td class="category-name" [class.has-value]="level === 'region'">{{ level === 'region' ? location.name : '-' }}</td>
           <td class="category-name" [class.has-value]="level === 'prefecture'">{{ level === 'prefecture' ? location.name : '-' }}</td>
           <td class="category-name" [class.has-value]="level === 'district'">{{ level === 'district' ? location.name : '-' }}</td>
-          <td><span class="location-code">{{ location.identifier }}</span></td>
+          <td><span class="list-value-label location-code">{{ location.identifier }}</span></td>
           <td class="list-timestamp">{{ location.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-timestamp">{{ location.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">

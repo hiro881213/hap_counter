@@ -24,6 +24,30 @@
   cursor: pointer;
 }
 
+.store-place-path,
+.store-place-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-inline-size: 100%;
+}
+
+.store-place-path {
+  flex-wrap: wrap;
+}
+
+.store-place-name {
+  min-inline-size: 0;
+  border: 1px solid #d1d5db;
+  background: #e0f2fe;
+  color: #365775;
+  font-weight: 700;
+}
+
+.store-place-separator {
+  color: var(--list-muted);
+}
+
 .list-trash {
   background: #fff0f2;
   color: #b91c1c;

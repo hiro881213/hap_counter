@@ -35,14 +35,14 @@ export class StoreListComponent {
     this.locations()?.some((location) => locationLevel(location) === 'district') ?? null,
   );
   protected readonly districtPaths = computed(() => {
-    const paths = new Map<string, string>();
+    const paths = new Map<string, readonly string[]>();
     const { roots } = buildLocationHierarchy(this.locations() ?? []);
     for (const region of roots) {
       if (region.level !== 'region') continue;
       for (const prefecture of region.children) {
         for (const district of prefecture.children) {
           const names = [region.location.name, prefecture.location.name, district.location.name];
-          paths.set(district.location.identifierId, names.join(' > '));
+          paths.set(district.location.identifierId, names);
         }
       }
     }

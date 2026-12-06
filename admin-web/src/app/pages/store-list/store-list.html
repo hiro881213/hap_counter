@@ -35,7 +35,22 @@
               {{ bar.name }}
             </button>
           </td>
-          <td>{{ (bar.locationId ? districtPaths().get(bar.locationId) : null) ?? '-' }}</td>
+          <td>
+            @if (bar.locationId && districtPaths().get(bar.locationId); as path) {
+              <span class="store-place-path">
+                @for (name of path; track $index; let first = $first) {
+                  <span class="store-place-step">
+                    @if (!first) {
+                      <span class="store-place-separator">&gt;</span>
+                    }
+                    <span class="list-value-label store-place-name">{{ name }}</span>
+                  </span>
+                }
+              </span>
+            } @else {
+              -
+            }
+          </td>
           <td class="list-timestamp">{{ bar.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-timestamp">{{ bar.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">
