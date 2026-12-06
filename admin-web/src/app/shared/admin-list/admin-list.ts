@@ -1,17 +1,20 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, input, output, type OnInit, type TemplateRef } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import type { AdminListViewState } from './admin-list-state';
 
 @Component({
   selector: 'app-admin-list',
-  imports: [MatProgressBarModule, NgTemplateOutlet],
+  imports: [MatProgressBarModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './admin-list.html',
   styleUrl: './admin-list.scss',
 })
 export class AdminListComponent implements OnInit {
   readonly title = input.required<string>();
   readonly addLabel = input.required<string>();
+  readonly addDisabled = input(false);
+  readonly addDisabledHint = input('');
   readonly refreshLabel = input.required<string>();
   readonly emptyMessage = input.required<string>();
   readonly regionLabel = input<string>();

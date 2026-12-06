@@ -1,3 +1,7 @@
+import type { HttpClient } from '@angular/common/http';
+
+export const locationsUrl = '/api/admin/locations';
+
 export type LocationLevel = 'region' | 'prefecture' | 'district';
 
 export interface LocationInfo {
@@ -16,4 +20,13 @@ export interface CreateLocationRequest {
   readonly identifier: string;
   readonly majorCategoryId?: string;
   readonly middleCategoryId?: string;
+}
+
+export function loadLocations(http: HttpClient) {
+  return http.get<readonly LocationInfo[]>(locationsUrl);
+}
+
+export function locationLevel(location: LocationInfo): LocationLevel {
+  if (location.minorCategoryId != null) return 'district';
+  return location.middleCategoryId != null ? 'prefecture' : 'region';
 }

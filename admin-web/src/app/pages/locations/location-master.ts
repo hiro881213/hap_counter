@@ -8,9 +8,7 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from './location-hierarchy';
-import type { CreateLocationRequest, LocationInfo } from './location-model';
-
-const locationsUrl = '/api/admin/locations';
+import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationInfo } from '../../shared/location-catalog';
 
 @Component({
   selector: 'app-location-master',
@@ -21,7 +19,7 @@ const locationsUrl = '/api/admin/locations';
 export class LocationMasterComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
-  protected readonly list = createAdminListState(() => this.http.get<readonly LocationInfo[]>(locationsUrl));
+  protected readonly list = createAdminListState(() => loadLocations(this.http));
   private readonly hierarchy = computed(() => buildLocationHierarchy(this.list.records() ?? []));
   private readonly regions = computed(() => this.list.records() === null ? null : this.hierarchy().regions);
   private readonly prefectures = computed(() => this.hierarchy().prefectures);

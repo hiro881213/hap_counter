@@ -1,11 +1,11 @@
-import { Component, computed, inject, signal, type Signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal, signal, type Signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 
-import type { CreateLocationRequest, LocationInfo, LocationLevel } from '../location-model';
+import type { CreateLocationRequest, LocationInfo, LocationLevel } from '../../../shared/location-catalog';
 import { LocationCategorySelectComponent } from './location-category-select';
 
 export interface AddLocationDialogData {
@@ -30,7 +30,13 @@ export interface AddLocationDialogData {
 export class AddLocationDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<AddLocationDialogComponent, CreateLocationRequest>>(MatDialogRef);
   protected readonly data = inject<AddLocationDialogData>(MAT_DIALOG_DATA);
-  protected readonly locationType = signal<LocationLevel | null>(null);
+  protected readonly canSelectPrefecture = computed(() => (this.data.regions()?.length ?? 0) > 0);
+  protected readonly canSelectDistrict = computed(() =>
+    this.canSelectPrefecture() && this.data.prefectures().length > 0,
+  );
+  protected readonly locationType = linkedSignal<LocationLevel | null>(() =>
+    this.data.regions()?.length === 0 ? 'region' : null,
+  );
   protected readonly regionQuery = signal('');
   protected readonly selectedRegion = signal<LocationInfo | null>(null);
   protected readonly prefectureQuery = signal('');

@@ -1,6 +1,8 @@
 <app-admin-list
   title="店舗一覧"
   addLabel="店舗を追加"
+  [addDisabled]="hasDistrict() !== true"
+  [addDisabledHint]="hasDistrict() === false ? '地区が登録されていません' : ''"
   refreshLabel="店舗一覧を更新"
   emptyMessage="登録済みの店舗はありません。"
   [state]="list"

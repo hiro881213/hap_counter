@@ -1,4 +1,4 @@
-import type { LocationInfo, LocationLevel } from './location-model';
+import { locationLevel, type LocationInfo, type LocationLevel } from '../../shared/location-catalog';
 
 interface LocationNode {
   readonly location: LocationInfo;
@@ -9,11 +9,6 @@ interface LocationNode {
 interface LocationRow {
   readonly node: LocationNode;
   readonly depth: number;
-}
-
-function locationLevel(location: LocationInfo): LocationLevel {
-  if (location.minorCategoryId != null) return 'district';
-  return location.middleCategoryId != null ? 'prefecture' : 'region';
 }
 
 function prefectureKey(location: LocationInfo): string {

@@ -67,6 +67,20 @@ h1 {
   gap: 0.5rem;
 }
 
+.add-action {
+  display: inline-flex;
+  border-radius: 50%;
+
+  &.has-hint .icon-button:disabled {
+    pointer-events: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus, #0369a1);
+    outline-offset: 2px;
+  }
+}
+
 .icon-button {
   display: grid;
   place-items: center;

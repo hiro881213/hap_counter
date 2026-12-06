@@ -1,10 +1,12 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { loadLocations, locationLevel } from '../../shared/location-catalog';
 import { StoreDialogComponent } from './store-dialog/store-dialog';
 
 interface HappingBar {
@@ -23,9 +25,21 @@ const happingBarsUrl = '/api/admin/happing-bars';
 export class StoreListComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
-  protected readonly list = createAdminListState(() => this.http.get<readonly HappingBar[]>(happingBarsUrl));
+  protected readonly hasDistrict = signal<boolean | null>(null);
+  protected readonly list = createAdminListState(() => forkJoin({
+    bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
+    hasDistrict: loadLocations(this.http).pipe(
+      map((locations) => locations.some((location) => locationLevel(location) === 'district')),
+      catchError(() => of(null)),
+    ),
+  }).pipe(
+    tap(({ hasDistrict }) => this.hasDistrict.set(hasDistrict)),
+    map(({ bars }) => bars),
+  ));
 
   protected openStoreDialog(bar?: HappingBar): void {
+    if (!bar && this.hasDistrict() !== true) return;
+
     this.dialog.open<StoreDialogComponent, string | null, string>(StoreDialogComponent, {
       data: bar?.name ?? null,
       panelClass: 'admin-record-editor',

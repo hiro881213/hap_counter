@@ -10,8 +10,8 @@
         (change)="locationType.set($event.value)"
       >
         <mat-radio-button value="region">地方</mat-radio-button>
-        <mat-radio-button value="prefecture">都道府県</mat-radio-button>
-        <mat-radio-button value="district">地区</mat-radio-button>
+        <mat-radio-button value="prefecture" [disabled]="!canSelectPrefecture()">都道府県</mat-radio-button>
+        <mat-radio-button value="district" [disabled]="!canSelectDistrict()">地区</mat-radio-button>
       </mat-radio-group>
     </div>
     @if (locationType() === 'prefecture' || locationType() === 'district') {
