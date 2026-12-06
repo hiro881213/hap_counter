@@ -32,13 +32,36 @@ class AdminLocationController(dataSource: DataSource) : AdminLocationsApi {
     override fun listLocations(): ResponseEntity<List<LocationInfo>> {
         val locations = jdbc.sql(
             """
-            SELECT identifier_id, major_category_id, middle_category_id, minor_category_id,
-                   name, identifier, created_at, updated_at
-            FROM location_master
-            ORDER BY major_category_id, middle_category_id NULLS FIRST, minor_category_id NULLS FIRST,
-                     name, identifier
+            WITH store_counts AS (
+                SELECT CASE
+                           WHEN GROUPING(district.identifier_id) = 0
+                               THEN ARRAY[district.major_category_id, district.middle_category_id, district.identifier_id]
+                           WHEN GROUPING(district.middle_category_id) = 0
+                               THEN ARRAY[district.major_category_id, district.middle_category_id]
+                           ELSE ARRAY[district.major_category_id]
+                       END AS category_path,
+                       COUNT(*) AS store_count
+                FROM happing_bar_info AS store
+                JOIN location_master AS district ON district.identifier_id = store.location_id
+                WHERE district.minor_category_id IS NOT NULL
+                GROUP BY district.major_category_id, ROLLUP (district.middle_category_id, district.identifier_id)
+            )
+            SELECT location.identifier_id, location.major_category_id, location.middle_category_id,
+                   location.minor_category_id, location.name, location.identifier,
+                   location.created_at, location.updated_at,
+                   COALESCE(store_counts.store_count, 0) AS store_count
+            FROM location_master AS location
+            LEFT JOIN store_counts ON store_counts.category_path = CASE
+                WHEN location.minor_category_id IS NOT NULL
+                    THEN ARRAY[location.major_category_id, location.middle_category_id, location.identifier_id]
+                WHEN location.middle_category_id IS NOT NULL
+                    THEN ARRAY[location.major_category_id, location.middle_category_id]
+                ELSE ARRAY[location.major_category_id]
+            END
+            ORDER BY location.major_category_id, location.middle_category_id NULLS FIRST,
+                     location.minor_category_id NULLS FIRST, location.name, location.identifier
             """.trimIndent(),
-        ).query { row, _ -> locationInfo(row) }.list()
+        ).query { row, _ -> locationInfo(row).storeCount(row.getLong("store_count")) }.list()
 
         return ResponseEntity.ok(locations)
     }

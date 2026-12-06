@@ -275,6 +275,10 @@ components:
         updatedAt:
           type: string
           format: date-time
+        storeCount:
+          type: integer
+          format: int64
+          description: Number of stores in this district or its descendant districts, returned by the list endpoint
     CreateHappingBarRequest:
       type: object
       required: [name]

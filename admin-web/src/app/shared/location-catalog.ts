@@ -13,6 +13,7 @@ export interface LocationInfo {
   readonly identifier: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly storeCount?: number;
 }
 
 export interface CreateLocationRequest {

@@ -1,7 +1,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 64rem;
+  --list-table-width: 72rem;
 }
 
 .location-name-column {
@@ -10,6 +10,15 @@
 
 .identifier-column {
   inline-size: 16rem;
+}
+
+.store-count-column {
+  inline-size: 8rem;
+}
+
+.store-count {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 tbody tr.expanded-row {
