@@ -83,6 +83,40 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
   });
 
+  it('shows each HP and BBS link only when configured and keeps link clicks out of the editor', async () => {
+    const { page, fixture, http } = mount();
+    const homeUrl = 'https://example.com/';
+    const bbsUrl = 'https://example.org/bbs';
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '店舗A', hpHomeUrl: homeUrl, hpBbsUrl: null, ...dates },
+      { id: 'store-b', name: '店舗B', hpHomeUrl: null, hpBbsUrl: bbsUrl, ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    expect(page.querySelector('h1')?.textContent).toBe('店舗一覧');
+    expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
+    const header = page.querySelector('th[aria-label="HP"]')!;
+    expect(header.previousElementSibling?.textContent).toBe('場所');
+    expect(header.textContent?.trim()).toBe('');
+    expect(header.nextElementSibling?.getAttribute('aria-label')).toBe('BBS');
+    expect(header.nextElementSibling?.textContent?.trim()).toBe('');
+    const cells = page.querySelectorAll<HTMLTableCellElement>('.store-link-cell');
+    expect(Array.from(cells, (cell) => cell.querySelector('a')?.href))
+      .toEqual([homeUrl, undefined, undefined, bbsUrl]);
+
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    for (const link of page.querySelectorAll<HTMLAnchorElement>('.store-link')) {
+      expect(link.target).toBe('_blank');
+      const descriptionId = link.getAttribute('aria-describedby');
+      expect(document.getElementById(descriptionId!)?.textContent).toBe(link.href);
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      expect(link.dispatchEvent(click)).toBe(true);
+    }
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
     const { page, fixture, http } = mount();
     const store = { id: 'store-a', name: '既存店舗', locationId: null,

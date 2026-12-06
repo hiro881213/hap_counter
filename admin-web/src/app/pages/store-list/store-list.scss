@@ -1,7 +1,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 52rem;
+  --list-table-width: 58rem;
   --list-heading-color: #1e3a5f;
   --list-action-border: #c7daef;
   --list-action-color: #1d5a97;
@@ -18,6 +18,32 @@
 
 .store-name-column {
   inline-size: 12rem;
+}
+
+.store-link-column {
+  inline-size: 3rem;
+}
+
+.store-link-cell {
+  padding-inline: 0.5rem;
+}
+
+.store-link {
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: 0.625rem;
+  color: var(--list-action-color);
+
+  &:hover {
+    background: var(--list-action-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus);
+    outline-offset: 2px;
+  }
 }
 
 .store-row {
