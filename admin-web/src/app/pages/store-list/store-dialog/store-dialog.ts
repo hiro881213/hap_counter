@@ -4,10 +4,9 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
-import type { LocationInfo } from '../../../shared/location-catalog';
-import { buildLocationHierarchy } from '../../../shared/location-hierarchy';
+import type { StoreLocations } from '../store-locations';
 
-export type StoreDialogData = { readonly name: string } | { readonly locations: readonly LocationInfo[] };
+export type StoreDialogData = { readonly name: string } | { readonly locations: StoreLocations };
 
 export interface StoreDialogResult {
   readonly name: string;
@@ -26,24 +25,21 @@ export class StoreDialogComponent {
   protected readonly creating = 'locations' in this.data;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal('name' in this.data ? this.data.name : '');
-  private readonly locations = 'locations' in this.data ? this.data.locations : [];
-  protected readonly regions = buildLocationHierarchy(this.locations).roots.filter((node) => node.level === 'region');
-  protected readonly selectedPlace = signal<{ readonly id: string; readonly path: string } | null>(null);
+  private readonly locations = 'locations' in this.data ? this.data.locations : null;
+  protected readonly regions = this.locations?.regions ?? [];
+  protected readonly selectedDistrictId = signal<string | null>(null);
+  protected readonly selectedPath = computed(() => {
+    const id = this.selectedDistrictId();
+    return id ? this.locations?.districtPaths.get(id)?.join(' / ') : undefined;
+  });
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
     const name = this.name().trim();
     if (!name || Array.from(name).length > 64) return null;
     if (!this.creating) return { name };
 
-    const place = this.selectedPlace();
-    return place ? { name, locationId: place.id } : null;
+    const locationId = this.selectedDistrictId();
+    return locationId && this.locations?.districtPaths.has(locationId) ? { name, locationId } : null;
   });
-
-  protected selectDistrict(region: LocationInfo, prefecture: LocationInfo, district: LocationInfo): void {
-    this.selectedPlace.set({
-      id: district.identifierId,
-      path: [region.name, prefecture.name, district.name].join(' / '),
-    });
-  }
 
   protected save(event: Event): void {
     event.preventDefault();

@@ -7,9 +7,9 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
-import { loadLocations, locationLevel, type LocationInfo } from '../../shared/location-catalog';
-import { buildLocationHierarchy } from '../../shared/location-hierarchy';
+import { loadLocations } from '../../shared/location-catalog';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
+import { buildStoreLocations, type StoreLocations } from './store-locations';
 
 interface HappingBar {
   readonly id: string;
@@ -30,37 +30,23 @@ const happingBarsUrl = '/api/admin/happing-bars';
 export class StoreListComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
-  private readonly locations = signal<readonly LocationInfo[] | null>(null);
-  protected readonly hasDistrict = computed(() =>
-    this.locations()?.some((location) => locationLevel(location) === 'district') ?? null,
-  );
-  protected readonly districtPaths = computed(() => {
-    const paths = new Map<string, readonly string[]>();
-    const { roots } = buildLocationHierarchy(this.locations() ?? []);
-    for (const region of roots) {
-      if (region.level !== 'region') continue;
-      for (const prefecture of region.children) {
-        for (const district of prefecture.children) {
-          const names = [region.location.name, prefecture.location.name, district.location.name];
-          paths.set(district.location.identifierId, names);
-        }
-      }
-    }
-    return paths;
-  });
+  protected readonly storeLocations = signal<StoreLocations | null>(null);
+  protected readonly hasDistrict = computed(() => this.storeLocations()?.hasDistrict ?? null);
   protected readonly list = createAdminListState(() => forkJoin({
     bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
-    locations: loadLocations(this.http).pipe(catchError(() => of(null))),
+    locations: loadLocations(this.http).pipe(map(buildStoreLocations), catchError(() => of(null))),
   }).pipe(
-    tap(({ locations }) => this.locations.set(locations)),
+    tap(({ locations }) => this.storeLocations.set(locations)),
     map(({ bars }) => bars),
   ));
 
   protected openStoreDialog(bar?: HappingBar): void {
-    if (!bar && this.hasDistrict() !== true) return;
+    const locations = this.storeLocations();
+    const data = bar ? { name: bar.name } : locations?.hasDistrict ? { locations } : null;
+    if (!data) return;
 
     this.dialog.open<StoreDialogComponent, StoreDialogData, StoreDialogResult>(StoreDialogComponent, {
-      data: bar ? { name: bar.name } : { locations: this.locations() ?? [] },
+      data,
       panelClass: 'admin-record-editor',
       exitAnimationDuration: 0,
       width: '35rem',

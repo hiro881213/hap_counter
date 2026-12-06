@@ -1,6 +1,6 @@
 import { locationLevel, type LocationInfo, type LocationLevel } from './location-catalog';
 
-interface LocationNode {
+export interface LocationNode {
   readonly location: LocationInfo;
   readonly level: LocationLevel;
   readonly children: LocationNode[];
