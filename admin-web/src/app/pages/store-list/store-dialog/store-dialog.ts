@@ -25,22 +25,24 @@ export interface StoreDialogResult {
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  protected readonly creating = !this.data.store;
+  private readonly creating = this.data.store === undefined;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal(this.data.store?.name ?? '');
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
   protected readonly selectedDistrictId = signal(this.data.store?.locationId ?? null);
-  protected readonly selectedPath = computed(() => {
+  private readonly selectedDistrict = computed(() => {
     const id = this.selectedDistrictId();
-    return id ? this.locations?.districtPaths.get(id)?.join(' / ') : undefined;
+    const path = id ? this.locations?.districtPaths.get(id) : undefined;
+    return id && path ? { id, path } : null;
   });
+  protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
     const name = this.name().trim();
     if (!name || Array.from(name).length > 64) return null;
-    const locationId = this.selectedDistrictId();
-    if (locationId && this.locations?.districtPaths.has(locationId)) return { name, locationId };
+    const district = this.selectedDistrict();
+    if (district) return { name, locationId: district.id };
     return this.creating ? null : { name };
   });
 

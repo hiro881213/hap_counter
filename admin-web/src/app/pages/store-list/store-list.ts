@@ -42,11 +42,10 @@ export class StoreListComponent {
 
   protected openStoreDialog(bar?: HappingBar): void {
     const locations = this.storeLocations();
-    const data = bar || locations?.hasDistrict ? { locations, store: bar } : null;
-    if (!data) return;
+    if (!bar && !locations?.hasDistrict) return;
 
     this.dialog.open<StoreDialogComponent, StoreDialogData, StoreDialogResult>(StoreDialogComponent, {
-      data,
+      data: { locations, store: bar },
       panelClass: 'admin-record-editor',
       exitAnimationDuration: 0,
       width: '35rem',

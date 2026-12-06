@@ -33,11 +33,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             """
             INSERT INTO happing_bar_info (id, name, location_id)
             SELECT :id, :name, CAST(:locationId AS UUID)
-            WHERE CAST(:locationId AS UUID) IS NULL OR EXISTS (
-                SELECT 1 FROM location_master
-                WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
-                FOR KEY SHARE
-            )
+            WHERE $validDistrictOrOmitted
             RETURNING id, name, location_id, created_at, updated_at
             """.trimIndent(),
         ).param("id", UUID.randomUUID())
@@ -56,11 +52,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             """
             UPDATE happing_bar_info
             SET name = :name, location_id = COALESCE(CAST(:locationId AS UUID), location_id)
-            WHERE id = :id AND (CAST(:locationId AS UUID) IS NULL OR EXISTS (
-                SELECT 1 FROM location_master
-                WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
-                FOR KEY SHARE
-            ))
+            WHERE id = :id AND $validDistrictOrOmitted
             RETURNING id, name, location_id, created_at, updated_at
             """.trimIndent(),
         ).param("id", id)
@@ -101,3 +93,11 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         return name
     }
 }
+
+private val validDistrictOrOmitted = """
+    (CAST(:locationId AS UUID) IS NULL OR EXISTS (
+        SELECT 1 FROM location_master
+        WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
+        FOR KEY SHARE
+    ))
+""".trimIndent()
