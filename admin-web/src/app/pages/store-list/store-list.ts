@@ -29,6 +29,11 @@ const happingBarsUrl = '/api/admin/happing-bars';
   styleUrl: './store-list.scss',
 })
 export class StoreListComponent {
+  protected readonly linkColumns = [
+    { field: 'hpHomeUrl', label: 'HP' },
+    { field: 'hpBbsUrl', label: 'BBS' },
+  ] as const;
+
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly storeLocations = signal<StoreLocations | null>(null);
