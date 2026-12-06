@@ -6,7 +6,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import type { StoreLocations } from '../store-locations';
 
-export type StoreDialogData = { readonly name: string } | { readonly locations: StoreLocations };
+export interface StoreDialogData {
+  readonly locations: StoreLocations | null;
+  readonly store?: { readonly name: string; readonly locationId?: string | null };
+}
 
 export interface StoreDialogResult {
   readonly name: string;
@@ -22,23 +25,25 @@ export interface StoreDialogResult {
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  protected readonly creating = 'locations' in this.data;
+  private readonly creating = this.data.store === undefined;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
-  protected readonly name = signal('name' in this.data ? this.data.name : '');
-  private readonly locations = 'locations' in this.data ? this.data.locations : null;
+  protected readonly name = signal(this.data.store?.name ?? '');
+  private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
-  protected readonly selectedDistrictId = signal<string | null>(null);
-  protected readonly selectedPath = computed(() => {
+  protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
+  protected readonly selectedDistrictId = signal(this.data.store?.locationId ?? null);
+  private readonly selectedDistrict = computed(() => {
     const id = this.selectedDistrictId();
-    return id ? this.locations?.districtPaths.get(id)?.join(' / ') : undefined;
+    const path = id ? this.locations?.districtPaths.get(id) : undefined;
+    return id && path ? { id, path } : null;
   });
+  protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
     const name = this.name().trim();
     if (!name || Array.from(name).length > 64) return null;
-    if (!this.creating) return { name };
-
-    const locationId = this.selectedDistrictId();
-    return locationId && this.locations?.districtPaths.has(locationId) ? { name, locationId } : null;
+    const district = this.selectedDistrict();
+    if (district) return { name, locationId: district.id };
+    return this.creating ? null : { name };
   });
 
   protected save(event: Event): void {

@@ -42,11 +42,10 @@ export class StoreListComponent {
 
   protected openStoreDialog(bar?: HappingBar): void {
     const locations = this.storeLocations();
-    const data = bar ? { name: bar.name } : locations?.hasDistrict ? { locations } : null;
-    if (!data) return;
+    if (!bar && !locations?.hasDistrict) return;
 
     this.dialog.open<StoreDialogComponent, StoreDialogData, StoreDialogResult>(StoreDialogComponent, {
-      data,
+      data: { locations, store: bar },
       panelClass: 'admin-record-editor',
       exitAnimationDuration: 0,
       width: '35rem',
@@ -58,7 +57,7 @@ export class StoreListComponent {
       const request = bar
         ? this.http.put(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`, store)
         : this.http.post(happingBarsUrl, store);
-      this.list.update(request, (status) => !bar && status === 409
+      this.list.update(request, (status) => status === 409
         ? '選択した地区が見つかりません。一覧を更新してから選び直してください。'
         : '店舗を保存できませんでした。もう一度お試しください。');
     });

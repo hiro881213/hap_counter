@@ -109,12 +109,13 @@ class AdminApiTest {
     }
 
     @Test
-    fun `preserves a district assignment and creation time when editing a store`() {
+    fun `updates the district when supplied and preserves it when omitted`() {
         val region = createLocation("関東", "Kanto")
         val major = region.read<String>("$.majorCategoryId")
         val prefecture = createLocation("東京都", "Tokyo", "majorCategoryId" to major)
         val district = createDistrict("新宿", "Shinjuku", major, prefecture)
         val districtId = district.read<String>("$.identifierId")
+        val newDistrictId = createDistrict("上野", "Ueno", major, prefecture).read<String>("$.identifierId")
         val created = createStore("  店舗名  ", districtId)
         val storeId = created.read<String>("$.id")
         val createdAt = created.read<String>("$.createdAt")
@@ -131,13 +132,29 @@ class AdminApiTest {
         assertEquals(createdAt, updated.read<String>("$.createdAt"))
         assertTrue(OffsetDateTime.parse(updated.read("$.updatedAt")).isAfter(OffsetDateTime.parse(createdAt)))
 
+        val moved = JsonPath.parse(mvc.perform(jsonRequest(put("$stores/$storeId"),
+            "name" to "移転店舗", "locationId" to newDistrictId))
+            .andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8))
+        assertEquals("移転店舗", moved.read<String>("$.name"))
+        assertEquals(newDistrictId, moved.read<String>("$.locationId"))
+        assertEquals(createdAt, moved.read<String>("$.createdAt"))
+
+        for (invalidDistrictId in listOf(region.read<String>("$.identifierId"), UUID.randomUUID().toString())) {
+            mvc.perform(jsonRequest(put("$stores/$storeId"), "name" to "無効な更新", "locationId" to invalidDistrictId))
+                .andExpect(status().isConflict)
+        }
+        mvc.perform(jsonRequest(put("$stores/$storeId"), "name" to "無効な更新", "locationId" to "not-a-uuid"))
+            .andExpect(status().isBadRequest)
+
         val listedStore = JsonPath.parse(
             mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
         )
         assertEquals(storeId, listedStore.read<String>("$[0].id"))
-        assertEquals(districtId, listedStore.read<String>("$[0].locationId"))
+        assertEquals("移転店舗", listedStore.read<String>("$[0].name"))
+        assertEquals(newDistrictId, listedStore.read<String>("$[0].locationId"))
         assertEquals(createdAt, listedStore.read<String>("$[0].createdAt"))
-        assertEquals(updated.read<String>("$.updatedAt"), listedStore.read<String>("$[0].updatedAt"))
+        assertEquals(moved.read<String>("$.updatedAt"), listedStore.read<String>("$[0].updatedAt"))
 
         mvc.perform(jsonRequest(post(stores), "name" to "地区以外", "locationId" to region.read<String>("$.identifierId")))
             .andExpect(status().isConflict)

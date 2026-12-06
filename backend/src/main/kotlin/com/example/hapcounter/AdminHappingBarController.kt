@@ -33,11 +33,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             """
             INSERT INTO happing_bar_info (id, name, location_id)
             SELECT :id, :name, CAST(:locationId AS UUID)
-            WHERE CAST(:locationId AS UUID) IS NULL OR EXISTS (
-                SELECT 1 FROM location_master
-                WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
-                FOR KEY SHARE
-            )
+            WHERE $validDistrictOrOmitted
             RETURNING id, name, location_id, created_at, updated_at
             """.trimIndent(),
         ).param("id", UUID.randomUUID())
@@ -54,15 +50,24 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         val name = validatedName(request.name)
         val updated = jdbc.sql(
             """
-            UPDATE happing_bar_info SET name = :name WHERE id = :id
+            UPDATE happing_bar_info
+            SET name = :name, location_id = COALESCE(CAST(:locationId AS UUID), location_id)
+            WHERE id = :id AND $validDistrictOrOmitted
             RETURNING id, name, location_id, created_at, updated_at
             """.trimIndent(),
         ).param("id", id)
             .param("name", name)
+            .param("locationId", request.locationId)
             .query { row, _ -> storeInfo(row) }
             .optional()
 
-        return ResponseEntity.of(updated)
+        if (updated.isPresent || request.locationId == null) return ResponseEntity.of(updated)
+
+        val storeExists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM happing_bar_info WHERE id = :id)")
+            .param("id", id)
+            .query(Boolean::class.java)
+            .single()
+        return if (storeExists) ResponseEntity.status(HttpStatus.CONFLICT).build() else ResponseEntity.notFound().build()
     }
 
     override fun deleteHappingBar(id: UUID): ResponseEntity<Void> {
@@ -88,3 +93,11 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         return name
     }
 }
+
+private val validDistrictOrOmitted = """
+    (CAST(:locationId AS UUID) IS NULL OR EXISTS (
+        SELECT 1 FROM location_master
+        WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
+        FOR KEY SHARE
+    ))
+""".trimIndent()
