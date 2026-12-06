@@ -32,8 +32,15 @@ describe('StoreDialogComponent', () => {
     const menu = await loader.getHarness(MatMenuHarness);
     await menu.clickItem({ text: '関東' }, { text: '東京都' }, { text: '新宿' });
     expect(form.querySelector('.location-picker-value')?.textContent?.trim()).toBe('関東 / 東京都 / 新宿');
+    const homeUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpHomeUrl"]' }));
+    const bbsUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
+    await homeUrl.setValue('https://example.com');
+    await bbsUrl.setValue('https://example.com/bbs');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(close).toHaveBeenCalledWith({ name: '確認店舗', locationId: district.identifierId });
+    expect(close).toHaveBeenCalledWith({
+      name: '確認店舗', locationId: district.identifierId,
+      hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
+    });
   });
 
   it('shows the existing district and saves a newly selected district when editing', async () => {

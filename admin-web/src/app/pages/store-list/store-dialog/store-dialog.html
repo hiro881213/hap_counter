@@ -45,6 +45,20 @@
         }
       </ng-template>
     </mat-menu>
+    @if (creating) {
+      <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>ホームページURL</mat-label>
+        <input matInput name="hpHomeUrl" inputmode="url" maxlength="32"
+          #homeUrlInput [value]="hpHomeUrl()" (input)="hpHomeUrl.set(homeUrlInput.value)" />
+        <mat-hint>32文字以内</mat-hint>
+      </mat-form-field>
+      <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>BBS URL</mat-label>
+        <input matInput name="hpBbsUrl" inputmode="url" maxlength="32"
+          #bbsUrlInput [value]="hpBbsUrl()" (input)="hpBbsUrl.set(bbsUrlInput.value)" />
+        <mat-hint>32文字以内</mat-hint>
+      </mat-form-field>
+    }
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>

@@ -14,6 +14,8 @@ export interface StoreDialogData {
 export interface StoreDialogResult {
   readonly name: string;
   readonly locationId?: string;
+  readonly hpHomeUrl?: string;
+  readonly hpBbsUrl?: string;
 }
 
 @Component({
@@ -25,9 +27,11 @@ export interface StoreDialogResult {
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  private readonly creating = this.data.store === undefined;
+  protected readonly creating = this.data.store === undefined;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal(this.data.store?.name ?? '');
+  protected readonly hpHomeUrl = signal('');
+  protected readonly hpBbsUrl = signal('');
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -42,8 +46,18 @@ export class StoreDialogComponent {
     const name = this.name().trim();
     if (!name || Array.from(name).length > 64) return null;
     const district = this.selectedDistrict();
-    if (district) return { name, locationId: district.id };
-    return this.creating ? null : { name };
+    if (!this.creating) return district ? { name, locationId: district.id } : { name };
+    if (!district) return null;
+
+    const hpHomeUrl = this.hpHomeUrl().trim();
+    const hpBbsUrl = this.hpBbsUrl().trim();
+    if (hpHomeUrl.length > 32 || hpBbsUrl.length > 32) return null;
+    return {
+      name,
+      locationId: district.id,
+      ...(hpHomeUrl && { hpHomeUrl }),
+      ...(hpBbsUrl && { hpBbsUrl }),
+    };
   });
 
   protected save(event: Event): void {

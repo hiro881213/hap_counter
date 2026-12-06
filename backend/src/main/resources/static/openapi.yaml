@@ -48,7 +48,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/HappingBarInfo'
         '400':
-          description: Invalid store name or location ID format
+          description: Invalid store name, URL length, or location ID format
         '409':
           description: The selected district no longer exists or the location is not a district
   /api/admin/happing-bars/{id}:
@@ -322,6 +322,12 @@ components:
           type: string
           format: uuid
           description: Identifier ID of the selected district
+        hpHomeUrl:
+          type: string
+          maxLength: 32
+        hpBbsUrl:
+          type: string
+          maxLength: 32
     SaveHappingBarRequest:
       type: object
       required: [name]
@@ -344,6 +350,14 @@ components:
         name:
           type: string
           maxLength: 64
+        hpHomeUrl:
+          type: string
+          maxLength: 32
+          nullable: true
+        hpBbsUrl:
+          type: string
+          maxLength: 32
+          nullable: true
         locationId:
           type: string
           format: uuid
