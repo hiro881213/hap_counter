@@ -17,6 +17,7 @@ import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationI
   styleUrl: './location-master.scss',
 })
 export class LocationMasterComponent {
+  protected readonly categoryLevels = ['region', 'prefecture', 'district'] as const;
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly list = createAdminListState(() => loadLocations(this.http));

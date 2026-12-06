@@ -6,11 +6,6 @@ export interface LocationNode {
   readonly children: LocationNode[];
 }
 
-interface LocationRow {
-  readonly node: LocationNode;
-  readonly depth: number;
-}
-
 function prefectureKey(location: LocationInfo): string {
   return `${location.majorCategoryId}/${location.middleCategoryId}`;
 }
@@ -51,17 +46,17 @@ export function buildLocationHierarchy(locations: readonly LocationInfo[]) {
 export function visibleLocationRows(
   nodes: readonly LocationNode[],
   expandedIds: ReadonlySet<string>,
-): LocationRow[] {
-  const rows: LocationRow[] = [];
-  function appendBranch(branch: readonly LocationNode[], depth: number): void {
+): LocationNode[] {
+  const rows: LocationNode[] = [];
+  function appendBranch(branch: readonly LocationNode[]): void {
     for (const node of branch) {
-      rows.push({ node, depth });
+      rows.push(node);
       if (expandedIds.has(node.location.identifierId)) {
-        appendBranch(node.children, depth + 1);
+        appendBranch(node.children);
       }
     }
   }
 
-  appendBranch(nodes, 0);
+  appendBranch(nodes);
   return rows;
 }

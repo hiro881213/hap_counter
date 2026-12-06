@@ -1,41 +1,36 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 72rem;
-}
-
-.location-id-column {
-  inline-size: 24rem;
+  --list-table-width: 64rem;
 }
 
 .location-name-column {
-  inline-size: 7rem;
+  inline-size: 9rem;
 }
 
 .identifier-column {
-  inline-size: 6rem;
+  inline-size: 16rem;
 }
 
 tbody tr.expanded-row {
   background: #fff2f5;
 }
 
-.location-identifier {
+.location-name {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding-inline-start: calc(var(--level, 0) * 0.875rem);
+  gap: 0.5rem;
 }
 
 .location-toggle,
 .location-toggle-space {
-  flex: 0 0 2rem;
+  flex: 0 0 1.75rem;
 }
 
 .location-toggle {
   display: grid;
   place-items: center;
-  block-size: 2rem;
+  block-size: 1.75rem;
   padding: 0;
   border: 1px solid var(--list-action-border);
   border-radius: 0.625rem;
@@ -66,12 +61,15 @@ tbody tr.expanded-row {
   transform: rotate(45deg);
 }
 
-.category-name:not(.has-value) {
+.empty-category {
   color: var(--list-muted);
 }
 
 .location-code {
-  background: #f5eef2;
-  color: #644250;
-  font-family: ui-monospace, monospace;
+  background: #fff0f2;
+  color: #82384a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
 }
