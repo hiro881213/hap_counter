@@ -23,15 +23,18 @@ services:
       HAP_COUNTER_TEST_DB_USER: hap_counter_test
       HAP_COUNTER_TEST_DB_PASSWORD: local-test
     volumes:
-      - ./backend:/app:ro
+      - ./backend:/workspace/backend:ro
       - ./db:/db:ro
-      - backend-target:/app/target
       - maven-cache:/root/.m2
     depends_on:
       postgres-test:
         condition: service_healthy
-    command: ["mvn", "test"]
+    command:
+      - sh
+      - -ec
+      - |
+        cp -R /workspace/backend/pom.xml /workspace/backend/src /app/
+        exec mvn -B -ntp test
 
 volumes:
-  backend-target:
   maven-cache:
