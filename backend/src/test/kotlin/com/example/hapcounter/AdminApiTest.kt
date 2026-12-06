@@ -152,6 +152,44 @@ class AdminApiTest {
     }
 
     @Test
+    fun `stores both URLs on creation and rejects URLs longer than 32 characters`() {
+        val homeUrl = "https://example.com"
+        val bbsUrl = "$homeUrl/bbs"
+        mvc.perform(jsonRequest(post(stores), "name" to "店舗", "hpHomeUrl" to homeUrl, "hpBbsUrl" to bbsUrl))
+            .andExpect(status().isCreated)
+
+        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.contentAsString)
+        assertEquals(homeUrl, listed.read<String>("\$[0].hpHomeUrl"))
+        assertEquals(bbsUrl, listed.read<String>("\$[0].hpBbsUrl"))
+
+        for (field in listOf("hpHomeUrl", "hpBbsUrl")) {
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗", field to "a".repeat(33)))
+                .andExpect(status().isBadRequest)
+        }
+    }
+
+    @Test
+    fun `updates and clears URLs while preserving omitted values`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val endpoint = "$stores/$id"
+        val homeUrl = "https://example.com"
+        val bbsUrl = "$homeUrl/bbs"
+        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpHomeUrl" to homeUrl, "hpBbsUrl" to bbsUrl))
+            .andExpect(status().isOk)
+        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpHomeUrl" to ""))
+            .andExpect(status().isOk)
+        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpBbsUrl" to "a".repeat(33)))
+            .andExpect(status().isBadRequest)
+
+        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.contentAsString)
+        val store = listed.read<List<Map<String, Any?>>>("\$").single()
+        assertEquals(null, store["hpHomeUrl"])
+        assertEquals(bbsUrl, store["hpBbsUrl"])
+    }
+
+    @Test
     fun `updates the district when supplied and preserves it when omitted`() {
         val region = createLocation("関東", "Kanto")
         val major = region.read<String>("$.majorCategoryId")

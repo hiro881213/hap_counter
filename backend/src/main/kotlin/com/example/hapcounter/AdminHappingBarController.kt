@@ -21,7 +21,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     private val jdbc = JdbcClient.create(dataSource)
 
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> {
-        val bars = jdbc.sql("SELECT id, name, location_id, created_at, updated_at FROM happing_bar_info ORDER BY name, id")
+        val bars = jdbc.sql("SELECT $storeColumns FROM happing_bar_info ORDER BY name, id")
             .query { row, _ -> storeInfo(row) }
             .list()
         return ResponseEntity.ok(bars)
@@ -31,14 +31,16 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         val name = validatedName(request.name)
         val created = jdbc.sql(
             """
-            INSERT INTO happing_bar_info (id, name, location_id)
-            SELECT :id, :name, CAST(:locationId AS UUID)
+            INSERT INTO happing_bar_info (id, name, location_id, hp_home_url, hp_bbs_url)
+            SELECT :id, :name, CAST(:locationId AS UUID), NULLIF(:hpHomeUrl, ''), NULLIF(:hpBbsUrl, '')
             WHERE $validDistrictOrOmitted
-            RETURNING id, name, location_id, created_at, updated_at
+            RETURNING $storeColumns
             """.trimIndent(),
         ).param("id", UUID.randomUUID())
             .param("name", name)
             .param("locationId", request.locationId)
+            .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
+            .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
             .query { row, _ -> storeInfo(row) }
             .optional()
 
@@ -51,13 +53,20 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         val updated = jdbc.sql(
             """
             UPDATE happing_bar_info
-            SET name = :name, location_id = COALESCE(CAST(:locationId AS UUID), location_id)
+            SET name = :name,
+                location_id = COALESCE(CAST(:locationId AS UUID), location_id),
+                hp_home_url = CASE WHEN CAST(:hpHomeUrl AS VARCHAR) IS NULL THEN hp_home_url
+                                   ELSE NULLIF(:hpHomeUrl, '') END,
+                hp_bbs_url = CASE WHEN CAST(:hpBbsUrl AS VARCHAR) IS NULL THEN hp_bbs_url
+                                  ELSE NULLIF(:hpBbsUrl, '') END
             WHERE id = :id AND $validDistrictOrOmitted
-            RETURNING id, name, location_id, created_at, updated_at
+            RETURNING $storeColumns
             """.trimIndent(),
         ).param("id", id)
             .param("name", name)
             .param("locationId", request.locationId)
+            .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
+            .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
             .query { row, _ -> storeInfo(row) }
             .optional()
 
@@ -82,6 +91,8 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         .id(row.getObject("id", UUID::class.java))
         .name(row.getString("name"))
         .locationId(row.getObject("location_id", UUID::class.java))
+        .hpHomeUrl(row.getString("hp_home_url"))
+        .hpBbsUrl(row.getString("hp_bbs_url"))
         .createdAt(row.getObject("created_at", OffsetDateTime::class.java))
         .updatedAt(row.getObject("updated_at", OffsetDateTime::class.java))
 
@@ -92,7 +103,17 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         }
         return name
     }
+
+    private fun validatedUrl(value: String?): String? {
+        val url = value?.trim() ?: return null
+        if (url.length > 32) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store URLs must contain at most 32 characters")
+        }
+        return url
+    }
 }
+
+private const val storeColumns = "id, name, location_id, hp_home_url, hp_bbs_url, created_at, updated_at"
 
 private val validDistrictOrOmitted = """
     (CAST(:locationId AS UUID) IS NULL OR EXISTS (
