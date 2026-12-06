@@ -18,7 +18,7 @@ test('指定URLのHTTP 200を成功と判定し、レスポンス本文を解放
   const response = new Response('掲示板');
   const request = t.mock.method(globalThis, 'fetch', async (_url: URL, _options: RequestInit) => response);
 
-  assert.match(await checkBbsUrl(bbsUrl), /HTTP 200/);
+  assert.equal(await checkBbsUrl(bbsUrl), 200);
   assert.equal(request.mock.callCount(), 1);
   const [url, options] = request.mock.calls[0].arguments;
   assert.equal(String(url), bbsUrl);

@@ -32,7 +32,7 @@ npm ci
 npm start
 ```
 
-店舗追加画面の BBS URL の疎通確認を使う場合は、別のターミナルでバッチ API を起動します。Docker Compose では自動的に起動します。
+店舗追加・更新画面の BBS URL の疎通確認を使う場合は、別のターミナルでバッチ API を起動します。Docker Compose では自動的に起動します。
 
 ```sh
 npm --prefix batch start

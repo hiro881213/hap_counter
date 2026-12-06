@@ -3,6 +3,7 @@ import { addAbortListener } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import { isHttpUrl } from '../shared/http-url.ts';
 
 const blocked = new BlockList();
 for (const [network, length] of [
@@ -44,9 +45,7 @@ async function resolveAddresses(hostname: string, signal: AbortSignal) {
 }
 
 async function requestStatus(url: URL, signal: AbortSignal) {
-  if (
-    !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port
-  ) {
+  if (!isHttpUrl(url) || url.port) {
     throw new Error('公開 HTTP(S) URL を指定してください。');
   }
 
@@ -87,7 +86,7 @@ export async function fetchPublicUrl(initialUrl: URL, { signal }: { signal: Abor
   for (let redirects = 0; redirects <= 5; redirects++) {
     const { status, location } = await requestStatus(url, signal);
     if (!location || ![301, 302, 303, 307, 308].includes(status)) {
-      return new Response(null, { status });
+      return { status };
     }
     url = new URL(location, url);
   }

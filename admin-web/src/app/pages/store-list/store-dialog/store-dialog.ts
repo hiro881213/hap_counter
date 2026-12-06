@@ -55,6 +55,8 @@ export class StoreDialogComponent {
   protected readonly name = signal(this.data.store?.name ?? '');
   protected readonly hpHomeUrl = signal(this.initialHomeUrl);
   protected readonly hpBbsUrl = signal(this.initialBbsUrl);
+  private readonly trimmedBbsUrl = computed(() => this.hpBbsUrl().trim());
+  protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
   protected readonly urlMaxLength = 32;
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
@@ -73,7 +75,7 @@ export class StoreDialogComponent {
     if (this.creating && !district) return null;
 
     const hpHomeUrl = this.hpHomeUrl().trim();
-    const hpBbsUrl = this.hpBbsUrl().trim();
+    const hpBbsUrl = this.trimmedBbsUrl();
     if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
     if (hpBbsUrl && this.bbsStatus() !== 'success') return null;
 
@@ -92,8 +94,9 @@ export class StoreDialogComponent {
   }
 
   protected checkBbsUrl(): void {
-    const url = this.hpBbsUrl().trim();
-    if (!url || this.bbsStatus() === 'checking') return;
+    if (!this.canCheckBbsUrl()) return;
+
+    const url = this.trimmedBbsUrl();
 
     this.bbsStatus.set('checking');
     this.bbsCheck = this.http.post<void>('/batch-api/check-bbs-url', { url }, { timeout: 12_000 })

@@ -6,7 +6,8 @@ if (args.length !== 1) {
   process.exitCode = 1;
 } else {
   try {
-    console.log(await checkBbsUrl(args[0]));
+    const status = await checkBbsUrl(args[0]);
+    console.log(`掲示板URLにアクセスできました (HTTP ${status})`);
   } catch (error: unknown) {
     console.error(error instanceof Error ? error.message : '掲示板URLの確認に失敗しました。');
     process.exitCode = 1;

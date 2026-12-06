@@ -33,7 +33,7 @@ services:
       - ./batch:/app:ro
     environment:
       BATCH_HOST: 0.0.0.0
-    command: ["node", "src/http/server.ts"]
+    command: ["npm", "start"]
   admin-web:
     depends_on:
       - batch

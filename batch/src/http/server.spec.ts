@@ -8,7 +8,7 @@ test('疎通確認APIは対象URLを処理し、成功と失敗をHTTPステー�
   const checkedUrls: string[] = [];
   const server = createServer((request, response) => handleBatchRequest(request, response, async (url) => {
     checkedUrls.push(url.href);
-    return new Response(null, { status: url.pathname === '/bbs/' ? 200 : 404 });
+    return { status: url.pathname === '/bbs/' ? 200 : 404 };
   }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

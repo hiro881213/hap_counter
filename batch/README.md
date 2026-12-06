@@ -7,10 +7,12 @@ batch/
 └── src/
     ├── cli/
     │   └── check-bbs-url.ts
-    └── jobs/
-        └── check-bbs-url/
-            ├── check-bbs-url.ts
-            └── check-bbs-url.spec.ts
+    ├── http/                        # 管理画面用 API と通信処理
+    ├── jobs/
+    │   └── check-bbs-url/
+    │       ├── check-bbs-url.ts
+    │       └── check-bbs-url.spec.ts
+    └── shared/                      # CLI・API で共通の処理
 ```
 
 新しいバッチは `src/jobs/<バッチ名>/` に実装とテストを置きます。
@@ -34,7 +36,7 @@ HTTP の待ち時間は最大10秒です。不正な URL、HTTP エラー、接�
 
 ## 管理画面から実行
 
-`npm --prefix batch start` でローカルのバッチ API を起動します。店舗追加画面からは
+`npm --prefix batch start` でローカルのバッチ API を起動します。店舗追加・更新画面からは
 公開ネットワーク上の HTTP/HTTPS の標準ポートに接続でき、最大5回までリダイレクトをたどります。
 Docker Compose では管理画面のプロキシ経由で接続します。
 

@@ -59,18 +59,19 @@
         <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
       </mat-form-field>
       <button mat-icon-button type="button" class="bbs-url-check" disabledInteractive
-        [disabled]="!hpBbsUrl().trim() || bbsStatus() === 'checking'"
+        [disabled]="!canCheckBbsUrl()"
         [class.bbs-url-success]="bbsStatus() === 'success'" [class.bbs-url-error]="bbsStatus() === 'error'"
         [attr.aria-label]="bbsStatusLabel()" [matTooltip]="bbsStatusLabel()" (click)="checkBbsUrl()">
         <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
           fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          @if (bbsStatus() === 'success' || bbsStatus() === 'error') {
+            <circle cx="12" cy="12" r="9" />
+          }
           @switch (bbsStatus()) {
             @case ('success') {
-              <circle cx="12" cy="12" r="9" />
               <path d="m8 12 3 3 5-6" />
             }
             @case ('error') {
-              <circle cx="12" cy="12" r="9" />
               <path d="M12 7v6m0 4h.01" />
             }
             @case ('checking') {
