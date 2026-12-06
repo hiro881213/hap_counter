@@ -51,12 +51,43 @@
         #homeUrlInput [value]="hpHomeUrl()" (input)="hpHomeUrl.set(homeUrlInput.value)" />
       <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
     </mat-form-field>
-    <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>BBS URL</mat-label>
-      <input matInput name="hpBbsUrl" inputmode="url" [maxLength]="urlMaxLength"
-        #bbsUrlInput [value]="hpBbsUrl()" (input)="hpBbsUrl.set(bbsUrlInput.value)" />
-      <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
-    </mat-form-field>
+    <div class="bbs-url-row">
+      <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>BBS URL</mat-label>
+        <input matInput name="hpBbsUrl" inputmode="url" [maxLength]="urlMaxLength"
+          #bbsUrlInput [value]="hpBbsUrl()" (input)="updateBbsUrl(bbsUrlInput.value)" />
+        <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
+      </mat-form-field>
+      <button mat-icon-button type="button" class="bbs-url-check" disabledInteractive
+        [disabled]="!canCheckBbsUrl()"
+        [class.bbs-url-success]="bbsStatus() === 'success'" [class.bbs-url-error]="bbsStatus() === 'error'"
+        [attr.aria-label]="bbsStatusLabel()" [matTooltip]="bbsStatusLabel()" (click)="checkBbsUrl()">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
+          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          @if (bbsStatus() === 'success' || bbsStatus() === 'error') {
+            <circle cx="12" cy="12" r="9" />
+          }
+          @switch (bbsStatus()) {
+            @case ('success') {
+              <path d="m8 12 3 3 5-6" />
+            }
+            @case ('error') {
+              <path d="M12 7v6m0 4h.01" />
+            }
+            @case ('checking') {
+              <circle cx="12" cy="12" r="9" stroke-dasharray="14 6" />
+            }
+            @default {
+              <rect x="9" y="3" width="6" height="5" rx="1" />
+              <rect x="3" y="16" width="6" height="5" rx="1" />
+              <rect x="15" y="16" width="6" height="5" rx="1" />
+              <path d="M12 8v4m-6 4v-4h12v4" />
+            }
+          }
+        </svg>
+      </button>
+      <span class="bbs-url-status" role="status">{{ bbsStatus() === 'idle' ? '' : bbsStatusLabel() }}</span>
+    </div>
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>

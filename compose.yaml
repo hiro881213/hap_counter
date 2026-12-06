@@ -26,7 +26,17 @@ services:
     command: ["sh", "-c", "npm ci && npm start -- --host 0.0.0.0"]
     ports:
       - "127.0.0.1:4200:4200"
+  batch:
+    image: node:26.14.0
+    working_dir: /app
+    volumes:
+      - ./batch:/app:ro
+    environment:
+      BATCH_HOST: 0.0.0.0
+    command: ["npm", "start"]
   admin-web:
+    depends_on:
+      - batch
     build: ./admin-web
     working_dir: /app
     volumes:
@@ -35,6 +45,7 @@ services:
       - admin-angular-cache:/app/.angular/cache
     environment:
       API_TARGET: http://backend:8080
+      BATCH_API_TARGET: http://batch:8090
     command: ["sh", "-c", "npm ci && npm start -- --host 0.0.0.0"]
     ports:
       - "127.0.0.1:4300:4300"

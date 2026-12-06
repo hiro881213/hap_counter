@@ -51,3 +51,34 @@
   border-block-end: 2px solid currentColor;
   transform: rotate(45deg);
 }
+
+.bbs-url-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+
+  .editor-field {
+    min-inline-size: 0;
+  }
+}
+
+.bbs-url-check {
+  flex: none;
+  margin-block-start: 0.5rem;
+}
+
+.bbs-url-success {
+  color: #207347;
+}
+
+.bbs-url-error {
+  color: #ac2434;
+}
+
+.bbs-url-status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
