@@ -82,4 +82,34 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('[role="progressbar"]')).toBeNull();
     expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
   });
+
+  it('passes the existing store and locations to the edit dialog and puts the selected district', () => {
+    const { page, fixture, http } = mount();
+    const store = { id: 'store-a', name: '既存店舗', locationId: null,
+      createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const places = [region, prefecture, district];
+    http.expectOne(storesUrl).flush([store]);
+    http.expectOne(locationsUrl).flush(places);
+    fixture.detectChanges();
+
+    const body = { name: store.name, locationId: district.identifierId };
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(body),
+    } as unknown as ReturnType<MatDialog['open']>);
+    page.querySelector<HTMLButtonElement>('.store-name-button')!.click();
+    expect(open.mock.calls[0]?.[1]?.data).toMatchObject({
+      store,
+      locations: { districtPaths: new Map([[district.identifierId, ['関東', '東京都', '新宿']]]) },
+    });
+    const save = http.expectOne({ method: 'PUT', url: `${storesUrl}/${store.id}` });
+    expect(save.request.body).toEqual(body);
+    const updated = { ...store, ...body };
+    save.flush(updated);
+    http.expectOne(storesUrl).flush([updated]);
+    http.expectOne(locationsUrl).flush(places);
+    fixture.detectChanges();
+
+    expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
+      .toEqual(['関東', '東京都', '新宿']);
+  });
 });

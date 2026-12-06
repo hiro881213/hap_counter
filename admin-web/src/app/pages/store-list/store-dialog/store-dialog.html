@@ -6,46 +6,45 @@
       <input matInput required #nameInput [value]="name()" (input)="name.set(nameInput.value)" />
       <mat-hint>64文字以内</mat-hint>
     </mat-form-field>
-    @if (creating) {
-      <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu">
-        <span class="location-picker-content">
-          <span class="location-picker-label">場所</span>
-          <span class="location-picker-value">{{ selectedPath() ?? '場所を選択' }}</span>
-          <span class="location-picker-arrow" aria-hidden="true"></span>
-        </span>
-      </button>
-      <mat-menu #locationMenu="matMenu" aria-label="地方">
-        <ng-template matMenuContent>
-          @for (region of regions; track region.location.identifierId) {
-            <button mat-menu-item type="button" [matMenuTriggerFor]="prefectureMenu"
-              [disabled]="region.children.length === 0">
-              {{ region.location.name }}
-            </button>
-            <mat-menu #prefectureMenu="matMenu" [aria-label]="region.location.name + 'の都道府県'">
-              <ng-template matMenuContent>
-                @for (prefecture of region.children; track prefecture.location.identifierId) {
-                  <button mat-menu-item type="button" [matMenuTriggerFor]="districtMenu"
-                    [disabled]="prefecture.children.length === 0">
-                    {{ prefecture.location.name }}
-                  </button>
-                  <mat-menu #districtMenu="matMenu" [aria-label]="prefecture.location.name + 'の地区'">
-                    <ng-template matMenuContent>
-                      @for (district of prefecture.children; track district.location.identifierId) {
-                        <button mat-menu-item type="button" role="menuitemradio"
-                          [attr.aria-checked]="selectedDistrictId() === district.location.identifierId"
-                          (click)="selectedDistrictId.set(district.location.identifierId)">
-                          {{ district.location.name }}
-                        </button>
-                      }
-                    </ng-template>
-                  </mat-menu>
-                }
-              </ng-template>
-            </mat-menu>
-          }
-        </ng-template>
-      </mat-menu>
-    }
+    <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu"
+      [disabled]="!canSelectLocation">
+      <span class="location-picker-content">
+        <span class="location-picker-label">場所</span>
+        <span class="location-picker-value">{{ selectedPath() ?? '場所を選択' }}</span>
+        <span class="location-picker-arrow" aria-hidden="true"></span>
+      </span>
+    </button>
+    <mat-menu #locationMenu="matMenu" aria-label="地方">
+      <ng-template matMenuContent>
+        @for (region of regions; track region.location.identifierId) {
+          <button mat-menu-item type="button" [matMenuTriggerFor]="prefectureMenu"
+            [disabled]="region.children.length === 0">
+            {{ region.location.name }}
+          </button>
+          <mat-menu #prefectureMenu="matMenu" [aria-label]="region.location.name + 'の都道府県'">
+            <ng-template matMenuContent>
+              @for (prefecture of region.children; track prefecture.location.identifierId) {
+                <button mat-menu-item type="button" [matMenuTriggerFor]="districtMenu"
+                  [disabled]="prefecture.children.length === 0">
+                  {{ prefecture.location.name }}
+                </button>
+                <mat-menu #districtMenu="matMenu" [aria-label]="prefecture.location.name + 'の地区'">
+                  <ng-template matMenuContent>
+                    @for (district of prefecture.children; track district.location.identifierId) {
+                      <button mat-menu-item type="button" role="menuitemradio"
+                        [attr.aria-checked]="selectedDistrictId() === district.location.identifierId"
+                        (click)="selectedDistrictId.set(district.location.identifierId)">
+                        {{ district.location.name }}
+                      </button>
+                    }
+                  </ng-template>
+                </mat-menu>
+              }
+            </ng-template>
+          </mat-menu>
+        }
+      </ng-template>
+    </mat-menu>
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>

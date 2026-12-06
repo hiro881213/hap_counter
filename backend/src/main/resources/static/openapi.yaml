@@ -62,7 +62,7 @@ paths:
     put:
       tags: [AdminHappingBars]
       operationId: updateHappingBar
-      summary: Updates the name of a happing bar
+      summary: Updates the name and optionally the district of a happing bar
       requestBody:
         required: true
         content:
@@ -77,9 +77,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/HappingBarInfo'
         '400':
-          description: Invalid ID or store name
+          description: Invalid ID, store name, or district identifier
         '404':
           description: Happing bar not found
+        '409':
+          description: Selected district does not exist
     delete:
       tags: [AdminHappingBars]
       operationId: deleteHappingBar
@@ -299,6 +301,10 @@ components:
           type: string
           minLength: 1
           maxLength: 64
+        locationId:
+          type: string
+          format: uuid
+          description: Identifier ID of the selected district. Omit to keep the current district.
     HappingBarInfo:
       type: object
       required: [id, name, createdAt, updatedAt]
