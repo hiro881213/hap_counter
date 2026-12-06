@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import type { StoreLocations } from '../store-locations';
 
 export interface StoreDetails {
@@ -27,14 +28,14 @@ export interface StoreDialogResult {
 
 @Component({
   selector: 'app-store-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatMenuModule],
+  imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatMenuModule, MatTooltipModule],
   templateUrl: './store-dialog.html',
   styleUrl: './store-dialog.scss',
 })
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  private readonly creating = this.data.store === undefined;
+  protected readonly creating = this.data.store === undefined;
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
