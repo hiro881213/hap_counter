@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
@@ -23,11 +24,16 @@ const happingBarsUrl = '/api/admin/happing-bars';
 
 @Component({
   selector: 'app-store-list',
-  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent],
+  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, MatTooltipModule],
   templateUrl: './store-list.html',
   styleUrl: './store-list.scss',
 })
 export class StoreListComponent {
+  protected readonly linkColumns = [
+    { field: 'hpHomeUrl', label: 'HP' },
+    { field: 'hpBbsUrl', label: 'BBS' },
+  ] as const;
+
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly storeLocations = signal<StoreLocations | null>(null);

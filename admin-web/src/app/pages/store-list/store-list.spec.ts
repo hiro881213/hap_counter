@@ -1,7 +1,9 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
@@ -51,6 +53,8 @@ describe('StoreListComponent', () => {
     fixture.detectChanges();
 
     expect(addButton.disabled).toBe(false);
+    expect(page.querySelector('h1')?.textContent).toBe('店舗一覧');
+    expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
     expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
       .toEqual(['関東', '東京都', '新宿']);
     expect(Array.from(page.querySelectorAll('.list-timestamp'), (cell) => cell.textContent?.trim()))
@@ -81,6 +85,49 @@ describe('StoreListComponent', () => {
 
     expect(page.querySelector('[role="progressbar"]')).toBeNull();
     expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
+  });
+
+  it('shows only configured HP and BBS links with URL tooltips and opens them outside the editor', async () => {
+    const { page, fixture, http } = mount();
+    const homeUrl = 'https://example.com/';
+    const bbsUrl = 'https://example.org/bbs';
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '店舗A', hpHomeUrl: homeUrl, hpBbsUrl: null, ...dates },
+      { id: 'store-b', name: '店舗B', hpHomeUrl: null, hpBbsUrl: bbsUrl, ...dates },
+      { id: 'store-c', name: '店舗C', hpHomeUrl: homeUrl, hpBbsUrl: bbsUrl, ...dates },
+      { id: 'store-d', name: '店舗D', ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    const header = page.querySelector('th[aria-label="HP"]')!;
+    expect(header.previousElementSibling?.textContent).toBe('場所');
+    expect(header.textContent?.trim()).toBe('');
+    expect(header.nextElementSibling?.getAttribute('aria-label')).toBe('BBS');
+    expect(header.nextElementSibling?.textContent?.trim()).toBe('');
+    const rows = page.querySelectorAll<HTMLTableRowElement>('tbody tr');
+    expect(Array.from(rows, (row) => Array.from(row.cells).slice(2, 4).map((cell) =>
+      cell.querySelector('a')?.href ?? null,
+    ))).toEqual([[homeUrl, null], [null, bbsUrl], [homeUrl, bbsUrl], [null, null]]);
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    for (const [label, url] of [['店舗AのHPを新しいタブで開く', homeUrl], ['店舗BのBBSを新しいタブで開く', bbsUrl]]) {
+      const selector = `a[aria-label="${label}"]`;
+      const link = page.querySelector<HTMLAnchorElement>(selector)!;
+      expect(link.target).toBe('_blank');
+      expect(link.relList.contains('noopener')).toBe(true);
+
+      const tooltip = await loader.getHarness(MatTooltipHarness.with({ selector }));
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe(url);
+      await tooltip.hide();
+
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      expect(link.dispatchEvent(click)).toBe(true);
+    }
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
