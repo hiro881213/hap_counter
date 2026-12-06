@@ -26,7 +26,7 @@ function mount(data: StoreDialogData) {
 describe('StoreDialogComponent', () => {
   it('requires a district when creating and returns the selected district identifier ID', async () => {
     const { form, loader, close } = mount({ locations: buildStoreLocations([region, prefecture, district]) });
-    await (await loader.getHarness(MatInputHarness)).setValue(' 確認店舗 ');
+    await (await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue(' 確認店舗 ');
     expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
 
     const menu = await loader.getHarness(MatMenuHarness);
@@ -48,22 +48,34 @@ describe('StoreDialogComponent', () => {
       name: '上野', identifier: 'Ueno' };
     const { page, form, loader, close } = mount({
       locations: buildStoreLocations([region, prefecture, district, ueno]),
-      store: { name: '既存店舗', locationId: district.identifierId },
+      store: {
+        name: '既存店舗', locationId: district.identifierId,
+        hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
+      },
     });
-    const name = await loader.getHarness(MatInputHarness);
+    const name = await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }));
+    const homeUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpHomeUrl"]' }));
+    const bbsUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
     expect(page.querySelector('h2')?.textContent?.trim()).toBe('店舗更新');
     expect(await name.getValue()).toBe('既存店舗');
+    expect(await homeUrl.getValue()).toBe('https://example.com');
+    expect(await bbsUrl.getValue()).toBe('https://example.com/bbs');
     expect(form.querySelector('.location-picker-value')?.textContent?.trim()).toBe('関東 / 東京都 / 新宿');
 
     await name.setValue('   ');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).not.toHaveBeenCalled();
     await name.setValue(' 更新店舗 ');
+    await homeUrl.setValue('https://example.org');
+    await bbsUrl.setValue('');
     const menu = await loader.getHarness(MatMenuHarness);
     await menu.clickItem({ text: '関東' }, { text: '東京都' }, { text: '上野' });
     expect(form.querySelector('.location-picker-value')?.textContent?.trim()).toBe('関東 / 東京都 / 上野');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(close).toHaveBeenCalledWith({ name: '更新店舗', locationId: ueno.identifierId });
+    expect(close).toHaveBeenCalledWith({
+      name: '更新店舗', locationId: ueno.identifierId,
+      hpHomeUrl: 'https://example.org', hpBbsUrl: '',
+    });
   });
 
   it('allows renaming without changing the district when the location catalog is unavailable', async () => {
@@ -72,7 +84,7 @@ describe('StoreDialogComponent', () => {
       store: { name: '既存店舗', locationId: district.identifierId },
     });
     expect(await (await loader.getHarness(MatMenuHarness)).isDisabled()).toBe(true);
-    await (await loader.getHarness(MatInputHarness)).setValue('更新店舗');
+    await (await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue('更新店舗');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).toHaveBeenCalledWith({ name: '更新店舗' });
   });

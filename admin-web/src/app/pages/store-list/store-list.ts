@@ -15,6 +15,8 @@ interface HappingBar {
   readonly id: string;
   readonly name: string;
   readonly locationId?: string | null;
+  readonly hpHomeUrl?: string | null;
+  readonly hpBbsUrl?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

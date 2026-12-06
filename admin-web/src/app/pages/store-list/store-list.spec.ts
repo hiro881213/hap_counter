@@ -83,16 +83,17 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
   });
 
-  it('passes the existing store and locations to the edit dialog and puts the selected district', () => {
+  it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
     const { page, fixture, http } = mount();
     const store = { id: 'store-a', name: '既存店舗', locationId: null,
+      hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
       createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
     const places = [region, prefecture, district];
     http.expectOne(storesUrl).flush([store]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
 
-    const body = { name: store.name, locationId: district.identifierId };
+    const body = { name: store.name, locationId: district.identifierId, hpHomeUrl: 'https://example.org', hpBbsUrl: '' };
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(body),
     } as unknown as ReturnType<MatDialog['open']>);
@@ -103,7 +104,7 @@ describe('StoreListComponent', () => {
     });
     const save = http.expectOne({ method: 'PUT', url: `${storesUrl}/${store.id}` });
     expect(save.request.body).toEqual(body);
-    const updated = { ...store, ...body };
+    const updated = { ...store, ...body, hpBbsUrl: null };
     save.flush(updated);
     http.expectOne(storesUrl).flush([updated]);
     http.expectOne(locationsUrl).flush(places);
@@ -111,5 +112,8 @@ describe('StoreListComponent', () => {
 
     expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
       .toEqual(['関東', '東京都', '新宿']);
+    open.mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as ReturnType<MatDialog['open']>);
+    page.querySelector<HTMLButtonElement>('.store-name-button')!.click();
+    expect(open.mock.calls[1]?.[1]?.data).toMatchObject({ store: updated });
   });
 });

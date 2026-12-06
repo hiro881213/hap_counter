@@ -8,7 +8,12 @@ import type { StoreLocations } from '../store-locations';
 
 export interface StoreDialogData {
   readonly locations: StoreLocations | null;
-  readonly store?: { readonly name: string; readonly locationId?: string | null };
+  readonly store?: {
+    readonly name: string;
+    readonly locationId?: string | null;
+    readonly hpHomeUrl?: string | null;
+    readonly hpBbsUrl?: string | null;
+  };
 }
 
 export interface StoreDialogResult {
@@ -27,11 +32,11 @@ export interface StoreDialogResult {
 export class StoreDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<StoreDialogComponent, StoreDialogResult>>(MatDialogRef);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  protected readonly creating = this.data.store === undefined;
+  private readonly creating = this.data.store === undefined;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal(this.data.store?.name ?? '');
-  protected readonly hpHomeUrl = signal('');
-  protected readonly hpBbsUrl = signal('');
+  protected readonly hpHomeUrl = signal(this.data.store?.hpHomeUrl ?? '');
+  protected readonly hpBbsUrl = signal(this.data.store?.hpBbsUrl ?? '');
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -46,17 +51,16 @@ export class StoreDialogComponent {
     const name = this.name().trim();
     if (!name || Array.from(name).length > 64) return null;
     const district = this.selectedDistrict();
-    if (!this.creating) return district ? { name, locationId: district.id } : { name };
-    if (!district) return null;
+    if (this.creating && !district) return null;
 
     const hpHomeUrl = this.hpHomeUrl().trim();
     const hpBbsUrl = this.hpBbsUrl().trim();
     if (hpHomeUrl.length > 32 || hpBbsUrl.length > 32) return null;
     return {
       name,
-      locationId: district.id,
-      ...(hpHomeUrl && { hpHomeUrl }),
-      ...(hpBbsUrl && { hpBbsUrl }),
+      ...(district && { locationId: district.id }),
+      ...(hpHomeUrl !== (this.data.store?.hpHomeUrl ?? '') && { hpHomeUrl }),
+      ...(hpBbsUrl !== (this.data.store?.hpBbsUrl ?? '') && { hpBbsUrl }),
     };
   });
 

@@ -53,13 +53,20 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         val updated = jdbc.sql(
             """
             UPDATE happing_bar_info
-            SET name = :name, location_id = COALESCE(CAST(:locationId AS UUID), location_id)
+            SET name = :name,
+                location_id = COALESCE(CAST(:locationId AS UUID), location_id),
+                hp_home_url = CASE WHEN :updateHomeUrl THEN :hpHomeUrl ELSE hp_home_url END,
+                hp_bbs_url = CASE WHEN :updateBbsUrl THEN :hpBbsUrl ELSE hp_bbs_url END
             WHERE id = :id AND $validDistrictOrOmitted
             RETURNING $storeColumns
             """.trimIndent(),
         ).param("id", id)
             .param("name", name)
             .param("locationId", request.locationId)
+            .param("updateHomeUrl", request.hpHomeUrl != null)
+            .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
+            .param("updateBbsUrl", request.hpBbsUrl != null)
+            .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
             .query { row, _ -> storeInfo(row) }
             .optional()
 
