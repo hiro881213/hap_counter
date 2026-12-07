@@ -29,15 +29,20 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val name = validatedName(request.name)
+        val identifier = request.identifier
+        if (identifier != null && !storeIdentifierPattern.matches(identifier)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store identifier must contain 1 to 32 ASCII letters or digits")
+        }
         val created = jdbc.sql(
             """
-            INSERT INTO happing_bar_info (id, name, location_id, hp_home_url, hp_bbs_url)
-            SELECT :id, :name, CAST(:locationId AS UUID), NULLIF(:hpHomeUrl, ''), NULLIF(:hpBbsUrl, '')
+            INSERT INTO happing_bar_info (id, name, identifier, location_id, hp_home_url, hp_bbs_url)
+            SELECT :id, :name, :identifier, CAST(:locationId AS UUID), NULLIF(:hpHomeUrl, ''), NULLIF(:hpBbsUrl, '')
             WHERE $validDistrictOrOmitted
             RETURNING $storeColumns
             """.trimIndent(),
         ).param("id", UUID.randomUUID())
             .param("name", name)
+            .param("identifier", identifier)
             .param("locationId", request.locationId)
             .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
             .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
@@ -90,6 +95,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     private fun storeInfo(row: ResultSet): HappingBarInfo = HappingBarInfo()
         .id(row.getObject("id", UUID::class.java))
         .name(row.getString("name"))
+        .identifier(row.getString("identifier"))
         .locationId(row.getObject("location_id", UUID::class.java))
         .hpHomeUrl(row.getString("hp_home_url"))
         .hpBbsUrl(row.getString("hp_bbs_url"))
@@ -106,14 +112,15 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 
     private fun validatedUrl(value: String?): String? {
         val url = value?.trim() ?: return null
-        if (url.length > 32) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store URLs must contain at most 32 characters")
+        if (url.length > 64) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store URLs must contain at most 64 characters")
         }
         return url
     }
 }
 
-private const val storeColumns = "id, name, location_id, hp_home_url, hp_bbs_url, created_at, updated_at"
+private const val storeColumns = "id, name, identifier, location_id, hp_home_url, hp_bbs_url, created_at, updated_at"
+private val storeIdentifierPattern = Regex("[A-Za-z0-9]{1,32}")
 
 private val validDistrictOrOmitted = """
     (CAST(:locationId AS UUID) IS NULL OR EXISTS (
