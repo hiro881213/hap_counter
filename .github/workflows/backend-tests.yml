@@ -39,4 +39,4 @@ jobs:
         if: ${{ !cancelled() && steps.ddl.outputs.changed == 'true' }}
         env:
           HAP_COUNTER_TEST_BASE_DDL: /db/.pr-base-ddl
-        run: docker compose -p hap-counter-upgrade-test -f compose.test.yaml up --exit-code-from backend-test
+        run: docker compose -f compose.test.yaml up --force-recreate --exit-code-from backend-test

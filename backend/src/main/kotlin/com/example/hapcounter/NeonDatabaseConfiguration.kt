@@ -21,11 +21,7 @@ class NeonDatabaseConfiguration {
 
     @Bean(initMethod = "migrate")
     fun flyway(@Value("\${DATABASE_URL_UNPOOLED}") databaseUrl: String): Flyway =
-        Flyway.configure()
-            .dataSource(postgresDataSource(databaseUrl))
-            .locations("classpath:db/migration/ddl")
-            .validateMigrationNaming(true)
-            .load()
+        configureFlyway(postgresDataSource(databaseUrl)).load()
 
     private fun postgresDataSource(databaseUrl: String): DataSource {
         val uri = try {

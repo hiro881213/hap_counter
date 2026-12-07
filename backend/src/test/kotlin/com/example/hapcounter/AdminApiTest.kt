@@ -6,7 +6,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.OffsetDateTime
 import java.util.UUID
-import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -49,25 +48,16 @@ class AdminApiTest {
             currentSchema = schema
         }
         val baseDdl = System.getenv("HAP_COUNTER_TEST_BASE_DDL").orEmpty()
+        val flyway = configureFlyway(dataSource).schemas(schema)
         if (baseDdl.isNotBlank()) {
             require(Files.isDirectory(Path.of(baseDdl))) { "Base DDL directory does not exist: $baseDdl" }
-            migrate("filesystem:$baseDdl")
+            configureFlyway(dataSource).schemas(schema).locations("filesystem:$baseDdl").load().migrate()
         }
-        migrate("classpath:db/migration/ddl")
+        flyway.load().migrate()
         mvc = MockMvcBuilders.standaloneSetup(
             AdminLocationController(dataSource),
             AdminHappingBarController(dataSource),
         ).build()
-    }
-
-    private fun migrate(location: String) {
-        Flyway.configure()
-            .dataSource(dataSource)
-            .schemas(schema)
-            .locations(location)
-            .validateMigrationNaming(true)
-            .load()
-            .migrate()
     }
 
     @AfterEach
