@@ -22,6 +22,7 @@ services:
       HAP_COUNTER_TEST_JDBC_URL: jdbc:postgresql://postgres-test:5432/hap_counter_test
       HAP_COUNTER_TEST_DB_USER: hap_counter_test
       HAP_COUNTER_TEST_DB_PASSWORD: local-test
+      HAP_COUNTER_TEST_BASE_DDL: ${HAP_COUNTER_TEST_BASE_DDL:-}
     volumes:
       - ./backend:/workspace/backend:ro
       - ./db:/db:ro
