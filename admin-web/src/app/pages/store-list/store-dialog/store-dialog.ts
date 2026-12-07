@@ -12,6 +12,7 @@ import type { StoreLocations } from '../store-locations';
 
 export interface StoreDetails {
   readonly name: string;
+  readonly identifier?: string | null;
   readonly locationId?: string | null;
   readonly hpHomeUrl?: string | null;
   readonly hpBbsUrl?: string | null;
@@ -49,12 +50,13 @@ export class StoreDialogComponent {
     error: '疎通確認失敗',
   })[this.bbsStatus()]);
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  protected readonly creating = this.data.store === undefined;
+  private readonly creating = this.data.store === undefined;
+  private readonly initialIdentifier = this.data.store?.identifier ?? '';
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly name = signal(this.data.store?.name ?? '');
-  protected readonly identifier = signal('');
+  protected readonly identifier = signal(this.initialIdentifier);
   protected readonly identifierMaxLength = 32;
   protected readonly hpHomeUrl = signal(this.initialHomeUrl);
   protected readonly hpBbsUrl = signal(this.initialBbsUrl);
@@ -78,16 +80,16 @@ export class StoreDialogComponent {
     if (this.creating && !district) return null;
 
     const identifier = this.identifier();
-    if (identifier && (identifier.length > this.identifierMaxLength || /[^A-Za-z0-9]/.test(identifier))) return null;
+    if (identifier && (identifier.length > this.identifierMaxLength || /[^A-Za-z0-9_-]/.test(identifier))) return null;
 
     const hpHomeUrl = this.hpHomeUrl().trim();
     const hpBbsUrl = this.trimmedBbsUrl();
     if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
-    if (hpBbsUrl && this.bbsStatus() !== 'success') return null;
+    if (hpBbsUrl && hpBbsUrl !== this.initialBbsUrl && this.bbsStatus() !== 'success') return null;
 
     return {
       name,
-      ...(identifier ? { identifier } : {}),
+      ...(identifier !== this.initialIdentifier ? { identifier } : {}),
       locationId: district?.id,
       hpHomeUrl: hpHomeUrl === this.initialHomeUrl ? undefined : hpHomeUrl,
       hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,

@@ -29,10 +29,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val name = validatedName(request.name)
-        val identifier = request.identifier
-        if (identifier != null && !storeIdentifierPattern.matches(identifier)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store identifier must contain 1 to 32 ASCII letters or digits")
-        }
+        val identifier = validatedIdentifier(request.identifier)
         val created = jdbc.sql(
             """
             INSERT INTO happing_bar_info (id, name, identifier, location_id, hp_home_url, hp_bbs_url)
@@ -55,10 +52,14 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val name = validatedName(request.name)
+        val identifier = request.identifier
+        if (!identifier.isNullOrEmpty()) validatedIdentifier(identifier)
         val updated = jdbc.sql(
             """
             UPDATE happing_bar_info
             SET name = :name,
+                identifier = CASE WHEN CAST(:identifier AS VARCHAR) IS NULL THEN identifier
+                                  ELSE NULLIF(:identifier, '') END,
                 location_id = COALESCE(CAST(:locationId AS UUID), location_id),
                 hp_home_url = CASE WHEN CAST(:hpHomeUrl AS VARCHAR) IS NULL THEN hp_home_url
                                    ELSE NULLIF(:hpHomeUrl, '') END,
@@ -69,6 +70,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             """.trimIndent(),
         ).param("id", id)
             .param("name", name)
+            .param("identifier", identifier)
             .param("locationId", request.locationId)
             .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
             .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
@@ -110,6 +112,13 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
         return name
     }
 
+    private fun validatedIdentifier(value: String?): String? {
+        if (value != null && !storeIdentifierPattern.matches(value)) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store identifier must contain 1 to 32 ASCII letters, digits, underscores, or hyphens")
+        }
+        return value
+    }
+
     private fun validatedUrl(value: String?): String? {
         val url = value?.trim() ?: return null
         if (url.length > 64) {
@@ -120,7 +129,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 }
 
 private const val storeColumns = "id, name, identifier, location_id, hp_home_url, hp_bbs_url, created_at, updated_at"
-private val storeIdentifierPattern = Regex("[A-Za-z0-9]{1,32}")
+private val storeIdentifierPattern = Regex("[A-Za-z0-9_-]{1,32}")
 
 private val validDistrictOrOmitted = """
     (CAST(:locationId AS UUID) IS NULL OR EXISTS (
