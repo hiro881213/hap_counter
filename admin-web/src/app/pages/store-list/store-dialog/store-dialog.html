@@ -6,6 +6,12 @@
       <input matInput required name="name" #nameInput [value]="name()" (input)="name.set(nameInput.value)" />
       <mat-hint>64文字以内</mat-hint>
     </mat-form-field>
+    <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+      <mat-label>識別子</mat-label>
+      <input matInput name="identifier" [maxLength]="identifierMaxLength"
+        #identifierInput [value]="identifier()" (input)="identifier.set(identifierInput.value)" />
+      <mat-hint>任意・半角英数字・_・- を{{ identifierMaxLength }}文字以内</mat-hint>
+    </mat-form-field>
     <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu"
       [disabled]="!canSelectLocation">
       <span class="location-picker-content">

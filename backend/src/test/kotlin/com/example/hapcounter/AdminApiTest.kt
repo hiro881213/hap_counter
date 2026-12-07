@@ -153,9 +153,9 @@ class AdminApiTest {
     }
 
     @Test
-    fun `stores both URLs on creation and rejects URLs longer than 32 characters`() {
-        val homeUrl = "https://example.com"
-        val bbsUrl = "$homeUrl/bbs"
+    fun `stores both URLs on creation and rejects URLs longer than 64 characters`() {
+        val homeUrl = "https://example.com/".padEnd(64, 'h')
+        val bbsUrl = "https://example.com/bbs/".padEnd(64, 'b')
         mvc.perform(jsonRequest(post(stores), "name" to "店舗", "hpHomeUrl" to homeUrl, "hpBbsUrl" to bbsUrl))
             .andExpect(status().isCreated)
 
@@ -165,22 +165,57 @@ class AdminApiTest {
         assertEquals(bbsUrl, listed.read<String>("\$[0].hpBbsUrl"))
 
         for (field in listOf("hpHomeUrl", "hpBbsUrl")) {
-            mvc.perform(jsonRequest(post(stores), "name" to "店舗", field to "a".repeat(33)))
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗", field to "a".repeat(65)))
                 .andExpect(status().isBadRequest)
         }
+    }
+
+    @Test
+    fun `creates a store with an identifier and rejects invalid identifiers`() {
+        val identifier = "Store_A-01"
+        val created = JsonPath.parse(mvc.perform(jsonRequest(post(stores), "name" to "店舗", "identifier" to identifier))
+            .andExpect(status().isCreated).andReturn().response.contentAsString)
+        assertEquals(identifier, created.read<String>("$.identifier"))
+
+        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.contentAsString)
+        assertEquals(identifier, listed.read<String>("$[0].identifier"))
+
+        for (invalid in listOf("", "Store/01", "店舗", "a".repeat(33))) {
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗", "identifier" to invalid))
+                .andExpect(status().isBadRequest)
+        }
+    }
+
+    @Test
+    fun `updates clears and preserves store identifiers`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val endpoint = "$stores/$id"
+
+        fun update(vararg fields: Pair<String, String>) =
+            JsonPath.parse(mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", *fields))
+                .andExpect(status().isOk).andReturn().response.contentAsString)
+
+        assertEquals("Store_A-01", update("identifier" to "Store_A-01").read<String>("$.identifier"))
+        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "identifier" to "Store/02"))
+            .andExpect(status().isBadRequest)
+        assertEquals("Store_A-01", update().read<String>("$.identifier"))
+        assertEquals("Store_B-02", update("identifier" to "Store_B-02").read<String>("$.identifier"))
+        val cleared = update("identifier" to "").read<Map<String, Any?>>("$")
+        assertEquals(null, cleared["identifier"])
     }
 
     @Test
     fun `updates and clears URLs while preserving omitted values`() {
         val id = createStore("店舗").read<String>("$.id")
         val endpoint = "$stores/$id"
-        val homeUrl = "https://example.com"
-        val bbsUrl = "$homeUrl/bbs"
+        val homeUrl = "https://example.com/".padEnd(64, 'h')
+        val bbsUrl = "https://example.com/bbs/".padEnd(64, 'b')
         mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpHomeUrl" to homeUrl, "hpBbsUrl" to bbsUrl))
             .andExpect(status().isOk)
         mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpHomeUrl" to ""))
             .andExpect(status().isOk)
-        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpBbsUrl" to "a".repeat(33)))
+        mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpBbsUrl" to "a".repeat(65)))
             .andExpect(status().isBadRequest)
 
         val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)

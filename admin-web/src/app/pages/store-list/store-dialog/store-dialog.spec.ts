@@ -39,7 +39,7 @@ describe('StoreDialogComponent', () => {
 
     if (!store) await input.setValue('https://example.org/bbs');
     const save = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
-    expect(save.disabled).toBe(true);
+    expect(save.disabled).toBe(!store);
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-label')).toBe('疎通確認中');
@@ -56,9 +56,10 @@ describe('StoreDialogComponent', () => {
     fixture.detectChanges();
     expect(button.classList.contains('bbs-url-error')).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認失敗');
-    expect(save.disabled).toBe(true);
+    expect(save.disabled).toBe(!store);
 
     await input.setValue('https://example.net/bbs');
+    expect(save.disabled).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認');
     expect(close).not.toHaveBeenCalled();
     http.verify();
@@ -77,7 +78,7 @@ describe('StoreDialogComponent', () => {
     http.verify();
   });
 
-  it('requires a district when creating and returns the selected district identifier ID', async () => {
+  it('validates the store identifier and returns it with the selected district ID', async () => {
     const { form, loader, close, fixture } = mount({ locations: buildStoreLocations([region, prefecture, district]) });
     const http = TestBed.inject(HttpTestingController);
     const save = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
@@ -91,6 +92,11 @@ describe('StoreDialogComponent', () => {
     const homeUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpHomeUrl"]' }));
     const bbsUrl = await loader.getHarness(MatInputHarness.with({ selector: '[name="hpBbsUrl"]' }));
     await homeUrl.setValue('https://example.com');
+    expect(save.disabled).toBe(false);
+    const identifier = await loader.getHarness(MatInputHarness.with({ selector: '[name="identifier"]' }));
+    await identifier.setValue('Store/01');
+    expect(save.disabled).toBe(true);
+    await identifier.setValue('Store_A-01');
     expect(save.disabled).toBe(false);
 
     await bbsUrl.setValue('https://example.com/bbs');
@@ -122,7 +128,7 @@ describe('StoreDialogComponent', () => {
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     http.verify();
     expect(close).toHaveBeenCalledWith({
-      name: '確認店舗', locationId: district.identifierId,
+      name: '確認店舗', identifier: 'Store_A-01', locationId: district.identifierId,
       hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
     });
   });
@@ -165,11 +171,17 @@ describe('StoreDialogComponent', () => {
   it('allows renaming without changing the district when the location catalog is unavailable', async () => {
     const { form, loader, close } = mount({
       locations: null,
-      store: { name: '既存店舗', locationId: district.identifierId },
+      store: { name: '既存店舗', identifier: 'Store_A-01', locationId: district.identifierId,
+        hpBbsUrl: 'https://example.com/bbs' },
     });
     expect(await (await loader.getHarness(MatMenuHarness)).isDisabled()).toBe(true);
     await (await loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue('更新店舗');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).toHaveBeenCalledWith({ name: '更新店舗' });
+    const identifier = await loader.getHarness(MatInputHarness.with({ selector: '[name="identifier"]' }));
+    expect(await identifier.getValue()).toBe('Store_A-01');
+    await identifier.setValue('Store_B-02');
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(close).toHaveBeenLastCalledWith({ name: '更新店舗', identifier: 'Store_B-02' });
   });
 });
