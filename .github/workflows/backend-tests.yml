@@ -15,6 +15,28 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Detect DDL changes and prepare base migrations
+        if: github.event_name == 'pull_request'
+        id: ddl
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA" HEAD -- db/migration/ddl/)
+          if [[ -z "$changed" ]]; then
+            exit 0
+          fi
+          mkdir -p db/.pr-base-ddl
+          if git cat-file -e "$BASE_SHA:db/migration/ddl"; then
+            git archive "$BASE_SHA:db/migration/ddl" | tar -x -C db/.pr-base-ddl
+          fi
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
       - name: Run backend tests with PostgreSQL
         run: docker compose -f compose.test.yaml up --exit-code-from backend-test
+      - name: Test Flyway upgrade from the PR base
+        if: ${{ !cancelled() && steps.ddl.outputs.changed == 'true' }}
+        env:
+          HAP_COUNTER_TEST_BASE_DDL: /db/.pr-base-ddl
+        run: docker compose -f compose.test.yaml up --force-recreate --exit-code-from backend-test

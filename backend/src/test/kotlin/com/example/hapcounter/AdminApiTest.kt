@@ -2,9 +2,10 @@ package com.example.hapcounter
 
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.OffsetDateTime
 import java.util.UUID
-import org.flywaydb.core.Flyway
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -46,13 +47,13 @@ class AdminApiTest {
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
             currentSchema = schema
         }
-        Flyway.configure()
-            .dataSource(dataSource)
-            .schemas(schema)
-            .locations("classpath:db/migration/ddl")
-            .validateMigrationNaming(true)
-            .load()
-            .migrate()
+        val baseDdl = System.getenv("HAP_COUNTER_TEST_BASE_DDL").orEmpty()
+        val flyway = configureFlyway(dataSource).schemas(schema)
+        if (baseDdl.isNotBlank()) {
+            require(Files.isDirectory(Path.of(baseDdl))) { "Base DDL directory does not exist: $baseDdl" }
+            configureFlyway(dataSource).schemas(schema).locations("filesystem:$baseDdl").load().migrate()
+        }
+        flyway.load().migrate()
         mvc = MockMvcBuilders.standaloneSetup(
             AdminLocationController(dataSource),
             AdminHappingBarController(dataSource),

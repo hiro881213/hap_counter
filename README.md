@@ -69,6 +69,8 @@ db/migration/ddl/
 
 DDL を追加するたびに、最後に使った SQL のバージョン番号を 1 つ増やします。ディレクトリが切り替わっても番号は通しです。適用済み SQL の変更は、新しい番号の SQL を追加して行います。Flyway は適用履歴を `flyway_schema_history` に記録します。
 
+`db/migration/ddl/` に変更がある PR では、Backend CI が空の PostgreSQL への適用に加え、PR のベースコミットの DDL を適用した PostgreSQL に対して、PR のマージ結果の DDL を Flyway で適用し、バックエンドの統合テストを実行します。
+
 場所マスタ `location_master` の登録日時・更新日時は `TIMESTAMPTZ` で保存します。日本時間の `yy/mm/dd hh:mm:ss` 形式で取得する場合は次のように指定します。
 
 ```sql
