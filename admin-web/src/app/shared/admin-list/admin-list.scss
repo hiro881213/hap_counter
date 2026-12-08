@@ -1,16 +1,13 @@
 @use '@angular/material' as mat;
+@use '../admin-page';
+
+@include admin-page.layout;
 
 :host {
   @include mat.progress-bar-overrides((
     active-indicator-color: var(--list-action-color),
     track-color: var(--list-track-color),
   ));
-}
-
-main {
-  max-inline-size: calc(var(--list-table-width) + 2px);
-  margin-inline: auto;
-  padding: clamp(1rem, 5vw, 3rem);
 }
 
 .table-scroll,
@@ -44,22 +41,6 @@ main {
 
 .list-update-error {
   margin-block-end: 1rem;
-}
-
-.list-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-block-end: 1.25rem;
-}
-
-h1 {
-  margin: 0;
-  color: var(--list-heading-color, inherit);
-  font-size: clamp(1.5rem, 3.5vw, 1.875rem);
-  line-height: 1.35;
-  font-weight: 650;
 }
 
 .list-actions {

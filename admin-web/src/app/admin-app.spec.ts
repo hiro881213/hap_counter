@@ -4,15 +4,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { provideRouter, Router } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 
 describe('AdminAppComponent', () => {
-  it('navigates from home to the store list and omits the current page from the menu', async () => {
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [provideRouter(adminRoutes), provideHttpClient(), provideHttpClientTesting()],
     });
+  });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it('navigates from home to the store list and omits the current page from the menu', async () => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
 
@@ -33,6 +38,75 @@ describe('AdminAppComponent', () => {
     await menu.open();
     expect(await menu.getItems({ text: /店舗一覧/ })).toHaveLength(0);
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
-    http.verify();
+  });
+
+  it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async (entry) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B', hpBbsUrl: 'https://example.org/bbs' },
+    ];
+
+    await router.navigateByUrl('/stores');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush(stores);
+    http.expectOne('/api/admin/locations').flush([]);
+    fixture.detectChanges();
+
+    const row = page.querySelectorAll<HTMLTableRowElement>('tbody tr')[1];
+    const nameLink = row.querySelector<HTMLAnchorElement>('a.store-detail-link')!;
+    expect(nameLink.getAttribute('href')).toBe('/stores/store-b/bbs-analysis');
+    (entry === 'row' ? row.cells[1] : nameLink).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush(stores);
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/stores/store-b/bbs-analysis');
+    const backLink = page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗一覧に戻る"]')!;
+    expect(backLink.querySelector('svg')).not.toBeNull();
+    expect(backLink.textContent?.trim()).toBe('');
+    expect(backLink.nextElementSibling?.textContent).toBe('店舗BBS解析詳細');
+    expect(page.querySelector('main h2')?.textContent).toBe('店舗B');
+    expect(page.querySelector('main')?.textContent).not.toContain(stores[1].hpBbsUrl);
+
+    backLink.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush(stores);
+    http.expectOne('/api/admin/locations').flush([]);
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/stores');
+    expect(page.querySelector('main h1')?.textContent).toBe('店舗一覧');
+  });
+
+  it.each([
+    ['missing store', '店舗が見つかりません。'],
+    ['request failure', '店舗情報を取得できませんでした。'],
+  ])('handles a %s when opening a detail URL directly', async (scenario, message) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    expect(page.querySelector('[role="status"]')?.textContent).toBe('店舗情報を読み込んでいます。');
+
+    const request = http.expectOne('/api/admin/happing-bars');
+    if (scenario === 'request failure') {
+      request.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    } else {
+      request.flush([{ id: 'store-b', name: '店舗B' }]);
+    }
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="status"]')?.textContent).toBe(message);
+    expect(page.querySelector('main h2')).toBeNull();
   });
 });
