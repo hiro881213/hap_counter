@@ -82,8 +82,14 @@
     color: #b91c1c;
   }
 
+  &.analysis-running {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
   &.analysis-success svg,
-  &.analysis-error svg {
+  &.analysis-error svg,
+  &.analysis-running svg {
     color: currentColor;
   }
 
@@ -96,13 +102,25 @@
 .analysis-execution {
   display: inline-flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.5rem;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .analysis-timestamp {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.manual-run-button {
+  --mdc-outlined-button-outline-color: #c7d8ed;
+  --mdc-outlined-button-label-text-color: #1e3a5f;
+
+  background: #f0f6ff;
+
+  svg {
+    vertical-align: middle;
+    margin-inline-end: 0.25rem;
+  }
 }
 
 .back-link {

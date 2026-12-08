@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 
@@ -106,13 +106,44 @@ describe('AdminAppComponent', () => {
 
     const status = page.querySelector('.store-name + .analysis-status');
     expect(status?.textContent).toContain('直近のBBS解析');
-    expect(status?.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+    const executionTime = status?.querySelector('.analysis-timestamp');
+    expect(executionTime?.textContent?.trim()).toBe(timestamp);
+    const manualRunButton = executionTime?.nextElementSibling as HTMLButtonElement;
+    expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
+    expect(manualRunButton?.disabled).toBe(false);
     expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
     expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
     const tooltip = await TestbedHarnessEnvironment.loader(fixture)
       .getHarness(MatTooltipHarness.with({ selector: '.analysis-status-icon' }));
     await tooltip.show();
     expect(await tooltip.getTooltipText()).toBe(label);
+  });
+
+  it('cycles the manual BBS analysis status and updates the timestamp locally', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
+    expect(button.querySelector('svg')).not.toBeNull();
+
+    try {
+      for (const [index, label] of ['成功', '失敗', '処理中', '成功'].entries()) {
+        vi.setSystemTime(new Date(`2026-12-09T00:00:0${index}Z`));
+        button.click();
+        fixture.detectChanges();
+        expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
+        expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(`26/12/09 09:00:0${index}`);
+      }
+      http.expectNone(() => true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([
