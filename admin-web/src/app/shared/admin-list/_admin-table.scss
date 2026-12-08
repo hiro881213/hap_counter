@@ -61,7 +61,7 @@ tbody tr:hover {
   padding-inline: 0.5rem;
 }
 
-.list-trash {
+.list-row-action {
   display: grid;
   place-items: center;
   inline-size: 2rem;
@@ -81,14 +81,14 @@ tbody tr:hover {
   }
 }
 
-tbody tr:hover .list-trash,
-.list-trash:focus-visible {
+tbody tr:hover .list-row-action,
+.list-row-action:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
 
 @media (hover: none) {
-  .list-trash {
+  .list-row-action {
     opacity: 1;
     pointer-events: auto;
   }

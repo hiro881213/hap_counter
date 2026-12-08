@@ -56,8 +56,6 @@
 }
 
 .store-edit {
-  @extend .list-trash;
-
   border: 1px solid #779dca;
 
   &:hover {
@@ -88,7 +86,7 @@
 }
 
 button[appListDelete] {
-  border: 1px solid #b91c1c;
+  border: 1px solid currentColor;
   background: #fff0f2;
   color: #b91c1c;
 }
