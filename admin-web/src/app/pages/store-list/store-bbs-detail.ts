@@ -57,10 +57,9 @@ const manualRunStatuses = ['SUCCESS', 'ERROR', 'RUNNING'] as const;
                 } @else {
                   <span class="analysis-timestamp analysis-timestamp-empty">-</span>
                 }
-                <button mat-stroked-button type="button" class="manual-run-button" (click)="runManually(store.id)">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none"
-                    stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-                    <path d="m9 5 11 7-11 7z" />
+                <button mat-flat-button type="button" class="manual-run-button" (click)="runManually(store.id)">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                    <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
                   </svg>
                   BBS解析手動実行
                 </button>
