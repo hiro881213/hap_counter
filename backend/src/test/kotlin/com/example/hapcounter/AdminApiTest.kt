@@ -135,6 +135,30 @@ class AdminApiTest {
     }
 
     @Test
+    fun `deleting a store removes only its own BBS analysis results`() {
+        val removed = UUID.fromString(createStore("削除する店舗").read<String>("$.id"))
+        val retained = UUID.fromString(createStore("残す店舗").read<String>("$.id"))
+        val jdbc = JdbcClient.create(dataSource)
+        jdbc.sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, result_status)
+            VALUES (gen_random_uuid(), :removed, 'PENDING'),
+                   (gen_random_uuid(), :retained, 'PENDING')
+            """.trimIndent(),
+        ).param("removed", removed).param("retained", retained).update()
+
+        mvc.perform(delete("$stores/$removed")).andExpect(status().isNoContent)
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8)
+        assertEquals(listOf(retained.toString()), JsonPath.parse(response).read<List<String>>("$[*].id"))
+        assertEquals(
+            listOf(retained),
+            jdbc.sql("SELECT bar_id FROM bbs_analytics_result").query(UUID::class.java).list(),
+        )
+    }
+
+    @Test
     fun `counts district stores and rolls them up through both parent levels`() {
         val region = createLocation("関東", "Kanto")
         val major = region.read<String>("$.majorCategoryId")
