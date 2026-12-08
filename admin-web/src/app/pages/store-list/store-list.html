@@ -33,12 +33,8 @@
     </thead>
     <tbody>
       @for (bar of list.records(); track bar.id) {
-        <tr class="store-row" (click)="openStoreDialog(bar)">
-          <td>
-            <button type="button" class="store-name-button" [attr.aria-label]="bar.name + 'を更新'">
-              {{ bar.name }}
-            </button>
-          </td>
+        <tr>
+          <td>{{ bar.name }}</td>
           <td>
             @if (bar.locationId && storeLocations()?.districtPaths.get(bar.locationId); as path) {
               <span class="store-place-path">
@@ -60,7 +56,7 @@
               @if (bar[column.field]; as url) {
                 <a class="store-link" [href]="url" target="_blank" rel="noopener noreferrer"
                   [attr.aria-label]="bar.name + 'の' + column.label + 'を新しいタブで開く'"
-                  [matTooltip]="url" (click)="$event.stopPropagation()">
+                  [matTooltip]="url">
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
                     fill="none" stroke="currentColor" stroke-width="1.6">
                     @switch (column.field) {
@@ -83,8 +79,16 @@
           <td class="list-timestamp">{{ bar.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-timestamp">{{ bar.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">
-            <button appListDelete [attr.aria-label]="bar.name + 'を削除'"
-              (click)="$event.stopPropagation(); openDeleteDialog(bar)"></button>
+            <div class="store-actions">
+              <button type="button" class="store-edit" [attr.aria-label]="bar.name + 'を更新'"
+                (click)="openStoreDialog(bar)">
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
+                </svg>
+              </button>
+              <button appListDelete [attr.aria-label]="bar.name + 'を削除'"
+                (click)="openDeleteDialog(bar)"></button>
+            </div>
           </td>
         </tr>
       }

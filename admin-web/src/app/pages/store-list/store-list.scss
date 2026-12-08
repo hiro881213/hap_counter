@@ -1,7 +1,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 58rem;
+  --list-table-width: 60.5rem;
   --list-heading-color: #1e3a5f;
   --list-action-border: #c7daef;
   --list-action-color: #1d5a97;
@@ -28,6 +28,15 @@
   padding-inline: 0.5rem;
 }
 
+.list-actions-column {
+  inline-size: 5.5rem;
+}
+
+.store-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .store-link {
   display: grid;
   place-items: center;
@@ -46,8 +55,14 @@
   }
 }
 
-.store-row {
-  cursor: pointer;
+.store-edit {
+  @extend .list-trash;
+
+  border: 1px solid #779dca;
+
+  &:hover {
+    background: var(--list-track-color);
+  }
 }
 
 .store-place-path,
@@ -72,29 +87,8 @@
   color: var(--list-muted);
 }
 
-.list-trash {
+button[appListDelete] {
+  border: 1px solid #b91c1c;
   background: #fff0f2;
   color: #b91c1c;
-}
-
-.store-name-button {
-  max-inline-size: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0.25rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
-    outline-offset: 3px;
-  }
 }

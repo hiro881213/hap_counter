@@ -144,7 +144,12 @@ describe('StoreListComponent', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(body),
     } as unknown as ReturnType<MatDialog['open']>);
-    page.querySelector<HTMLButtonElement>('.store-name-button')!.click();
+    page.querySelector<HTMLElement>('tbody td')!.click();
+    expect(open).not.toHaveBeenCalled();
+
+    const editButton = page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を更新"]')!;
+    expect(editButton.nextElementSibling?.getAttribute('aria-label')).toBe('既存店舗を削除');
+    editButton.click();
     expect(open.mock.calls[0]?.[1]?.data).toMatchObject({
       store,
       locations: { districtPaths: new Map([[district.identifierId, ['関東', '東京都', '新宿']]]) },
@@ -160,7 +165,7 @@ describe('StoreListComponent', () => {
     expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
       .toEqual(['関東', '東京都', '新宿']);
     open.mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as ReturnType<MatDialog['open']>);
-    page.querySelector<HTMLButtonElement>('.store-name-button')!.click();
+    page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を更新"]')!.click();
     expect(open.mock.calls[1]?.[1]?.data).toMatchObject({ store: updated });
   });
 });
