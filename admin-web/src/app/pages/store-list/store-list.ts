@@ -71,7 +71,11 @@ export class StoreListComponent {
   }
 
   protected openDeleteDialog(bar: HappingBar): void {
-    confirmDelete(this.dialog, { title: '店舗を削除', name: bar.name }).subscribe((confirmed) => {
+    confirmDelete(this.dialog, {
+      title: '店舗を削除',
+      name: bar.name,
+      description: 'この店舗のBBS解析結果も削除されます。',
+    }).subscribe((confirmed) => {
       if (!confirmed) return;
 
       const request = this.http.delete<void>(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`);

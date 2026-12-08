@@ -4,10 +4,12 @@ import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.SQLException
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -65,6 +67,95 @@ class AdminApiTest {
         if (::dataSource.isInitialized) {
             JdbcClient.create(dataSource).sql("DROP SCHEMA IF EXISTS $schema CASCADE").update()
         }
+    }
+
+    @Test
+    fun `analytics results enforce store and status constraints`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                val barId = UUID.randomUUID()
+                statement.executeUpdate("INSERT INTO happing_bar_info (id, name) VALUES ('$barId', 'テスト店舗')")
+
+                statement.executeQuery(
+                    """
+                    INSERT INTO bbs_analytics_result (id, bar_id, result_status)
+                    VALUES (gen_random_uuid(), '$barId', 'PENDING')
+                    RETURNING created_at IS NOT NULL AND last_executed_at IS NULL
+                    """.trimIndent()
+                ).use { row ->
+                    assertTrue(row.next())
+                    assertTrue(row.getBoolean(1))
+                }
+
+                val invalidStatus = assertThrows(SQLException::class.java) {
+                    statement.executeUpdate(
+                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
+                            "VALUES (gen_random_uuid(), '$barId', 'UNKNOWN')"
+                    )
+                }
+                assertEquals("22P02", invalidStatus.sqlState)
+
+                val missingStore = assertThrows(SQLException::class.java) {
+                    statement.executeUpdate(
+                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
+                            "VALUES (gen_random_uuid(), gen_random_uuid(), 'PENDING')"
+                    )
+                }
+                assertEquals("23503", missingStore.sqlState)
+            }
+        }
+    }
+
+    @Test
+    fun `store list includes status and execution time from the latest BBS analysis`() {
+        val analyzed = createStore("解析済み店舗").read<String>("$.id")
+        val untouched = createStore("未実行店舗").read<String>("$.id")
+        JdbcClient.create(dataSource).sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
+            VALUES (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-02 09:00:00+09', 'ERROR'),
+                   (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-01 09:00:00+09', 'SUCCESS'),
+                   (gen_random_uuid(), :storeId, NULL, 'PENDING')
+            """.trimIndent(),
+        ).param("storeId", UUID.fromString(analyzed)).update()
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8)
+        val entries = JsonPath.parse(response).read<List<Map<String, Any>>>("$")
+        assertEquals(
+            mapOf(analyzed to "ERROR", untouched to "PENDING"),
+            entries.associate { it["id"] to it["bbsAnalyticsStatus"] },
+        )
+        val executionTimes = entries.associate { it["id"] to it["bbsAnalyticsLastExecutedAt"] }
+        assertEquals(
+            OffsetDateTime.parse("2026-12-02T00:00:00Z").toInstant(),
+            OffsetDateTime.parse(executionTimes[analyzed] as String).toInstant(),
+        )
+        assertEquals(null, executionTimes[untouched])
+    }
+
+    @Test
+    fun `deleting a store removes only its own BBS analysis results`() {
+        val removed = UUID.fromString(createStore("削除する店舗").read<String>("$.id"))
+        val retained = UUID.fromString(createStore("残す店舗").read<String>("$.id"))
+        val jdbc = JdbcClient.create(dataSource)
+        jdbc.sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, result_status)
+            VALUES (gen_random_uuid(), :removed, 'PENDING'),
+                   (gen_random_uuid(), :retained, 'PENDING')
+            """.trimIndent(),
+        ).param("removed", removed).param("retained", retained).update()
+
+        mvc.perform(delete("$stores/$removed")).andExpect(status().isNoContent)
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8)
+        assertEquals(listOf(retained.toString()), JsonPath.parse(response).read<List<String>>("$[*].id"))
+        assertEquals(
+            listOf(retained),
+            jdbc.sql("SELECT bar_id FROM bbs_analytics_result").query(UUID::class.java).list(),
+        )
     }
 
     @Test

@@ -88,7 +88,7 @@ paths:
       summary: Deletes a happing bar
       responses:
         '204':
-          description: Happing bar deleted
+          description: Happing bar and its BBS analysis results deleted
         '404':
           description: Happing bar not found
   /api/admin/locations:
@@ -377,6 +377,15 @@ components:
           type: string
           maxLength: 64
           nullable: true
+        bbsAnalyticsStatus:
+          type: string
+          enum: [SUCCESS, ERROR, PENDING]
+          description: Latest BBS analysis status, included in the store list response.
+        bbsAnalyticsLastExecutedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Execution time of the latest BBS analysis result, if available.
         locationId:
           type: string
           format: uuid

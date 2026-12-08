@@ -1,0 +1,56 @@
+<main>
+  <header class="page-header">
+    <a class="back-link" routerLink="/stores" aria-label="店舗一覧に戻る">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5m7-7-7 7 7 7" />
+      </svg>
+    </a>
+    <h1>店舗BBS解析詳細</h1>
+  </header>
+  @if (result | async; as detail) {
+    @if (detail.store; as store) {
+      @let run = manualRun();
+      @let preview = run?.storeId === store.id ? run : null;
+      @let status = preview?.status ?? store.bbsAnalyticsStatus ?? 'PENDING';
+      @let statusLabel = statusLabels[status];
+      @let executedAt = preview?.executedAt ?? store.bbsAnalyticsLastExecutedAt;
+      <section class="store-summary" aria-labelledby="store-name">
+        <h2 class="store-name" id="store-name">{{ store.name }}</h2>
+        <div class="analysis-status">
+          <span class="analysis-status-icon" role="img" tabindex="0"
+            [attr.data-status]="status" [attr.aria-label]="statusLabel" [matTooltip]="statusLabel">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"
+              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" [attr.stroke-dasharray]="status === 'RUNNING' ? '14 6' : null" />
+              @switch (status) {
+                @case ('SUCCESS') { <path d="m8 12 3 3 5-6" /> }
+                @case ('ERROR') { <path d="M12 7v6m0 4h.01" /> }
+                @case ('PENDING') { <path d="M8 12h8" /> }
+              }
+            </svg>
+            {{ statusLabel }}
+          </span>
+          <div class="analysis-execution">
+            <span>直近のBBS解析</span>
+            @if (status !== 'PENDING' && executedAt) {
+              <time class="analysis-timestamp" [attr.datetime]="executedAt">
+                {{ executedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}
+              </time>
+            } @else {
+              <span class="analysis-timestamp analysis-timestamp-empty">-</span>
+            }
+            <button mat-flat-button type="button" class="manual-run-button" (click)="runManually(store.id)">
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
+              </svg>
+              BBS解析手動実行
+            </button>
+          </div>
+        </div>
+      </section>
+    } @else {
+      <p role="status">{{ detail.message }}</p>
+    }
+  }
+</main>

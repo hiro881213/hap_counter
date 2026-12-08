@@ -19,7 +19,7 @@ table {
   border-collapse: separate;
   border-spacing: 0;
   color: var(--list-ink);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-control);
 }
 
 .list-actions-column {
@@ -36,7 +36,7 @@ td {
 th {
   background: var(--list-header-background);
   color: var(--list-heading-color);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-meta);
   font-weight: 650;
   white-space: nowrap;
 }
@@ -100,7 +100,7 @@ tbody tr:hover .list-row-action,
 
 .list-timestamp {
   color: var(--list-muted);
-  font-size: 0.8125rem;
+  font-size: var(--font-size-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -112,7 +112,7 @@ tbody tr:hover .list-row-action,
   padding: 0.125rem 0.5rem;
   border: 1px solid #d1d5db;
   border-radius: 0.45rem;
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
   font-weight: 700;
   line-height: 1.5;
 }

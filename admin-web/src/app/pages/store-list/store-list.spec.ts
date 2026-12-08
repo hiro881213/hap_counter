@@ -189,7 +189,9 @@ describe('StoreListComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
 
     expect(open).toHaveBeenCalledExactlyOnceWith(DeleteConfirmationDialogComponent,
-      expect.objectContaining({ data: { title: '店舗を削除', name: store.name } }));
+      expect.objectContaining({
+        data: { title: '店舗を削除', name: store.name, description: 'この店舗のBBS解析結果も削除されます。' },
+      }));
     http.expectOne({ method: 'DELETE', url: `${storesUrl}/${store.id}` }).flush(null);
     http.expectOne({ method: 'GET', url: storesUrl }).flush([]);
     http.expectOne(locationsUrl).flush([]);

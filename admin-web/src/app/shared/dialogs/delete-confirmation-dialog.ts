@@ -5,6 +5,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, type MatDialog } from '@angular/mater
 interface DeleteConfirmation {
   readonly title: string;
   readonly name: string;
+  readonly description?: string;
 }
 
 @Component({
@@ -14,6 +15,9 @@ interface DeleteConfirmation {
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>
       <p>「{{ data.name }}」を削除しますか？</p>
+      @if (data.description) {
+        <p>{{ data.description }}</p>
+      }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button type="button" mat-dialog-close data-cancel-delete>キャンセル</button>

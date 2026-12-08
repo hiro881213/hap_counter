@@ -3,8 +3,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 
@@ -83,6 +84,77 @@ describe('AdminAppComponent', () => {
 
     expect(router.url).toBe('/stores');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗一覧');
+  });
+
+  it.each([
+    ['SUCCESS', '成功', '2026-12-01T00:00:00Z', '26/12/01 09:00:00'],
+    ['ERROR', '失敗', '2026-12-02T00:00:00Z', '26/12/02 09:00:00'],
+    ['PENDING', '未実行', null, '-'],
+    [undefined, '未実行', undefined, '-'],
+  ])('shows the tooltip and execution time for BBS analysis status %s', async (
+    bbsAnalyticsStatus, label, bbsAnalyticsLastExecutedAt, timestamp,
+  ) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/api/admin/happing-bars')
+      .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
+    fixture.detectChanges();
+
+    const status = page.querySelector('.store-name + .analysis-status');
+    expect(status?.textContent).toContain('直近のBBS解析');
+    const executionTime = status?.querySelector('.analysis-timestamp');
+    expect(executionTime?.textContent?.trim()).toBe(timestamp);
+    const manualRunButton = executionTime?.nextElementSibling as HTMLButtonElement;
+    expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
+    expect(manualRunButton?.disabled).toBe(false);
+    expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
+    expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
+    const tooltip = await TestbedHarnessEnvironment.loader(fixture)
+      .getHarness(MatTooltipHarness.with({ selector: '.analysis-status-icon' }));
+    await tooltip.show();
+    expect(await tooltip.getTooltipText()).toBe(label);
+  });
+
+  it('cycles the manual BBS analysis status and updates the timestamp locally', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
+    expect(button.querySelector('svg')).not.toBeNull();
+
+    try {
+      for (const [index, label] of ['成功', '失敗', '処理中', '成功'].entries()) {
+        vi.setSystemTime(new Date(`2026-12-09T00:00:0${index}Z`));
+        button.click();
+        fixture.detectChanges();
+        expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
+        expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(`26/12/09 09:00:0${index}`);
+      }
+      http.expectNone(() => true);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush([
+      { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
+    ]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
+    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
   });
 
   it.each([
