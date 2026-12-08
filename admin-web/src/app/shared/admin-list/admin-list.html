@@ -1,6 +1,6 @@
 <main>
   @let list = state();
-  <header class="list-header">
+  <header class="page-header">
     <h1>{{ title() }}</h1>
     <div class="list-actions">
       @let addHint = !list.busy() && addDisabled() ? addDisabledHint() : '';

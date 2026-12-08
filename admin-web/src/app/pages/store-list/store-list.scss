@@ -20,6 +20,14 @@
   inline-size: 12rem;
 }
 
+.store-row {
+  cursor: pointer;
+}
+
+.store-detail-link {
+  color: var(--list-action-color);
+}
+
 .store-link-column {
   inline-size: 3rem;
 }

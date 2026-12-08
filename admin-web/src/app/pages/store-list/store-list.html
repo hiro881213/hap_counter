@@ -33,8 +33,8 @@
     </thead>
     <tbody>
       @for (bar of list.records(); track bar.id) {
-        <tr>
-          <td>{{ bar.name }}</td>
+        <tr class="store-row" (click)="openBbsDetail($event, bar)">
+          <td><a class="store-detail-link" [routerLink]="['/stores', bar.id, 'bbs-analysis']">{{ bar.name }}</a></td>
           <td>
             @if (bar.locationId && storeLocations()?.districtPaths.get(bar.locationId); as path) {
               <span class="store-place-path">

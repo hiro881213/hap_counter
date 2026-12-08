@@ -35,4 +35,39 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
     http.verify();
   });
+
+  it('opens the selected store’s BBS detail when a store row is clicked', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter(adminRoutes), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B', hpBbsUrl: 'https://example.org/bbs' },
+    ];
+
+    await router.navigateByUrl('/stores');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush(stores);
+    http.expectOne('/api/admin/locations').flush([]);
+    fixture.detectChanges();
+
+    const row = page.querySelectorAll<HTMLTableRowElement>('tbody tr')[1];
+    expect(row.querySelector('a.store-detail-link')?.getAttribute('href')).toBe('/stores/store-b/bbs-analysis');
+    row.cells[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush(stores);
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/stores/store-b/bbs-analysis');
+    expect(page.querySelector('main .page-header > h1:first-child')?.textContent).toBe('店舗BBS解析詳細');
+    expect(page.querySelector('main h2')?.textContent).toBe('店舗B');
+    expect(page.querySelector('main')?.textContent).not.toContain(stores[1].hpBbsUrl);
+    http.verify();
+  });
 });

@@ -1,0 +1,24 @@
+@mixin layout {
+  main {
+    max-inline-size: calc(var(--list-table-width, 60.5rem) + 2px);
+    margin-inline: auto;
+    padding: clamp(1rem, 5vw, 3rem);
+  }
+
+  .page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-block-size: 2.75rem;
+    margin-block-end: 1.25rem;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--list-heading-color, #1e3a5f);
+    font-size: clamp(1.5rem, 3.5vw, 1.875rem);
+    line-height: 1.35;
+    font-weight: 650;
+  }
+}

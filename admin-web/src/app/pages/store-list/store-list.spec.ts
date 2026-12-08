@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
+import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
@@ -15,7 +16,7 @@ const locationsUrl = '/api/admin/locations';
 
 describe('StoreListComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
   });
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -114,6 +115,7 @@ describe('StoreListComponent', () => {
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     for (const [label, url] of [['店舗AのHPを新しいタブで開く', homeUrl], ['店舗BのBBSを新しいタブで開く', bbsUrl]]) {
       const selector = `a[aria-label="${label}"]`;
       const link = page.querySelector<HTMLAnchorElement>(selector)!;
@@ -129,6 +131,7 @@ describe('StoreListComponent', () => {
       expect(link.dispatchEvent(click)).toBe(true);
     }
     expect(open).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
@@ -145,12 +148,11 @@ describe('StoreListComponent', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(body),
     } as unknown as ReturnType<MatDialog['open']>);
-    page.querySelector<HTMLElement>('tbody td')!.click();
-    expect(open).not.toHaveBeenCalled();
-
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const editButton = page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を更新"]')!;
     expect(editButton.nextElementSibling?.getAttribute('aria-label')).toBe('既存店舗を削除');
     editButton.click();
+    expect(navigate).not.toHaveBeenCalled();
     expect(open.mock.calls[0]?.[1]?.data).toMatchObject({
       store,
       locations: { districtPaths: new Map([[district.identifierId, ['関東', '東京都', '新宿']]]) },
@@ -182,7 +184,9 @@ describe('StoreListComponent', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(true),
     } as unknown as ReturnType<MatDialog['open']>);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を削除"]')!.click();
+    expect(navigate).not.toHaveBeenCalled();
 
     expect(open).toHaveBeenCalledExactlyOnceWith(DeleteConfirmationDialogComponent,
       expect.objectContaining({ data: { title: '店舗を削除', name: store.name } }));

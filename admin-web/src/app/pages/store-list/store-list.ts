@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
@@ -14,17 +15,17 @@ import {
 } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 
-interface HappingBar extends StoreDetails {
+export interface HappingBar extends StoreDetails {
   readonly id: string;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
 
-const happingBarsUrl = '/api/admin/happing-bars';
+export const happingBarsUrl = '/api/admin/happing-bars';
 
 @Component({
   selector: 'app-store-list',
-  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, MatTooltipModule],
+  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, MatTooltipModule, RouterLink],
   templateUrl: './store-list.html',
   styleUrl: './store-list.scss',
 })
@@ -36,6 +37,7 @@ export class StoreListComponent {
 
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
   protected readonly storeLocations = signal<StoreLocations | null>(null);
   protected readonly hasDistrict = computed(() => this.storeLocations()?.hasDistrict ?? null);
   protected readonly list = createAdminListState(() => forkJoin({
@@ -45,6 +47,12 @@ export class StoreListComponent {
     tap(({ locations }) => this.storeLocations.set(locations)),
     map(({ bars }) => bars),
   ));
+
+  protected openBbsDetail(event: MouseEvent, bar: HappingBar): void {
+    if (event.target instanceof Element && event.target.closest('a, button')) return;
+
+    void this.router.navigate(['/stores', bar.id, 'bbs-analysis']);
+  }
 
   protected openStoreDialog(bar?: HappingBar): void {
     const locations = this.storeLocations();
