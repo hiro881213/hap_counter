@@ -22,7 +22,7 @@ import { happingBarsUrl, type HappingBar } from './store-list';
       </header>
       @if (result | async; as detail) {
         @if (detail.store; as store) {
-          <h2>{{ store.name }}</h2>
+          <h2 class="store-name">{{ store.name }}</h2>
         } @else {
           <p role="status">{{ detail.message }}</p>
         }
