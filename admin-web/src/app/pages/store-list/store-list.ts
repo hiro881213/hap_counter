@@ -11,17 +11,10 @@ import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-b
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
 import {
-  StoreDialogComponent, type StoreDetails, type StoreDialogData, type StoreDialogResult,
+  StoreDialogComponent, type StoreDialogData, type StoreDialogResult,
 } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
-
-export interface HappingBar extends StoreDetails {
-  readonly id: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-export const happingBarsUrl = '/api/admin/happing-bars';
+import { happingBarsUrl, type HappingBar } from './store-record';
 
 @Component({
   selector: 'app-store-list',
@@ -48,10 +41,10 @@ export class StoreListComponent {
     map(({ bars }) => bars),
   ));
 
-  protected openBbsDetail(event: MouseEvent, bar: HappingBar): void {
+  protected openBbsDetail(event: MouseEvent, route: string[]): void {
     if (event.target instanceof Element && event.target.closest('a, button')) return;
 
-    void this.router.navigate(['/stores', bar.id, 'bbs-analysis']);
+    void this.router.navigate(route);
   }
 
   protected openStoreDialog(bar?: HappingBar): void {

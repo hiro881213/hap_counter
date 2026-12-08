@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, switchMap } from 'rxjs';
-import { happingBarsUrl, type HappingBar } from './store-list';
+import { happingBarsUrl, type HappingBar } from './store-record';
 
 @Component({
   selector: 'app-store-bbs-detail',
@@ -33,9 +33,10 @@ import { happingBarsUrl, type HappingBar } from './store-list';
 export class StoreBbsDetailComponent {
   private readonly http = inject(HttpClient);
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
-    switchMap((params) => this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
+    map((params) => params.get('id')),
+    switchMap((storeId) => this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores) => ({
-        store: stores.find((store) => store.id === params.get('id')),
+        store: stores.find((store) => store.id === storeId),
         message: '店舗が見つかりません。',
       })),
       catchError(() => of({ store: undefined, message: '店舗情報を取得できませんでした。' })),
