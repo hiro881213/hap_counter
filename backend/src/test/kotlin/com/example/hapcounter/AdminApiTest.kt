@@ -107,6 +107,34 @@ class AdminApiTest {
     }
 
     @Test
+    fun `store list includes the latest BBS analysis status for each store`() {
+        val analyzed = createStore("解析済み店舗").read<String>("$.id")
+        val untouched = createStore("未実行店舗").read<String>("$.id")
+        JdbcClient.create(dataSource).sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
+            VALUES (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-01 09:00:00+09', 'SUCCESS'),
+                   (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-02 09:00:00+09', 'ERROR'),
+                   (gen_random_uuid(), :storeId, NULL, 'PENDING')
+            """.trimIndent(),
+        ).param("storeId", UUID.fromString(analyzed)).update()
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk)
+            .andReturn().response.getContentAsString(Charsets.UTF_8)
+        val entries = JsonPath.parse(response).read<List<Map<String, Any>>>("$")
+        assertEquals(
+            mapOf(analyzed to "ERROR", untouched to "PENDING"),
+            entries.associate { it["id"] to it["bbsAnalyticsStatus"] },
+        )
+        val executionTimes = entries.associate { it["id"] to it["bbsAnalyticsLastExecutedAt"] }
+        assertEquals(
+            OffsetDateTime.parse("2026-12-02T00:00:00Z").toInstant(),
+            OffsetDateTime.parse(executionTimes[analyzed] as String).toInstant(),
+        )
+        assertEquals(null, executionTimes[untouched])
+    }
+
+    @Test
     fun `counts district stores and rolls them up through both parent levels`() {
         val region = createLocation("関東", "Kanto")
         val major = region.read<String>("$.majorCategoryId")

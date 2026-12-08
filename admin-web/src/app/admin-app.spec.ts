@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AdminAppComponent } from './admin-app';
@@ -83,6 +84,35 @@ describe('AdminAppComponent', () => {
 
     expect(router.url).toBe('/stores');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗一覧');
+  });
+
+  it.each([
+    ['SUCCESS', '成功', '2026-12-01T00:00:00Z', '26/12/01 09:00:00'],
+    ['ERROR', '失敗', '2026-12-02T00:00:00Z', '26/12/02 09:00:00'],
+    ['PENDING', '未実行', null, '-'],
+    [undefined, '未実行', undefined, '-'],
+  ])('shows the tooltip and execution time for BBS analysis status %s', async (
+    bbsAnalyticsStatus, label, bbsAnalyticsLastExecutedAt, timestamp,
+  ) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController).expectOne('/api/admin/happing-bars')
+      .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
+    fixture.detectChanges();
+
+    const status = page.querySelector('.store-name + .analysis-status');
+    expect(status?.textContent).toContain('直近のBBS解析');
+    expect(status?.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+    expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
+    expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
+    const tooltip = await TestbedHarnessEnvironment.loader(fixture)
+      .getHarness(MatTooltipHarness.with({ selector: '.analysis-status-icon' }));
+    await tooltip.show();
+    expect(await tooltip.getTooltipText()).toBe(label);
   });
 
   it.each([

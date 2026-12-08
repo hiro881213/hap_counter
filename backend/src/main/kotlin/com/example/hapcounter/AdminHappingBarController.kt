@@ -21,9 +21,26 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     private val jdbc = JdbcClient.create(dataSource)
 
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> {
-        val bars = jdbc.sql("SELECT $storeColumns FROM happing_bar_info ORDER BY name, id")
-            .query { row, _ -> storeInfo(row) }
-            .list()
+        val bars = jdbc.sql(
+            """
+            SELECT $storeColumns,
+                   COALESCE(latest.result_status, 'PENDING') AS bbs_analytics_status,
+                   latest.last_executed_at
+            FROM happing_bar_info
+            LEFT JOIN LATERAL (
+                SELECT result_status, last_executed_at
+                FROM bbs_analytics_result
+                WHERE bar_id = happing_bar_info.id
+                ORDER BY last_executed_at DESC NULLS LAST, created_at DESC, id DESC
+                LIMIT 1
+            ) AS latest ON TRUE
+            ORDER BY name, id
+            """.trimIndent(),
+        ).query { row, _ ->
+            storeInfo(row).bbsAnalyticsStatus(
+                HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(row.getString("bbs_analytics_status")),
+            ).bbsAnalyticsLastExecutedAt(row.getObject("last_executed_at", OffsetDateTime::class.java))
+        }.list()
         return ResponseEntity.ok(bars)
     }
 
