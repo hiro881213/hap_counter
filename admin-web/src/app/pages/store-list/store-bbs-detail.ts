@@ -55,7 +55,7 @@ const manualRunStatuses = ['SUCCESS', 'ERROR', 'RUNNING'] as const;
                     {{ executedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}
                   </time>
                 } @else {
-                  <span class="analysis-timestamp">-</span>
+                  <span class="analysis-timestamp analysis-timestamp-empty">-</span>
                 }
                 <button mat-stroked-button type="button" class="manual-run-button" (click)="runManually(store.id)">
                   <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none"
