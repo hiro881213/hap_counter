@@ -28,18 +28,18 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
                    latest.last_executed_at
             FROM happing_bar_info
             LEFT JOIN LATERAL (
-                SELECT result_status, last_executed_at
-                FROM bbs_analytics_result
-                WHERE bar_id = happing_bar_info.id
-                ORDER BY last_executed_at DESC NULLS LAST, created_at DESC, id DESC
+                SELECT result.result_status, result.last_executed_at
+                FROM bbs_analytics_result AS result
+                WHERE result.bar_id = happing_bar_info.id
+                ORDER BY result.last_executed_at DESC NULLS LAST, result.created_at DESC, result.id DESC
                 LIMIT 1
             ) AS latest ON TRUE
             ORDER BY name, id
             """.trimIndent(),
         ).query { row, _ ->
-            storeInfo(row).bbsAnalyticsStatus(
-                HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(row.getString("bbs_analytics_status")),
-            ).bbsAnalyticsLastExecutedAt(row.getObject("last_executed_at", OffsetDateTime::class.java))
+            val status = HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(row.getString("bbs_analytics_status"))
+            val executedAt = row.getObject("last_executed_at", OffsetDateTime::class.java)
+            storeInfo(row).bbsAnalyticsStatus(status).bbsAnalyticsLastExecutedAt(executedAt)
         }.list()
         return ResponseEntity.ok(bars)
     }

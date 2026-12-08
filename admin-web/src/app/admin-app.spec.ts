@@ -144,6 +144,17 @@ describe('AdminAppComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+
+    await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne('/api/admin/happing-bars').flush([
+      { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
+    ]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
+    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
   });
 
   it.each([

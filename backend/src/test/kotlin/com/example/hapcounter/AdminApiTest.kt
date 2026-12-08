@@ -107,14 +107,14 @@ class AdminApiTest {
     }
 
     @Test
-    fun `store list includes the latest BBS analysis status for each store`() {
+    fun `store list includes status and execution time from the latest BBS analysis`() {
         val analyzed = createStore("解析済み店舗").read<String>("$.id")
         val untouched = createStore("未実行店舗").read<String>("$.id")
         JdbcClient.create(dataSource).sql(
             """
             INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
-            VALUES (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-01 09:00:00+09', 'SUCCESS'),
-                   (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-02 09:00:00+09', 'ERROR'),
+            VALUES (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-02 09:00:00+09', 'ERROR'),
+                   (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-01 09:00:00+09', 'SUCCESS'),
                    (gen_random_uuid(), :storeId, NULL, 'PENDING')
             """.trimIndent(),
         ).param("storeId", UUID.fromString(analyzed)).update()
