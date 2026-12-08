@@ -6,6 +6,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
 import { StoreListComponent } from './store-list';
 
@@ -167,5 +168,29 @@ describe('StoreListComponent', () => {
     open.mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as ReturnType<MatDialog['open']>);
     page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を更新"]')!.click();
     expect(open.mock.calls[1]?.[1]?.data).toMatchObject({ store: updated });
+  });
+
+  it('opens the delete confirmation from the trash button and reloads after deletion', () => {
+    const { page, fixture, http } = mount();
+    const store = {
+      id: 'store-a', name: '既存店舗', createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp,
+    };
+    http.expectOne(storesUrl).flush([store]);
+    http.expectOne(locationsUrl).flush([]);
+    fixture.detectChanges();
+
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を削除"]')!.click();
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(DeleteConfirmationDialogComponent,
+      expect.objectContaining({ data: { title: '店舗を削除', name: store.name } }));
+    http.expectOne({ method: 'DELETE', url: `${storesUrl}/${store.id}` }).flush(null);
+    http.expectOne({ method: 'GET', url: storesUrl }).flush([]);
+    http.expectOne(locationsUrl).flush([]);
+    fixture.detectChanges();
+
+    expect(page.textContent).toContain('登録済みの店舗はありません。');
   });
 });
