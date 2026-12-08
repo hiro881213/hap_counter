@@ -4,10 +4,12 @@ import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.SQLException
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -64,6 +66,43 @@ class AdminApiTest {
     fun removeTestSchema() {
         if (::dataSource.isInitialized) {
             JdbcClient.create(dataSource).sql("DROP SCHEMA IF EXISTS $schema CASCADE").update()
+        }
+    }
+
+    @Test
+    fun `analytics results enforce store and status constraints`() {
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { statement ->
+                val barId = UUID.randomUUID()
+                statement.executeUpdate("INSERT INTO happing_bar_info (id, name) VALUES ('$barId', 'テスト店舗')")
+
+                statement.executeQuery(
+                    """
+                    INSERT INTO bbs_analytics_result (id, bar_id, result_status)
+                    VALUES (gen_random_uuid(), '$barId', 'PENDING')
+                    RETURNING created_at IS NOT NULL AND last_executed_at IS NULL
+                    """.trimIndent()
+                ).use { row ->
+                    assertTrue(row.next())
+                    assertTrue(row.getBoolean(1))
+                }
+
+                val invalidStatus = assertThrows(SQLException::class.java) {
+                    statement.executeUpdate(
+                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
+                            "VALUES (gen_random_uuid(), '$barId', 'UNKNOWN')"
+                    )
+                }
+                assertEquals("22P02", invalidStatus.sqlState)
+
+                val missingStore = assertThrows(SQLException::class.java) {
+                    statement.executeUpdate(
+                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
+                            "VALUES (gen_random_uuid(), gen_random_uuid(), 'PENDING')"
+                    )
+                }
+                assertEquals("23503", missingStore.sqlState)
+            }
         }
     }
 
