@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/http/server.ts",
     "test": "node --test \"src/**/*.spec.ts\"",
-    "check-bbs-url": "node src/cli/check-bbs-url.ts"
+    "check-bbs-url": "node src/cli/check-bbs-url.ts",
+    "analyze-bbs": "node src/cli/analyze-bbs.ts"
   }
 }

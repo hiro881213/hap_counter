@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 
@@ -119,7 +119,13 @@ describe('AdminAppComponent', () => {
     expect(await tooltip.getTooltipText()).toBe(label);
   });
 
-  it('cycles the manual BBS analysis status and updates the timestamp locally', async () => {
+  it.each([
+    [204, 200, 'SUCCESS', '成功', '26/12/02 09:00:00', null],
+    [422, 200, 'ERROR', '失敗', '26/12/02 09:00:00', 'BBS解析を完了できませんでした。'],
+    [204, 500, 'SUCCESS', '成功', '26/12/01 09:00:00', '最新のBBS解析結果を取得できませんでした。'],
+  ])('handles manual BBS execution HTTP %s followed by a refresh HTTP %s', async (
+    responseStatus, refreshStatus, bbsAnalyticsStatus, label, timestamp, alert,
+  ) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -127,23 +133,37 @@ describe('AdminAppComponent', () => {
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
     fixture.detectChanges();
-    http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+    http.expectOne('/api/admin/happing-bars').flush([
+      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
+    ]);
     fixture.detectChanges();
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     expect(button.querySelector('svg')).not.toBeNull();
 
-    try {
-      for (const [index, label] of ['成功', '失敗', '処理中', '成功'].entries()) {
-        vi.setSystemTime(new Date(`2026-12-09T00:00:0${index}Z`));
-        button.click();
-        fixture.detectChanges();
-        expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
-        expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(`26/12/09 09:00:0${index}`);
-      }
-      http.expectNone(() => true);
-    } finally {
-      vi.useRealTimers();
+    button.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
+    const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
+    expect(run.request.body).toEqual({ storeId: 'store-a' });
+    button.click();
+    http.expectNone('/batch-api/analyze-bbs');
+    http.expectNone('/api/admin/happing-bars');
+    run.flush(null, { status: responseStatus, statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content' });
+    const refresh = http.expectOne({ method: 'GET', url: '/api/admin/happing-bars' });
+    expect(button.disabled).toBe(true);
+    if (refreshStatus === 200) {
+      refresh.flush([
+        { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
+      ]);
+    } else {
+      refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
     }
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+    expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();

@@ -2,14 +2,29 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
+import { analyzeBbs } from '../jobs/analyze-bbs/analyze-bbs.ts';
 import { handleBatchRequest } from './server.ts';
 
-test('疎通確認APIは対象URLを処理し、成功と失敗をHTTPステータスで返す', async (t) => {
+test('疎通確認APIは対象URLを処理し、解析APIは結果を保存してから応答する', async (t) => {
   const checkedUrls: string[] = [];
+  const savedResults: Array<{ path: string; body: unknown }> = [];
+  const successId = '550e8400-e29b-41d4-a716-446655440000';
+  const failedId = '550e8400-e29b-41d4-a716-446655440001';
+  const stores = [
+    { id: successId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/bbs/' },
+    { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
+  ];
   const server = createServer((request, response) => handleBatchRequest(request, response, async (url) => {
     checkedUrls.push(url.href);
     return { status: url.pathname === '/bbs/' ? 200 : 404 };
-  }));
+  }, (storeId) => analyzeBbs(storeId, async (url, options) => {
+    if (options?.method !== 'POST') return Response.json(stores);
+    savedResults.push({ path: new URL(String(url)).pathname, body: JSON.parse(String(options.body)) });
+    return new Response(null, { status: 201 });
+  }, async (url) => {
+    if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
+    return 200;
+  })));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise<void>((resolve, reject) =>
@@ -30,4 +45,19 @@ test('疎通確認APIは対象URLを処理し、成功と失敗をHTTPステー�
   assert.equal((await post('{}', 'text/plain')).status, 415);
   assert.equal((await fetch(endpoint)).status, 405);
   assert.deepEqual(checkedUrls, ['https://example.org/bbs/', 'https://example.org/missing/']);
+
+  const analyze = (storeId: string) => fetch(new URL('/batch-api/analyze-bbs', endpoint), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ storeId }),
+  });
+  assert.equal((await analyze(successId)).status, 204);
+  assert.deepEqual(savedResults, [{
+    path: `/api/admin/happing-bars/${successId}/bbs-analytics-results`, body: { resultStatus: 'SUCCESS' },
+  }]);
+  assert.equal((await analyze(failedId)).status, 422);
+  assert.equal((await analyze('invalid')).status, 400);
+  assert.deepEqual(savedResults.slice(1), [{
+    path: `/api/admin/happing-bars/${failedId}/bbs-analytics-results`, body: { resultStatus: 'ERROR' },
+  }]);
 });
