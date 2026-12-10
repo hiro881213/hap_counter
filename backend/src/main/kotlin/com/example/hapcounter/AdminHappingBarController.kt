@@ -13,6 +13,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.jdbc.support.JdbcTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
@@ -20,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException
 @ConditionalOnProperty(name = ["DATABASE_URL"])
 class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     private val jdbc = JdbcClient.create(dataSource)
+    private val analyticsTransaction = TransactionTemplate(JdbcTransactionManager(dataSource))
 
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> {
         val bars = jdbc.sql(
@@ -106,20 +109,38 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
 
     override fun createBbsAnalyticsResult(id: UUID, request: CreateBbsAnalyticsResultRequest): ResponseEntity<Void> {
         val status = request.resultStatus ?: return ResponseEntity.badRequest().build()
-        val inserted = jdbc.sql(
-            """
-            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
-            SELECT :resultId, id, CURRENT_TIMESTAMP, CAST(:status AS bbs_analytics_result_status)
-            FROM happing_bar_info
-            WHERE id = :barId AND identifier = 'RED_DRAGON_HONTEN'
-            FOR SHARE
-            """.trimIndent(),
-        ).param("resultId", UUID.randomUUID())
-            .param("barId", id)
-            .param("status", status.name)
-            .update()
+        val saved = analyticsTransaction.execute {
+            val store = jdbc.sql(
+                """
+                SELECT id FROM happing_bar_info
+                WHERE id = :barId AND identifier = 'RED_DRAGON_HONTEN'
+                FOR NO KEY UPDATE
+                """.trimIndent(),
+            ).param("barId", id).query(UUID::class.java).optional()
+            if (store.isEmpty) return@execute false
 
-        return if (inserted == 0) ResponseEntity.notFound().build()
+            val resultId = UUID.randomUUID()
+            jdbc.sql(
+                """
+                INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status, created_at)
+                VALUES (:resultId, :barId, statement_timestamp(), CAST(:status AS bbs_analytics_result_status),
+                        statement_timestamp())
+                """.trimIndent(),
+            ).param("resultId", resultId)
+                .param("barId", id)
+                .param("status", status.name)
+                .update()
+
+            if (status == CreateBbsAnalyticsResultRequest.ResultStatusEnum.SUCCESS) {
+                jdbc.sql("DELETE FROM bbs_analytics_result WHERE bar_id = :barId AND id <> :resultId")
+                    .param("barId", id)
+                    .param("resultId", resultId)
+                    .update()
+            }
+            true
+        }
+
+        return if (saved != true) ResponseEntity.notFound().build()
         else ResponseEntity.status(HttpStatus.CREATED).build()
     }
 

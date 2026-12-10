@@ -140,6 +140,45 @@ class AdminApiTest {
     }
 
     @Test
+    fun `successful BBS analysis keeps only the new result for its store`() {
+        val storeId = UUID.fromString(createStore("対象店舗").read<String>("$.id"))
+        val otherId = UUID.fromString(createStore("別店舗").read<String>("$.id"))
+        val jdbc = JdbcClient.create(dataSource)
+        jdbc.sql("UPDATE happing_bar_info SET identifier = 'RED_DRAGON_HONTEN' WHERE id = :id")
+            .param("id", storeId).update()
+        jdbc.sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
+            VALUES (gen_random_uuid(), :id, CURRENT_TIMESTAMP, 'SUCCESS'),
+                   (gen_random_uuid(), :id, NULL, 'PENDING'),
+                   (gen_random_uuid(), :otherId, NULL, 'PENDING')
+            """.trimIndent(),
+        ).param("id", storeId).param("otherId", otherId).update()
+
+        val endpoint = "$stores/$storeId/bbs-analytics-results"
+        mvc.perform(jsonRequest(post(endpoint), "resultStatus" to "ERROR")).andExpect(status().isCreated)
+        assertEquals(3, jdbc.sql("SELECT count(*) FROM bbs_analytics_result WHERE bar_id = :id")
+            .param("id", storeId).query(Int::class.java).single())
+
+        val previousSuccessId = jdbc.sql("SELECT id FROM bbs_analytics_result WHERE bar_id = :id AND result_status = 'SUCCESS'")
+            .param("id", storeId).query(UUID::class.java).single()
+        mvc.perform(jsonRequest(post(endpoint), "resultStatus" to "SUCCESS")).andExpect(status().isCreated)
+
+        val remaining = jdbc.sql("SELECT id, bar_id, result_status FROM bbs_analytics_result")
+            .query { row, _ ->
+                val barId = row.getObject("bar_id", UUID::class.java)
+                if (barId == storeId) assertTrue(previousSuccessId != row.getObject("id", UUID::class.java))
+                barId to row.getString("result_status")
+            }.list()
+        assertEquals(2, remaining.size)
+        assertEquals(mapOf(storeId to "SUCCESS", otherId to "PENDING"), remaining.toMap())
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.contentAsString
+        val entries = JsonPath.parse(response).read<List<Map<String, Any>>>("$")
+        assertEquals("SUCCESS", entries.single { it["id"] == storeId.toString() }["bbsAnalyticsStatus"])
+    }
+
+    @Test
     fun `store list includes status and execution time from the latest BBS analysis`() {
         val analyzed = createStore("解析済み店舗").read<String>("$.id")
         val untouched = createStore("未実行店舗").read<String>("$.id")
