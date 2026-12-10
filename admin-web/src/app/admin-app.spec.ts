@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 
@@ -119,7 +119,7 @@ describe('AdminAppComponent', () => {
     expect(await tooltip.getTooltipText()).toBe(label);
   });
 
-  it('cycles the manual BBS analysis status and updates the timestamp locally', async () => {
+  it('keeps the displayed BBS analysis result when the manual run button is clicked', async () => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -127,23 +127,18 @@ describe('AdminAppComponent', () => {
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
     fixture.detectChanges();
-    http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+    http.expectOne('/api/admin/happing-bars').flush([
+      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
+    ]);
     fixture.detectChanges();
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     expect(button.querySelector('svg')).not.toBeNull();
 
-    try {
-      for (const [index, label] of ['成功', '失敗', '処理中', '成功'].entries()) {
-        vi.setSystemTime(new Date(`2026-12-09T00:00:0${index}Z`));
-        button.click();
-        fixture.detectChanges();
-        expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
-        expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(`26/12/09 09:00:0${index}`);
-      }
-      http.expectNone(() => true);
-    } finally {
-      vi.useRealTimers();
-    }
+    button.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('成功');
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
+    http.expectNone(() => true);
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();
