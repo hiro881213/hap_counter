@@ -45,11 +45,12 @@ describe('StoreListComponent', () => {
     expect(document.getElementById(descriptionId!)?.textContent).toContain('地区が登録されていません');
   });
 
-  it('displays store location breadcrumbs and the saved dates', () => {
+  it('displays store identifiers after location breadcrumbs and shows the saved dates', () => {
     const { page, fixture, http, addButton } = mount();
     http.expectOne(storesUrl).flush([
-      { id: 'store-a', name: '確認店舗', locationId: district.identifierId,
+      { id: 'store-a', name: '確認店舗', locationId: district.identifierId, identifier: 'RED_DRAGON',
         createdAt: fixtureTimestamp, updatedAt: '2026-01-16T06:07:08Z' },
+      { id: 'store-b', name: '識別子なし', identifier: null },
     ]);
     http.expectOne(locationsUrl).flush([region, prefecture, district]);
     fixture.detectChanges();
@@ -59,7 +60,11 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
     expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
       .toEqual(['関東', '東京都', '新宿']);
-    expect(Array.from(page.querySelectorAll('.list-timestamp'), (cell) => cell.textContent?.trim()))
+    expect(Array.from(page.querySelectorAll('th'), (cell) => cell.textContent?.trim()).slice(0, 3))
+      .toEqual(['店舗名', '場所', '識別子']);
+    expect(Array.from(page.querySelectorAll('tbody tr'), (row) => row.children[2]?.textContent?.trim()))
+      .toEqual(['RED_DRAGON', '-']);
+    expect(Array.from(page.querySelectorAll('tbody tr:first-child .list-timestamp'), (cell) => cell.textContent?.trim()))
       .toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
   });
 
@@ -104,12 +109,12 @@ describe('StoreListComponent', () => {
     await fixture.whenStable();
 
     const header = page.querySelector('th[aria-label="HP"]')!;
-    expect(header.previousElementSibling?.textContent).toBe('場所');
+    expect(header.previousElementSibling?.textContent).toBe('識別子');
     expect(header.textContent?.trim()).toBe('');
     expect(header.nextElementSibling?.getAttribute('aria-label')).toBe('BBS');
     expect(header.nextElementSibling?.textContent?.trim()).toBe('');
     const rows = page.querySelectorAll<HTMLTableRowElement>('tbody tr');
-    expect(Array.from(rows, (row) => Array.from(row.cells).slice(2, 4).map((cell) =>
+    expect(Array.from(rows, (row) => Array.from(row.querySelectorAll('.store-link-cell'), (cell) =>
       cell.querySelector('a')?.href ?? null,
     ))).toEqual([[homeUrl, null], [null, bbsUrl], [homeUrl, bbsUrl], [null, null]]);
 

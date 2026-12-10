@@ -15,6 +15,7 @@
     <colgroup>
       <col class="store-name-column" />
       <col />
+      <col class="store-identifier-column" />
       <col class="store-link-column" [span]="linkColumns.length" />
       <col class="list-timestamp-column" span="2" />
       <col class="list-actions-column" />
@@ -23,6 +24,7 @@
       <tr>
         <th scope="col">店舗名</th>
         <th scope="col">場所</th>
+        <th scope="col">識別子</th>
         @for (column of linkColumns; track column.field) {
           <th scope="col" [attr.aria-label]="column.label"></th>
         }
@@ -52,6 +54,7 @@
               -
             }
           </td>
+          <td class="store-identifier">{{ bar.identifier || '-' }}</td>
           @for (column of linkColumns; track column.field) {
             <td class="store-link-cell">
               @if (bar[column.field]; as url) {
