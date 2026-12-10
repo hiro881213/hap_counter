@@ -51,6 +51,9 @@
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>
       }
+      @if (detail.loadFailed && !running()) {
+        <p role="alert">最新のBBS解析結果を取得できませんでした。</p>
+      }
     } @else {
       <p role="status">{{ detail.message }}</p>
     }

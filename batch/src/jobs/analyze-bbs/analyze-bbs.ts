@@ -30,39 +30,34 @@ export async function analyzeBbs(
   if (store.identifier !== 'RED_DRAGON_HONTEN') {
     return;
   }
-  const resultUrl = new URL(`${storesUrl.pathname}/${store.id}/bbs-analytics-results`, storesUrl);
+  let accessError: Error | undefined;
   try {
     if (!store.hpBbsUrl?.trim()) {
       throw new Error('店舗の掲示板URLが設定されていません。');
     }
     await accessBbs(store.hpBbsUrl);
   } catch (error) {
-    try {
-      await saveResult('ERROR');
-    } catch (saveError) {
-      const accessMessage = error instanceof Error ? error.message : String(error);
-      const saveMessage = saveError instanceof Error ? saveError.message : String(saveError);
-      throw new Error(`${accessMessage} ${saveMessage}`, { cause: saveError });
-    }
-    throw error;
+    accessError = error instanceof Error ? error : new Error(String(error));
   }
-  await saveResult('SUCCESS');
 
-  async function saveResult(resultStatus: 'SUCCESS' | 'ERROR'): Promise<void> {
-    try {
-      const saved = await request(resultUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resultStatus }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      await saved.body?.cancel();
-      if (!saved.ok) {
-        throw new Error(`HTTP ${saved.status}`);
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`掲示板アクセス結果を保存できませんでした。 ${message}`, { cause: error });
+  const resultUrl = new URL(`${storesUrl.pathname}/${store.id}/bbs-analytics-results`, storesUrl);
+  try {
+    const saved = await request(resultUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ resultStatus: accessError ? 'ERROR' : 'SUCCESS' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    await saved.body?.cancel();
+    if (!saved.ok) {
+      throw new Error(`HTTP ${saved.status}`);
     }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const message = `掲示板アクセス結果を保存できませんでした。 ${reason}`;
+    throw new Error(accessError ? `${accessError.message} ${message}` : message, { cause: error });
+  }
+  if (accessError) {
+    throw accessError;
   }
 }

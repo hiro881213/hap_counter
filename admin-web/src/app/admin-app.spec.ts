@@ -120,10 +120,11 @@ describe('AdminAppComponent', () => {
   });
 
   it.each([
-    [204, 'SUCCESS', '成功'],
-    [422, 'ERROR', '失敗'],
-  ])('refreshes the latest BBS analysis result after manual execution returns HTTP %s', async (
-    responseStatus, bbsAnalyticsStatus, label,
+    [204, 200, 'SUCCESS', '成功', '26/12/02 09:00:00', null],
+    [422, 200, 'ERROR', '失敗', '26/12/02 09:00:00', 'BBS解析を完了できませんでした。'],
+    [204, 500, 'SUCCESS', '成功', '26/12/01 09:00:00', '最新のBBS解析結果を取得できませんでした。'],
+  ])('handles manual BBS execution HTTP %s followed by a refresh HTTP %s', async (
+    responseStatus, refreshStatus, bbsAnalyticsStatus, label, timestamp, alert,
   ) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
@@ -145,16 +146,24 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
     const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
     expect(run.request.body).toEqual({ storeId: 'store-a' });
+    button.click();
+    http.expectNone('/batch-api/analyze-bbs');
     http.expectNone('/api/admin/happing-bars');
     run.flush(null, { status: responseStatus, statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content' });
-    http.expectOne({ method: 'GET', url: '/api/admin/happing-bars' }).flush([
-      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
-    ]);
+    const refresh = http.expectOne({ method: 'GET', url: '/api/admin/happing-bars' });
+    expect(button.disabled).toBe(true);
+    if (refreshStatus === 200) {
+      refresh.flush([
+        { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
+      ]);
+    } else {
+      refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
+    }
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/02 09:00:00');
-    expect(Boolean(page.querySelector('[role="alert"]'))).toBe(responseStatus === 422);
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+    expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();

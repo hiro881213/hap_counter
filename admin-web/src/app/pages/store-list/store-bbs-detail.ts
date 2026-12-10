@@ -4,8 +4,22 @@ import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, catchError, exhaustMap, finalize, map, of, startWith, switchMap } from 'rxjs';
+import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
 import { happingBarsUrl, type HappingBar } from './store-record';
+
+interface StoreBbsDetail {
+  store: HappingBar | undefined;
+  message: string;
+  runFailed: boolean;
+  loadFailed: boolean;
+}
+
+const loading: StoreBbsDetail = {
+  store: undefined,
+  message: '店舗情報を読み込んでいます。',
+  runFailed: false,
+  loadFailed: false,
+};
 
 @Component({
   selector: 'app-store-bbs-detail',
@@ -16,38 +30,47 @@ import { happingBarsUrl, type HappingBar } from './store-record';
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly manualRun = new Subject<boolean>();
+  private readonly manualRun = new Subject<void>();
   private readonly http = inject(HttpClient);
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('id')),
     switchMap((storeId) => this.manualRun.pipe(
+      map(() => true),
       startWith(false),
-      exhaustMap((run) => {
-        if (run) this.running.set(true);
-        const execution = run
-          ? this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
-              map(() => false),
-              catchError(() => of(true)),
-            )
-          : of(false);
-
-        return execution.pipe(
-          switchMap((runFailed) => this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
-            map((stores) => ({
-              store: stores.find((store) => store.id === storeId),
-              message: '店舗が見つかりません。',
-              runFailed,
-            })),
-            catchError(() => of({ store: undefined, message: '店舗情報を取得できませんでした。', runFailed })),
-          )),
+      exhaustMap((run) => run
+        ? this.executeAnalysis(storeId).pipe(
+          switchMap((runFailed) => this.loadStore(storeId, runFailed)),
           finalize(() => this.running.set(false)),
-        );
-      }),
-      startWith({ store: undefined, message: '店舗情報を読み込んでいます。', runFailed: false }),
+        )
+        : this.loadStore(storeId, false)),
+      scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
+      startWith(loading),
     )),
   );
 
   protected runManually(): void {
-    this.manualRun.next(true);
+    this.manualRun.next();
+  }
+
+  private executeAnalysis(storeId: string | null) {
+    this.running.set(true);
+    return this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
+      map(() => false),
+      catchError(() => of(true)),
+    );
+  }
+
+  private loadStore(storeId: string | null, runFailed: boolean) {
+    return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
+      map((stores): StoreBbsDetail => ({
+        store: stores.find((store) => store.id === storeId),
+        message: '店舗が見つかりません。',
+        runFailed,
+        loadFailed: false,
+      })),
+      catchError(() => of({
+        store: undefined, message: '店舗情報を取得できませんでした。', runFailed, loadFailed: true,
+      })),
+    );
   }
 }
