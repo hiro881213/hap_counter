@@ -107,6 +107,39 @@ class AdminApiTest {
     }
 
     @Test
+    fun `records successful and failed BBS attempts for the eligible store`() {
+        val created = mvc.perform(jsonRequest(post(stores), "name" to "対象店舗", "identifier" to "RED_DRAGON_HONTEN"))
+            .andExpect(status().isCreated).andReturn().response.contentAsString
+        val id = JsonPath.parse(created).read<String>("$.id")
+        val otherId = createStore("対象外店舗").read<String>("$.id")
+        val results = "$stores/$id/bbs-analytics-results"
+
+        for (result in listOf("SUCCESS", "ERROR")) {
+            mvc.perform(jsonRequest(post(results), "resultStatus" to result)).andExpect(status().isCreated)
+        }
+        mvc.perform(jsonRequest(post(results), "resultStatus" to "PENDING")).andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(post(results))).andExpect(status().isBadRequest)
+        for (missingId in listOf(otherId, UUID.randomUUID().toString())) {
+            mvc.perform(jsonRequest(post("$stores/$missingId/bbs-analytics-results"), "resultStatus" to "ERROR"))
+                .andExpect(status().isNotFound)
+        }
+
+        val saved = JdbcClient.create(dataSource).sql(
+            """
+            SELECT id, bar_id, result_status, last_executed_at, created_at
+            FROM bbs_analytics_result ORDER BY result_status
+            """.trimIndent(),
+        ).query { row, _ ->
+            assertEquals(UUID.fromString(id), row.getObject("bar_id", UUID::class.java))
+            assertEquals(row.getObject("created_at", OffsetDateTime::class.java),
+                row.getObject("last_executed_at", OffsetDateTime::class.java))
+            row.getObject("id", UUID::class.java) to row.getString("result_status")
+        }.list()
+        assertEquals(listOf("SUCCESS", "ERROR"), saved.map { it.second })
+        assertEquals(2, saved.map { it.first }.toSet().size)
+    }
+
+    @Test
     fun `store list includes status and execution time from the latest BBS analysis`() {
         val analyzed = createStore("解析済み店舗").read<String>("$.id")
         val untouched = createStore("未実行店舗").read<String>("$.id")

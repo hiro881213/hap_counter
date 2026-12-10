@@ -1,6 +1,7 @@
 package com.example.hapcounter
 
 import com.example.hapcounter.api.AdminHappingBarsApi
+import com.example.hapcounter.api.model.CreateBbsAnalyticsResultRequest
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
@@ -101,6 +102,25 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
             .query(Boolean::class.java)
             .single()
         return if (storeExists) ResponseEntity.status(HttpStatus.CONFLICT).build() else ResponseEntity.notFound().build()
+    }
+
+    override fun createBbsAnalyticsResult(id: UUID, request: CreateBbsAnalyticsResultRequest): ResponseEntity<Void> {
+        val status = request.resultStatus ?: return ResponseEntity.badRequest().build()
+        val inserted = jdbc.sql(
+            """
+            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
+            SELECT :resultId, id, CURRENT_TIMESTAMP, CAST(:status AS bbs_analytics_result_status)
+            FROM happing_bar_info
+            WHERE id = :barId AND identifier = 'RED_DRAGON_HONTEN'
+            FOR SHARE
+            """.trimIndent(),
+        ).param("resultId", UUID.randomUUID())
+            .param("barId", id)
+            .param("status", status.name)
+            .update()
+
+        return if (inserted == 0) ResponseEntity.notFound().build()
+        else ResponseEntity.status(HttpStatus.CREATED).build()
     }
 
     override fun deleteHappingBar(id: UUID): ResponseEntity<Void> {
