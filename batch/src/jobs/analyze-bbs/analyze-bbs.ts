@@ -26,7 +26,7 @@ export async function analyzeBbs(
   if (!store) {
     throw new Error('指定された店舗IDの店舗が見つかりません。');
   }
-  if (store.identifier !== 'RED_DRAGON') {
+  if (store.identifier !== 'RED_DRAGON_HONTEN') {
     return;
   }
   if (!store.hpBbsUrl?.trim()) {
