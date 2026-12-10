@@ -119,7 +119,12 @@ describe('AdminAppComponent', () => {
     expect(await tooltip.getTooltipText()).toBe(label);
   });
 
-  it('keeps the displayed BBS analysis result when the manual run button is clicked', async () => {
+  it.each([
+    [204, 'SUCCESS', '成功'],
+    [422, 'ERROR', '失敗'],
+  ])('refreshes the latest BBS analysis result after manual execution returns HTTP %s', async (
+    responseStatus, bbsAnalyticsStatus, label,
+  ) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -136,9 +141,20 @@ describe('AdminAppComponent', () => {
 
     button.click();
     fixture.detectChanges();
-    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('成功');
+    expect(button.disabled).toBe(true);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
-    http.expectNone(() => true);
+    const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
+    expect(run.request.body).toEqual({ storeId: 'store-a' });
+    http.expectNone('/api/admin/happing-bars');
+    run.flush(null, { status: responseStatus, statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content' });
+    http.expectOne({ method: 'GET', url: '/api/admin/happing-bars' }).flush([
+      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
+    ]);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/02 09:00:00');
+    expect(Boolean(page.querySelector('[role="alert"]'))).toBe(responseStatus === 422);
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();

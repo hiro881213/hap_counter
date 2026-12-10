@@ -1,14 +1,18 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { analyzeBbs } from '../jobs/analyze-bbs/analyze-bbs.ts';
 import { checkBbsUrl } from '../jobs/check-bbs-url/check-bbs-url.ts';
+import { storeIdPattern } from '../shared/store-id.ts';
 import { fetchPublicUrl } from './public-http.ts';
 
 export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestUrl = fetchPublicUrl,
+  runAnalysis: (storeId: string) => Promise<void> = analyzeBbs,
 ): Promise<void> {
-  if (request.url !== '/batch-api/check-bbs-url') {
+  const isAnalysis = request.url === '/batch-api/analyze-bbs';
+  if (!isAnalysis && request.url !== '/batch-api/check-bbs-url') {
     response.writeHead(404).end();
     return;
   }
@@ -36,13 +40,19 @@ export async function handleBatchRequest(
     return;
   }
 
-  if (!input || typeof input !== 'object' || !('url' in input) || typeof input.url !== 'string') {
+  const field = isAnalysis ? 'storeId' : 'url';
+  const value = input && typeof input === 'object' ? (input as Record<string, unknown>)[field] : undefined;
+  if (typeof value !== 'string' || (isAnalysis && !storeIdPattern.test(value))) {
     response.writeHead(400).end();
     return;
   }
 
   try {
-    await checkBbsUrl(input.url, requestUrl);
+    if (isAnalysis) {
+      await runAnalysis(value);
+    } else {
+      await checkBbsUrl(value, requestUrl);
+    }
     response.writeHead(204).end();
   } catch {
     response.writeHead(422).end();

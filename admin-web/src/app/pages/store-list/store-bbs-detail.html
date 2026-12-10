@@ -38,15 +38,19 @@
             } @else {
               <span class="analysis-timestamp analysis-timestamp-empty">-</span>
             }
-            <button mat-flat-button type="button" class="manual-run-button">
+            <button mat-flat-button type="button" class="manual-run-button"
+              [disabled]="running()" (click)="runManually()">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
               </svg>
-              BBS解析手動実行
+              {{ running() ? 'BBS解析処理中' : 'BBS解析手動実行' }}
             </button>
           </div>
         </div>
       </section>
+      @if (detail.runFailed && !running()) {
+        <p role="alert">BBS解析を完了できませんでした。</p>
+      }
     } @else {
       <p role="status">{{ detail.message }}</p>
     }
