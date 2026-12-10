@@ -33,6 +33,7 @@ services:
       - ./batch:/app:ro
     environment:
       BATCH_HOST: 0.0.0.0
+      API_TARGET: http://backend:8080
     command: ["npm", "start"]
   admin-web:
     depends_on:
