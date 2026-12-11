@@ -31,59 +31,52 @@ function openDatabase(): Kysely<Database> {
 }
 
 export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boolean> {
-  const db = openDatabase();
-  try {
-    const result = await db.selectFrom('bbs_analytics_result')
-      .select('id')
-      .where('bar_id', '=', storeId)
-      .where('result_status', '=', 'SUCCESS')
-      .where('last_executed_at', '>=', sql<Date>`statement_timestamp() - interval '3 minutes'`)
-      .where('last_executed_at', '<=', sql<Date>`statement_timestamp()`)
-      .limit(1)
-      .executeTakeFirst();
-    return result !== undefined;
-  } finally {
-    await db.destroy();
-  }
+  await using db = openDatabase();
+  const now = sql<Date>`statement_timestamp()`;
+  const result = await db.selectFrom('bbs_analytics_result')
+    .select('id')
+    .where('bar_id', '=', storeId)
+    .where('result_status', '=', 'SUCCESS')
+    .where('last_executed_at', '>=', sql<Date>`${now} - interval '3 minutes'`)
+    .where('last_executed_at', '<=', now)
+    .limit(1)
+    .executeTakeFirst();
+  return result !== undefined;
 }
 
 export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
-  const db = openDatabase();
+  await using db = openDatabase();
 
-  try {
-    await db.transaction().execute(async (transaction) => {
-      await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
-      // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
-      const store = await transaction.selectFrom('happing_bar_info')
-        .select('id')
-        .where('id', '=', storeId)
-        .where('identifier', '=', bbsAnalyticsStoreIdentifier)
-        .forNoKeyUpdate()
-        .executeTakeFirst();
-      if (!store) {
-        throw new Error('解析対象の店舗が見つかりません。');
-      }
+  await db.transaction().execute(async (transaction) => {
+    await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
+    // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
+    const store = await transaction.selectFrom('happing_bar_info')
+      .select('id')
+      .where('id', '=', storeId)
+      .where('identifier', '=', bbsAnalyticsStoreIdentifier)
+      .forNoKeyUpdate()
+      .executeTakeFirst();
+    if (!store) {
+      throw new Error('解析対象の店舗が見つかりません。');
+    }
 
-      const resultId = randomUUID();
-      const executedAt = sql<Date>`statement_timestamp()`;
-      await transaction.insertInto('bbs_analytics_result')
-        .values({
-          id: resultId,
-          bar_id: storeId,
-          last_executed_at: executedAt,
-          result_status: status,
-          created_at: executedAt,
-        })
+    const resultId = randomUUID();
+    const executedAt = sql<Date>`statement_timestamp()`;
+    await transaction.insertInto('bbs_analytics_result')
+      .values({
+        id: resultId,
+        bar_id: storeId,
+        last_executed_at: executedAt,
+        result_status: status,
+        created_at: executedAt,
+      })
+      .execute();
+
+    if (status === 'SUCCESS') {
+      await transaction.deleteFrom('bbs_analytics_result')
+        .where('bar_id', '=', storeId)
+        .where('id', '!=', resultId)
         .execute();
-
-      if (status === 'SUCCESS') {
-        await transaction.deleteFrom('bbs_analytics_result')
-          .where('bar_id', '=', storeId)
-          .where('id', '!=', resultId)
-          .execute();
-      }
-    });
-  } finally {
-    await db.destroy();
-  }
+    }
+  });
 }

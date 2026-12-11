@@ -85,14 +85,17 @@ test('PostgreSQL に失敗を追記し、成功時は対象店舗の古い履歴
     assert.deepEqual(rows[0].last_executed_at, rows[0].created_at);
     assert.ok(failed.every(({ id }) => id !== rows[0].id));
 
-    await saveBbsAnalyticsResult(storeId, 'ERROR');
-    assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), true);
-    assert.equal(await hasRecentBbsAnalyticsSuccess(otherId), false);
-    await client.query(
-      "UPDATE bbs_analytics_result SET last_executed_at = statement_timestamp() - interval '3 minutes' WHERE id = $1",
-      [rows[0].id],
-    );
-    assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
+    await t.test('指定店舗で3分以内の成功だけを検出する', async () => {
+      await saveBbsAnalyticsResult(storeId, 'ERROR');
+      assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), true);
+      assert.equal(await hasRecentBbsAnalyticsSuccess(otherId), false);
+
+      await client.query(
+        "UPDATE bbs_analytics_result SET last_executed_at = statement_timestamp() - interval '3 minutes' WHERE id = $1",
+        [rows[0].id],
+      );
+      assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
+    });
 
     await assert.rejects(saveBbsAnalyticsResult(otherId, 'SUCCESS'), /解析対象の店舗が見つかりません/);
     const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [otherId]);
