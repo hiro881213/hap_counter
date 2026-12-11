@@ -91,31 +91,6 @@ paths:
           description: Happing bar and its BBS analysis results deleted
         '404':
           description: Happing bar not found
-  /api/admin/happing-bars/{id}/bbs-analytics-results:
-    post:
-      tags: [AdminHappingBars]
-      operationId: createBbsAnalyticsResult
-      summary: Records the result of a store's BBS access attempt
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateBbsAnalyticsResultRequest'
-      responses:
-        '201':
-          description: Result recorded
-        '400':
-          description: Invalid result status
-        '404':
-          description: Eligible store not found
   /api/admin/locations:
     get:
       tags: [AdminLocations]
@@ -380,13 +355,6 @@ components:
           type: string
           maxLength: 64
           description: Omit to keep the current URL. Send an empty string to clear it.
-    CreateBbsAnalyticsResultRequest:
-      type: object
-      required: [resultStatus]
-      properties:
-        resultStatus:
-          type: string
-          enum: [SUCCESS, ERROR]
     HappingBarInfo:
       type: object
       required: [id, name, createdAt, updatedAt]

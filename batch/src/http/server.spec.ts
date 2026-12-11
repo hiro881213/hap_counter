@@ -7,7 +7,7 @@ import { handleBatchRequest } from './server.ts';
 
 test('疎通確認APIは対象URLを処理し、解析APIは結果を保存してから応答する', async (t) => {
   const checkedUrls: string[] = [];
-  const savedResults: Array<{ path: string; body: unknown }> = [];
+  const savedResults: Array<{ storeId: string; resultStatus: string }> = [];
   const successId = '550e8400-e29b-41d4-a716-446655440000';
   const failedId = '550e8400-e29b-41d4-a716-446655440001';
   const stores = [
@@ -17,13 +17,11 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const server = createServer((request, response) => handleBatchRequest(request, response, async (url) => {
     checkedUrls.push(url.href);
     return { status: url.pathname === '/bbs/' ? 200 : 404 };
-  }, (storeId) => analyzeBbs(storeId, async (url, options) => {
-    if (options?.method !== 'POST') return Response.json(stores);
-    savedResults.push({ path: new URL(String(url)).pathname, body: JSON.parse(String(options.body)) });
-    return new Response(null, { status: 201 });
-  }, async (url) => {
+  }, (storeId) => analyzeBbs(storeId, async () => Response.json(stores), async (url) => {
     if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
     return 200;
+  }, async (storeId, resultStatus) => {
+    savedResults.push({ storeId, resultStatus });
   })));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -53,11 +51,11 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   });
   assert.equal((await analyze(successId)).status, 204);
   assert.deepEqual(savedResults, [{
-    path: `/api/admin/happing-bars/${successId}/bbs-analytics-results`, body: { resultStatus: 'SUCCESS' },
+    storeId: successId, resultStatus: 'SUCCESS',
   }]);
   assert.equal((await analyze(failedId)).status, 422);
   assert.equal((await analyze('invalid')).status, 400);
   assert.deepEqual(savedResults.slice(1), [{
-    path: `/api/admin/happing-bars/${failedId}/bbs-analytics-results`, body: { resultStatus: 'ERROR' },
+    storeId: failedId, resultStatus: 'ERROR',
   }]);
 });

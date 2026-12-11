@@ -107,74 +107,11 @@ class AdminApiTest {
     }
 
     @Test
-    fun `records successful and failed BBS attempts for the eligible store`() {
+    fun `BBS analysis results cannot be recorded through the admin API`() {
         val id = createStore("対象店舗", identifier = "RED_DRAGON_HONTEN").read<String>("$.id")
-        val otherId = createStore("対象外店舗").read<String>("$.id")
-        val results = "$stores/$id/bbs-analytics-results"
 
-        for (result in listOf("SUCCESS", "ERROR")) {
-            mvc.perform(jsonRequest(post(results), "resultStatus" to result)).andExpect(status().isCreated)
-        }
-        mvc.perform(jsonRequest(post(results), "resultStatus" to "PENDING")).andExpect(status().isBadRequest)
-        mvc.perform(jsonRequest(post(results))).andExpect(status().isBadRequest)
-        for (missingId in listOf(otherId, UUID.randomUUID().toString())) {
-            mvc.perform(jsonRequest(post("$stores/$missingId/bbs-analytics-results"), "resultStatus" to "ERROR"))
-                .andExpect(status().isNotFound)
-        }
-
-        val saved = JdbcClient.create(dataSource).sql(
-            """
-            SELECT id, bar_id, result_status, last_executed_at, created_at
-            FROM bbs_analytics_result ORDER BY result_status
-            """.trimIndent(),
-        ).query { row, _ ->
-            assertEquals(UUID.fromString(id), row.getObject("bar_id", UUID::class.java))
-            assertEquals(row.getObject("created_at", OffsetDateTime::class.java),
-                row.getObject("last_executed_at", OffsetDateTime::class.java))
-            row.getObject("id", UUID::class.java) to row.getString("result_status")
-        }.list()
-        assertEquals(listOf("SUCCESS", "ERROR"), saved.map { it.second })
-        assertEquals(2, saved.map { it.first }.toSet().size)
-    }
-
-    @Test
-    fun `successful BBS analysis keeps only the new result for its store`() {
-        val storeId = UUID.fromString(createStore("対象店舗", identifier = "RED_DRAGON_HONTEN").read<String>("$.id"))
-        val otherId = UUID.fromString(createStore("別店舗").read<String>("$.id"))
-        val previousSuccessId = UUID.randomUUID()
-        val otherResultId = UUID.randomUUID()
-        val jdbc = JdbcClient.create(dataSource)
-        jdbc.sql(
-            """
-            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
-            VALUES (:previousSuccessId, :id, CURRENT_TIMESTAMP, 'SUCCESS'),
-                   (gen_random_uuid(), :id, NULL, 'PENDING'),
-                   (:otherResultId, :otherId, NULL, 'PENDING')
-            """.trimIndent(),
-        ).param("id", storeId).param("otherId", otherId)
-            .param("previousSuccessId", previousSuccessId).param("otherResultId", otherResultId).update()
-
-        val endpoint = "$stores/$storeId/bbs-analytics-results"
-        mvc.perform(jsonRequest(post(endpoint), "resultStatus" to "ERROR")).andExpect(status().isCreated)
-        assertEquals(3, jdbc.sql("SELECT count(*) FROM bbs_analytics_result WHERE bar_id = :id")
-            .param("id", storeId).query(Int::class.java).single())
-
-        mvc.perform(jsonRequest(post(endpoint), "resultStatus" to "SUCCESS")).andExpect(status().isCreated)
-
-        val remaining = jdbc.sql("SELECT id, bar_id, result_status FROM bbs_analytics_result")
-            .query { row, _ ->
-                Triple(row.getObject("id", UUID::class.java), row.getObject("bar_id", UUID::class.java),
-                    row.getString("result_status"))
-            }.list()
-        assertEquals(2, remaining.size)
-        val (id, _, resultStatus) = remaining.single { it.second == storeId }
-        assertTrue(id != previousSuccessId)
-        assertEquals("SUCCESS", resultStatus)
-        assertEquals(Triple(otherResultId, otherId, "PENDING"), remaining.single { it.second == otherId })
-
-        val response = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.contentAsString
-        val entries = JsonPath.parse(response).read<List<Map<String, Any>>>("$")
-        assertEquals("SUCCESS", entries.single { it["id"] == storeId.toString() }["bbsAnalyticsStatus"])
+        mvc.perform(jsonRequest(post("$stores/$id/bbs-analytics-results"), "resultStatus" to "SUCCESS"))
+            .andExpect(status().isNotFound)
     }
 
     @Test
