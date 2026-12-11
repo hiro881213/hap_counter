@@ -110,6 +110,7 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     override fun createBbsAnalyticsResult(id: UUID, request: CreateBbsAnalyticsResultRequest): ResponseEntity<Void> {
         val status = request.resultStatus ?: return ResponseEntity.badRequest().build()
         val saved = analyticsTransaction.execute {
+            // Serialize result writes for the same store until the cleanup commits.
             val store = jdbc.sql(
                 """
                 SELECT id FROM happing_bar_info
