@@ -1,6 +1,6 @@
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal, TemplateRef, viewChild } from '@angular/core';
+import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -26,7 +26,13 @@ const loading: StoreBbsDetail = {
 @Component({
   selector: 'app-store-bbs-detail',
   imports: [
-    AsyncPipe, DatePipe, MatButtonModule, MatDialogModule, MatProgressSpinnerModule, MatTooltipModule, RouterLink,
+    AsyncPipe,
+    DatePipe,
+    MatButtonModule,
+    MatDialogModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    RouterLink,
   ],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
@@ -43,7 +49,7 @@ export class StoreBbsDetailComponent {
     switchMap((storeId) => this.manualRun.pipe(
       startWith(null),
       exhaustMap((storeName) => storeName === null
-        ? this.loadStore(storeId, false)
+        ? this.loadStore(storeId)
         : this.executeAnalysis(storeId, storeName)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
       startWith(loading),
@@ -55,7 +61,6 @@ export class StoreBbsDetailComponent {
   }
 
   private executeAnalysis(storeId: string | null, storeName: string) {
-    this.running.set(true);
     const dialogRef = this.dialog.open(this.progressDialog(), {
       ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
@@ -63,6 +68,7 @@ export class StoreBbsDetailComponent {
       autoFocus: 'dialog',
       disableClose: true,
     });
+    this.running.set(true);
 
     return this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
       map(() => false),
@@ -75,7 +81,7 @@ export class StoreBbsDetailComponent {
     );
   }
 
-  private loadStore(storeId: string | null, runFailed: boolean) {
+  private loadStore(storeId: string | null, runFailed = false) {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         store: stores.find((store) => store.id === storeId),
