@@ -119,13 +119,34 @@ describe('AdminAppComponent', () => {
     expect(await tooltip.getTooltipText()).toBe(label);
   });
 
+  const previousBbsExecution = {
+    bbsAnalyticsStatus: 'SUCCESS',
+    bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z',
+    timestamp: '26/12/01 09:00:00',
+  };
+
   it.each([
-    [204, 200, 'SUCCESS', '成功', '26/12/02 09:00:00', null],
-    [422, 200, 'ERROR', '失敗', '26/12/02 09:00:00', 'BBS解析を完了できませんでした。'],
-    [204, 500, 'SUCCESS', '成功', '26/12/01 09:00:00', '最新のBBS解析結果を取得できませんでした。'],
-  ])('handles manual BBS execution HTTP %s followed by a refresh HTTP %s', async (
-    responseStatus, refreshStatus, bbsAnalyticsStatus, label, timestamp, alert,
-  ) => {
+    {
+      scenario: 'success', responseStatus: 204, refreshStatus: 200,
+      bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
+      label: '成功', timestamp: '26/12/02 09:00:00', alert: null,
+    },
+    {
+      scenario: 'skip', responseStatus: 204, refreshStatus: 200,
+      ...previousBbsExecution, label: '成功', alert: null,
+    },
+    {
+      scenario: 'analysis failure', responseStatus: 422, refreshStatus: 200,
+      bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
+      label: '失敗', timestamp: '26/12/02 09:00:00', alert: 'BBS解析を完了できませんでした。',
+    },
+    {
+      scenario: 'refresh failure', responseStatus: 204, refreshStatus: 500,
+      ...previousBbsExecution, label: '成功', alert: '最新のBBS解析結果を取得できませんでした。',
+    },
+  ])('handles manual BBS execution with $scenario', async ({
+    responseStatus, refreshStatus, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
+  }) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -133,9 +154,13 @@ describe('AdminAppComponent', () => {
 
     await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
     fixture.detectChanges();
-    http.expectOne('/api/admin/happing-bars').flush([
-      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
-    ]);
+    const store = {
+      id: 'store-a',
+      name: '店舗A',
+      bbsAnalyticsStatus: previousBbsExecution.bbsAnalyticsStatus,
+      bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
+    };
+    http.expectOne('/api/admin/happing-bars').flush([store]);
     fixture.detectChanges();
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     expect(button.querySelector('svg')).not.toBeNull();
@@ -143,7 +168,7 @@ describe('AdminAppComponent', () => {
     button.click();
     fixture.detectChanges();
     expect(button.disabled).toBe(true);
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
     const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
     expect(run.request.body).toEqual({ storeId: 'store-a' });
     button.click();
@@ -154,7 +179,7 @@ describe('AdminAppComponent', () => {
     expect(button.disabled).toBe(true);
     if (refreshStatus === 200) {
       refresh.flush([
-        { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
+        { ...store, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt },
       ]);
     } else {
       refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
@@ -174,7 +199,7 @@ describe('AdminAppComponent', () => {
 
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe('26/12/01 09:00:00');
+    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
   });
 
   it.each([

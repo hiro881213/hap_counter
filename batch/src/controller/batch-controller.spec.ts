@@ -14,15 +14,19 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     { id: successId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/bbs/' },
     { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
   ];
+  const runAnalysis = (storeId: string) => analyzeBbs(storeId, {
+    request: async () => Response.json(stores),
+    accessBbs: async (url) => {
+      if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
+      return 200;
+    },
+    saveResult: async (id, resultStatus) => { savedResults.push({ storeId: id, resultStatus }); },
+    hasRecentSuccess: async (id) => savedResults.some((result) => result.storeId === id && result.resultStatus === 'SUCCESS'),
+  });
   const server = createServer((request, response) => handleBatchRequest(request, response, async (url) => {
     checkedUrls.push(url.href);
     return { status: url.pathname === '/bbs/' ? 200 : 404 };
-  }, (storeId) => analyzeBbs(storeId, async () => Response.json(stores), async (url) => {
-    if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
-    return 200;
-  }, async (storeId, resultStatus) => {
-    savedResults.push({ storeId, resultStatus });
-  })));
+  }, runAnalysis));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise<void>((resolve, reject) =>
@@ -52,6 +56,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ storeId }),
   });
+  assert.equal((await analyze(successId)).status, 204);
   assert.equal((await analyze(successId)).status, 204);
   assert.deepEqual(savedResults, [{
     storeId: successId, resultStatus: 'SUCCESS',
