@@ -31,10 +31,16 @@ services:
     working_dir: /app
     volumes:
       - ./batch:/app:ro
+      - batch-node-modules:/app/node_modules
+    env_file:
+      - path: .env.local
+        required: false
+      - path: .env
+        required: false
     environment:
       BATCH_HOST: 0.0.0.0
       API_TARGET: http://backend:8080
-    command: ["npm", "start"]
+    command: ["sh", "-c", "npm ci && npm start"]
   admin-web:
     depends_on:
       - batch
@@ -54,5 +60,6 @@ volumes:
   maven-cache:
   node-modules:
   angular-cache:
+  batch-node-modules:
   admin-node-modules:
   admin-angular-cache:

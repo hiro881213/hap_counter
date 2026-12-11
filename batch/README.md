@@ -47,3 +47,9 @@ npm --prefix batch test
 ```
 
 テストでは外部サイトへの HTTP 通信を模擬します。API のテストはローカルのループバック接続を使用します。
+
+## 掲示板解析
+
+`npm --prefix batch run analyze-bbs -- <店舗ID>` で実行します。バッチの実行環境には、バックエンドと同じデータベースを指す `DATABASE_URL` を設定します。Docker Compose では `.env.local` または `.env` から読み込みます。
+
+解析処理の終了時に `bbs_analytics_result` に結果と実行日時を保存します。成功時は同じ店舗の古い結果を削除し、失敗時は既存の結果を残してエラーを追加します。

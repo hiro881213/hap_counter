@@ -1,5 +1,6 @@
 import { fetchPublicUrl } from '../../http/public-http.ts';
 import { checkBbsUrl } from '../check-bbs-url/check-bbs-url.ts';
+import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 
 type Store = {
   id: string;
@@ -11,6 +12,7 @@ export async function analyzeBbs(
   storeId: string,
   request = fetch,
   accessBbs = (url: string) => checkBbsUrl(url, fetchPublicUrl),
+  saveResult = saveBbsAnalyticsResult,
 ): Promise<void> {
   const apiTarget = process.env.API_TARGET ?? 'http://127.0.0.1:8080';
   const storesUrl = new URL('/api/admin/happing-bars', apiTarget);
@@ -40,18 +42,8 @@ export async function analyzeBbs(
     accessError = error instanceof Error ? error : new Error(String(error));
   }
 
-  const resultUrl = new URL(`${storesUrl.pathname}/${store.id}/bbs-analytics-results`, storesUrl);
   try {
-    const saved = await request(resultUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resultStatus: accessError ? 'ERROR' : 'SUCCESS' }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    await saved.body?.cancel();
-    if (!saved.ok) {
-      throw new Error(`HTTP ${saved.status}`);
-    }
+    await saveResult(store.id, accessError ? 'ERROR' : 'SUCCESS');
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     const message = `掲示板アクセス結果を保存できませんでした。 ${reason}`;

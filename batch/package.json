@@ -10,5 +10,8 @@
     "test": "node --test \"src/**/*.spec.ts\"",
     "check-bbs-url": "node src/cli/check-bbs-url.ts",
     "analyze-bbs": "node src/cli/analyze-bbs.ts"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }
