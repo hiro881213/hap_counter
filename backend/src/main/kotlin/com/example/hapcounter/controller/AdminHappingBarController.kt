@@ -5,6 +5,7 @@ import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
 import com.example.hapcounter.model.HappingBar
+import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.service.HappingBarService
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -20,30 +21,37 @@ internal class AdminHappingBarController(private val service: HappingBarService)
         ResponseEntity.ok(service.list().map(::storeInfo))
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
-        val created = service.create(
-            validatedName(request.name),
-            validatedIdentifier(request.identifier),
-            request.locationId,
-            validatedUrl(request.hpHomeUrl),
-            validatedUrl(request.hpBbsUrl),
-        )
-        return ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(created))
+        val fields = validatedFields(request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl)
+        return ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(service.create(fields)))
     }
 
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
-        val name = validatedName(request.name)
-        val identifier = request.identifier
-        if (!identifier.isNullOrEmpty()) validatedIdentifier(identifier)
-        val updated = service.update(
-            id, name, identifier, request.locationId, validatedUrl(request.hpHomeUrl), validatedUrl(request.hpBbsUrl),
+        val fields = validatedFields(
+            request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
+            allowClearingIdentifier = true,
         )
-        return ResponseEntity.ok(storeInfo(updated))
+        return ResponseEntity.ok(storeInfo(service.update(id, fields)))
     }
 
     override fun deleteHappingBar(id: UUID): ResponseEntity<Void> {
         service.delete(id)
         return ResponseEntity.noContent().build()
     }
+
+    private fun validatedFields(
+        name: String?,
+        identifier: String?,
+        locationId: UUID?,
+        homeUrl: String?,
+        bbsUrl: String?,
+        allowClearingIdentifier: Boolean = false,
+    ): HappingBarFields = HappingBarFields(
+        validatedName(name),
+        if (allowClearingIdentifier && identifier == "") identifier else validatedIdentifier(identifier),
+        locationId,
+        validatedUrl(homeUrl),
+        validatedUrl(bbsUrl),
+    )
 
     private fun validatedName(value: String?): String {
         val name = value?.trim().orEmpty()

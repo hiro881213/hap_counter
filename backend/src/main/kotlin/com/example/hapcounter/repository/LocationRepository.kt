@@ -46,14 +46,15 @@ internal class LocationRepository {
                 Locations.identifier to SortOrder.ASC,
             )
             .map { row ->
-                val major = row[Locations.majorId]
-                val middle = row[Locations.middleId]
+                val location = locationInfo(row)
+                val major = location.majorCategoryId
+                val middle = location.middleCategoryId
                 val path = when {
-                    row[Locations.minorId] != null -> listOf(major, middle, row[Locations.id])
+                    location.minorCategoryId != null -> listOf(major, middle, location.identifierId)
                     middle != null -> listOf(major, middle)
                     else -> listOf(major)
                 }
-                locationInfo(row).copy(storeCount = counts[path] ?: 0L)
+                location.copy(storeCount = counts[path] ?: 0L)
             }
     }
 

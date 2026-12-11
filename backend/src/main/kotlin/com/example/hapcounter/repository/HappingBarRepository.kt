@@ -2,6 +2,7 @@ package com.example.hapcounter.repository
 
 import com.example.hapcounter.model.BbsAnalyticsStatus
 import com.example.hapcounter.model.HappingBar
+import com.example.hapcounter.model.HappingBarFields
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
@@ -42,30 +43,23 @@ internal class HappingBarRepository {
             }
     }
 
-    fun insert(name: String, identifier: String?, locationId: UUID?, homeUrl: String?, bbsUrl: String?): HappingBar =
+    fun insert(fields: HappingBarFields): HappingBar =
         Stores.insertReturning {
             it[Stores.id] = UUID.randomUUID()
-            it[Stores.name] = name
-            it[Stores.identifier] = identifier
-            it[Stores.locationId] = locationId
-            it[Stores.hpHomeUrl] = homeUrl?.ifEmpty { null }
-            it[Stores.hpBbsUrl] = bbsUrl?.ifEmpty { null }
+            it[Stores.name] = fields.name
+            it[Stores.identifier] = fields.identifier
+            it[Stores.locationId] = fields.locationId
+            it[Stores.hpHomeUrl] = fields.hpHomeUrl?.ifEmpty { null }
+            it[Stores.hpBbsUrl] = fields.hpBbsUrl?.ifEmpty { null }
         }.single().let(::storeInfo)
 
-    fun update(
-        id: UUID,
-        name: String,
-        identifier: String?,
-        locationId: UUID?,
-        homeUrl: String?,
-        bbsUrl: String?,
-    ): HappingBar? =
+    fun update(id: UUID, fields: HappingBarFields): HappingBar? =
         Stores.updateReturning(where = { Stores.id eq id }) {
-            it[Stores.name] = name
-            if (identifier != null) it[Stores.identifier] = identifier.ifEmpty { null }
-            if (locationId != null) it[Stores.locationId] = locationId
-            if (homeUrl != null) it[Stores.hpHomeUrl] = homeUrl.ifEmpty { null }
-            if (bbsUrl != null) it[Stores.hpBbsUrl] = bbsUrl.ifEmpty { null }
+            it[Stores.name] = fields.name
+            fields.identifier?.let { value -> it[Stores.identifier] = value.ifEmpty { null } }
+            fields.locationId?.let { value -> it[Stores.locationId] = value }
+            fields.hpHomeUrl?.let { value -> it[Stores.hpHomeUrl] = value.ifEmpty { null } }
+            fields.hpBbsUrl?.let { value -> it[Stores.hpBbsUrl] = value.ifEmpty { null } }
         }.singleOrNull()?.let(::storeInfo)
 
     fun exists(id: UUID): Boolean = !Stores.select(Stores.id).where { Stores.id eq id }.empty()
