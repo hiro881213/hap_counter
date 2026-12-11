@@ -1,5 +1,6 @@
 package com.example.hapcounter
 
+import com.example.hapcounter.controller.TestController
 import org.junit.jupiter.api.Test
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content

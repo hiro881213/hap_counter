@@ -15,6 +15,7 @@
     <properties>
         <java.version>27</java.version>
         <kotlin.version>2.5.0</kotlin.version>
+        <exposed.version>1.6.1</exposed.version>
         <postgresql.version>42.7.15</postgresql.version>
         <guava.version>33.8.0-jre</guava.version>
         <plexus-utils.version>4.2.0</plexus-utils.version>
@@ -31,8 +32,14 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-jdbc</artifactId>
+            <groupId>org.jetbrains.exposed</groupId>
+            <artifactId>exposed-jdbc</artifactId>
+            <version>${exposed.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains.exposed</groupId>
+            <artifactId>exposed-java-time</artifactId>
+            <version>${exposed.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

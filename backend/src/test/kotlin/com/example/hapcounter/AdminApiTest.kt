@@ -1,5 +1,16 @@
 package com.example.hapcounter
 
+import com.example.hapcounter.config.NeonDatabaseConfiguration
+import com.example.hapcounter.config.configureFlyway
+import com.example.hapcounter.controller.AdminExceptionHandler
+import com.example.hapcounter.controller.AdminHappingBarController
+import com.example.hapcounter.controller.AdminLocationController
+import com.example.hapcounter.repository.AdminDatabase
+import com.example.hapcounter.repository.AnalyticsResults
+import com.example.hapcounter.repository.HappingBarRepository
+import com.example.hapcounter.repository.LocationRepository
+import com.example.hapcounter.service.HappingBarService
+import com.example.hapcounter.service.LocationService
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import java.nio.file.Files
@@ -7,16 +18,21 @@ import java.nio.file.Path
 import java.sql.SQLException
 import java.time.OffsetDateTime
 import java.util.UUID
+import org.jetbrains.exposed.v1.core.Schema
+import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.insertReturning
+import org.jetbrains.exposed.v1.jdbc.select
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.postgresql.ds.PGSimpleDataSource
+import org.springframework.boot.DefaultApplicationArguments
 import org.springframework.http.MediaType.APPLICATION_JSON
-import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -34,7 +50,7 @@ class AdminApiTest {
     private val stores = "/api/admin/happing-bars"
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
-    private lateinit var dataSource: PGSimpleDataSource
+    private lateinit var database: AdminDatabase
     private lateinit var mvc: MockMvc
 
     @BeforeEach
@@ -43,12 +59,13 @@ class AdminApiTest {
         require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
             "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
         }
-        dataSource = PGSimpleDataSource().apply {
+        val dataSource = PGSimpleDataSource().apply {
             setURL(url)
             user = System.getenv("HAP_COUNTER_TEST_DB_USER")
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
             currentSchema = schema
         }
+        database = AdminDatabase(dataSource)
         val baseDdl = System.getenv("HAP_COUNTER_TEST_BASE_DDL").orEmpty()
         val flyway = configureFlyway(dataSource).schemas(schema)
         if (baseDdl.isNotBlank()) {
@@ -56,54 +73,43 @@ class AdminApiTest {
             configureFlyway(dataSource).schemas(schema).locations("filesystem:$baseDdl").load().migrate()
         }
         flyway.load().migrate()
+        val locationRepository = LocationRepository()
         mvc = MockMvcBuilders.standaloneSetup(
-            AdminLocationController(dataSource),
-            AdminHappingBarController(dataSource),
-        ).build()
+            AdminLocationController(LocationService(database, locationRepository)),
+            AdminHappingBarController(HappingBarService(database, HappingBarRepository(), locationRepository)),
+        ).setControllerAdvice(AdminExceptionHandler()).build()
     }
 
     @AfterEach
     fun removeTestSchema() {
-        if (::dataSource.isInitialized) {
-            JdbcClient.create(dataSource).sql("DROP SCHEMA IF EXISTS $schema CASCADE").update()
+        if (::database.isInitialized) {
+            database.transaction { SchemaUtils.dropSchema(Schema(schema), cascade = true) }
         }
     }
 
     @Test
+    fun `startup connectivity check succeeds against PostgreSQL`() {
+        NeonDatabaseConfiguration().verifyNeonConnection(database).run(DefaultApplicationArguments())
+    }
+
+    @Test
     fun `analytics results enforce store and status constraints`() {
-        dataSource.connection.use { connection ->
-            connection.createStatement().use { statement ->
-                val barId = UUID.randomUUID()
-                statement.executeUpdate("INSERT INTO happing_bar_info (id, name) VALUES ('$barId', 'テスト店舗')")
+        val barId = UUID.fromString(createStore("テスト店舗").read<String>("$.id"))
+        val result = insertAnalyticsResult(barId, "PENDING")
 
-                statement.executeQuery(
-                    """
-                    INSERT INTO bbs_analytics_result (id, bar_id, result_status)
-                    VALUES (gen_random_uuid(), '$barId', 'PENDING')
-                    RETURNING created_at IS NOT NULL AND last_executed_at IS NULL
-                    """.trimIndent()
-                ).use { row ->
-                    assertTrue(row.next())
-                    assertTrue(row.getBoolean(1))
-                }
+        assertEquals("PENDING", result[AnalyticsResults.status])
+        assertNotNull(result[AnalyticsResults.createdAt])
+        assertEquals(null, result[AnalyticsResults.executedAt])
 
-                val invalidStatus = assertThrows(SQLException::class.java) {
-                    statement.executeUpdate(
-                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
-                            "VALUES (gen_random_uuid(), '$barId', 'UNKNOWN')"
-                    )
-                }
-                assertEquals("22P02", invalidStatus.sqlState)
-
-                val missingStore = assertThrows(SQLException::class.java) {
-                    statement.executeUpdate(
-                        "INSERT INTO bbs_analytics_result (id, bar_id, result_status) " +
-                            "VALUES (gen_random_uuid(), gen_random_uuid(), 'PENDING')"
-                    )
-                }
-                assertEquals("23503", missingStore.sqlState)
-            }
+        val invalidStatus = assertThrows(SQLException::class.java) {
+            insertAnalyticsResult(barId, "UNKNOWN")
         }
+        assertEquals("22P02", invalidStatus.sqlState)
+
+        val missingStore = assertThrows(SQLException::class.java) {
+            insertAnalyticsResult(UUID.randomUUID(), "PENDING")
+        }
+        assertEquals("23503", missingStore.sqlState)
     }
 
     @Test
@@ -118,14 +124,10 @@ class AdminApiTest {
     fun `store list includes status and execution time from the latest BBS analysis`() {
         val analyzed = createStore("解析済み店舗").read<String>("$.id")
         val untouched = createStore("未実行店舗").read<String>("$.id")
-        JdbcClient.create(dataSource).sql(
-            """
-            INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status)
-            VALUES (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-02 09:00:00+09', 'ERROR'),
-                   (gen_random_uuid(), :storeId, TIMESTAMPTZ '2026-12-01 09:00:00+09', 'SUCCESS'),
-                   (gen_random_uuid(), :storeId, NULL, 'PENDING')
-            """.trimIndent(),
-        ).param("storeId", UUID.fromString(analyzed)).update()
+        val storeId = UUID.fromString(analyzed)
+        insertAnalyticsResult(storeId, "ERROR", OffsetDateTime.parse("2026-12-02T09:00:00+09:00"))
+        insertAnalyticsResult(storeId, "SUCCESS", OffsetDateTime.parse("2026-12-01T09:00:00+09:00"))
+        insertAnalyticsResult(storeId, "PENDING")
 
         val response = mvc.perform(get(stores)).andExpect(status().isOk)
             .andReturn().response.getContentAsString(Charsets.UTF_8)
@@ -146,25 +148,29 @@ class AdminApiTest {
     fun `deleting a store removes only its own BBS analysis results`() {
         val removed = UUID.fromString(createStore("削除する店舗").read<String>("$.id"))
         val retained = UUID.fromString(createStore("残す店舗").read<String>("$.id"))
-        val jdbc = JdbcClient.create(dataSource)
-        jdbc.sql(
-            """
-            INSERT INTO bbs_analytics_result (id, bar_id, result_status)
-            VALUES (gen_random_uuid(), :removed, 'PENDING'),
-                   (gen_random_uuid(), :retained, 'PENDING')
-            """.trimIndent(),
-        ).param("removed", removed).param("retained", retained).update()
+        insertAnalyticsResult(removed, "PENDING")
+        insertAnalyticsResult(retained, "PENDING")
 
         mvc.perform(delete("$stores/$removed")).andExpect(status().isNoContent)
 
         val response = mvc.perform(get(stores)).andExpect(status().isOk)
             .andReturn().response.getContentAsString(Charsets.UTF_8)
         assertEquals(listOf(retained.toString()), JsonPath.parse(response).read<List<String>>("$[*].id"))
-        assertEquals(
-            listOf(retained),
-            jdbc.sql("SELECT bar_id FROM bbs_analytics_result").query(UUID::class.java).list(),
-        )
+        val remainingResults = database.transaction {
+            AnalyticsResults.select(AnalyticsResults.storeId).map { it[AnalyticsResults.storeId] }
+        }
+        assertEquals(listOf(retained), remainingResults)
     }
+
+    private fun insertAnalyticsResult(storeId: UUID, status: String, executedAt: OffsetDateTime? = null) =
+        database.transaction {
+            AnalyticsResults.insertReturning {
+                it[AnalyticsResults.id] = UUID.randomUUID()
+                it[AnalyticsResults.storeId] = storeId
+                it[AnalyticsResults.status] = status
+                it[AnalyticsResults.executedAt] = executedAt
+            }.single()
+        }
 
     @Test
     fun `counts district stores and rolls them up through both parent levels`() {
@@ -249,6 +255,14 @@ class AdminApiTest {
         val unchanged = listedLocations().single { it["identifierId"] == id }
         assertEquals("関東", unchanged["name"])
         assertEquals("Kanto", unchanged["identifier"])
+    }
+
+    @Test
+    fun `accepts 64 Unicode code points in a store or location name`() {
+        val name = "𠮷".repeat(64)
+
+        assertEquals(name, createStore(name).read<String>("$.name"))
+        assertEquals(name, createLocation(name, "Unicode").read<String>("$.name"))
     }
 
     @Test

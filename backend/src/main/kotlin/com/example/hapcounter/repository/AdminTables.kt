@@ -1,0 +1,51 @@
+package com.example.hapcounter.repository
+
+import org.jetbrains.exposed.v1.core.ColumnType
+import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
+import org.postgresql.util.PGobject
+
+internal object Stores : Table("happing_bar_info") {
+    val id = javaUUID("id")
+    val name = varchar("name", 64)
+    val identifier = varchar("identifier", 32).nullable()
+    val locationId = javaUUID("location_id").nullable()
+    val hpHomeUrl = varchar("hp_home_url", 64).nullable()
+    val hpBbsUrl = varchar("hp_bbs_url", 64).nullable()
+    val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
+    val updatedAt = timestampWithTimeZone("updated_at").databaseGenerated()
+    override val primaryKey = PrimaryKey(id)
+}
+
+internal object Locations : Table("location_master") {
+    val id = javaUUID("identifier_id").databaseGenerated()
+    val majorId = javaUUID("major_category_id")
+    val middleId = javaUUID("middle_category_id").nullable()
+    val minorId = javaUUID("minor_category_id").nullable()
+    val name = varchar("name", 64)
+    val identifier = varchar("identifier", 32)
+    val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
+    val updatedAt = timestampWithTimeZone("updated_at").databaseGenerated()
+    override val primaryKey = PrimaryKey(identifier)
+}
+
+internal object AnalyticsResults : Table("bbs_analytics_result") {
+    val id = javaUUID("id")
+    val storeId = javaUUID("bar_id")
+    val status = registerColumn("result_status", AnalyticsStatusColumnType())
+    val executedAt = timestampWithTimeZone("last_executed_at").nullable()
+    val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
+    override val primaryKey = PrimaryKey(id)
+}
+
+private class AnalyticsStatusColumnType : ColumnType<String>() {
+    override fun sqlType(): String = "bbs_analytics_result_status"
+
+    override fun valueFromDB(value: Any): String = value.toString()
+
+    override fun notNullValueToDB(value: String): Any = PGobject().apply {
+        type = sqlType()
+        this.value = value
+    }
+}

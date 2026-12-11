@@ -1,4 +1,4 @@
-package com.example.hapcounter
+package com.example.hapcounter.controller
 
 import com.example.hapcounter.api.TestApi
 import org.springframework.http.ResponseEntity
