@@ -1,7 +1,9 @@
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
@@ -23,44 +25,63 @@ const loading: StoreBbsDetail = {
 
 @Component({
   selector: 'app-store-bbs-detail',
-  imports: [AsyncPipe, DatePipe, MatButtonModule, MatTooltipModule, RouterLink],
+  imports: [
+    AsyncPipe,
+    DatePipe,
+    MatButtonModule,
+    MatDialogModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+    RouterLink,
+  ],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly manualRun = new Subject<void>();
+  private readonly manualRun = new Subject<string>();
   private readonly http = inject(HttpClient);
+  private readonly dialog = inject(MatDialog);
+  private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('id')),
     switchMap((storeId) => this.manualRun.pipe(
-      map(() => true),
-      startWith(false),
-      exhaustMap((run) => run
-        ? this.executeAnalysis(storeId).pipe(
-          switchMap((runFailed) => this.loadStore(storeId, runFailed)),
-          finalize(() => this.running.set(false)),
-        )
-        : this.loadStore(storeId, false)),
+      startWith(null),
+      exhaustMap((storeName) => storeName === null
+        ? this.loadStore(storeId)
+        : this.executeAnalysis(storeId, storeName)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
       startWith(loading),
     )),
   );
 
-  protected runManually(): void {
-    this.manualRun.next();
+  protected runManually(storeName: string): void {
+    this.manualRun.next(storeName);
   }
 
-  private executeAnalysis(storeId: string | null) {
+  private executeAnalysis(storeId: string | null, storeName: string) {
+    const dialogRef = this.dialog.open(this.progressDialog(), {
+      ariaLabelledBy: 'bbs-analysis-progress-label',
+      data: storeName,
+      maxWidth: 'calc(100vw - 2rem)',
+      autoFocus: 'dialog',
+      disableClose: true,
+    });
     this.running.set(true);
+
     return this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
       map(() => false),
       catchError(() => of(true)),
+      switchMap((runFailed) => this.loadStore(storeId, runFailed)),
+      finalize(() => {
+        this.running.set(false);
+        dialogRef.close();
+      }),
     );
   }
 
-  private loadStore(storeId: string | null, runFailed: boolean) {
+  private loadStore(storeId: string | null, runFailed = false) {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         store: stores.find((store) => store.id === storeId),

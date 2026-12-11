@@ -145,6 +145,31 @@
   }
 }
 
+.analysis-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem clamp(1rem, 5vw, 2rem);
+  color: #334155;
+  font-weight: 600;
+
+  mat-spinner {
+    flex: none;
+  }
+}
+
+.analysis-progress-label {
+  display: flex;
+  min-inline-size: 0;
+  gap: 0.35em;
+  white-space: nowrap;
+}
+
+.analysis-progress-store {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .back-link {
   display: grid;
   flex: none;

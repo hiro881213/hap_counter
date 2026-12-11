@@ -39,7 +39,7 @@
               <span class="analysis-timestamp analysis-timestamp-empty">-</span>
             }
             <button mat-flat-button type="button" class="manual-run-button"
-              [disabled]="running()" (click)="runManually()">
+              [disabled]="running()" (click)="runManually(store.name)">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
               </svg>
@@ -59,3 +59,13 @@
     }
   }
 </main>
+
+<ng-template #progressDialog let-storeName>
+  <mat-dialog-content class="analysis-progress">
+    <mat-spinner [diameter]="40" aria-label="BBS解析の進行状況" />
+    <span class="analysis-progress-label" id="bbs-analysis-progress-label">
+      <span class="analysis-progress-store" [title]="storeName">{{ storeName }}</span>
+      <span>BBS解析中</span>
+    </span>
+  </mat-dialog-content>
+</ng-template>
