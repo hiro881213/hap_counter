@@ -164,9 +164,21 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     expect(button.querySelector('svg')).not.toBeNull();
+    const dialogSelector = '[role="dialog"][aria-label="店舗A BBS解析中"]';
+    expect(document.querySelector(dialogSelector)).toBeNull();
 
     button.click();
     fixture.detectChanges();
+    const dialog = document.querySelector(dialogSelector);
+    expect(dialog?.querySelector('[role="progressbar"]')?.getAttribute('aria-label'))
+      .toBe('BBS解析の進行状況');
+    const progressLabel = dialog?.querySelector('[role="progressbar"] + .analysis-progress-label');
+    expect(progressLabel?.querySelector('.analysis-progress-store')?.textContent).toBe(store.name);
+    expect(progressLabel?.lastElementChild?.textContent).toBe('BBS解析中');
+    const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-dark-backdrop');
+    expect(backdrop).not.toBeNull();
+    backdrop?.click();
+    expect(document.querySelector(dialogSelector)).toBe(dialog);
     expect(button.disabled).toBe(true);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
     const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
@@ -176,6 +188,7 @@ describe('AdminAppComponent', () => {
     http.expectNone('/api/admin/happing-bars');
     run.flush(null, { status: responseStatus, statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content' });
     const refresh = http.expectOne({ method: 'GET', url: '/api/admin/happing-bars' });
+    expect(document.querySelector(dialogSelector)).toBe(dialog);
     expect(button.disabled).toBe(true);
     if (refreshStatus === 200) {
       refresh.flush([
@@ -185,6 +198,7 @@ describe('AdminAppComponent', () => {
       refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
     }
     fixture.detectChanges();
+    await expect.poll(() => document.querySelector(dialogSelector)).toBeNull();
     expect(button.disabled).toBe(false);
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
