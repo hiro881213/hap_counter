@@ -4,122 +4,125 @@ import com.example.hapcounter.api.AdminHappingBarsApi
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
-import java.sql.ResultSet
-import java.time.OffsetDateTime
 import java.util.UUID
 import javax.sql.DataSource
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
-import org.springframework.jdbc.core.simple.JdbcClient
+import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.Op
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
+import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.isNotNull
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insertReturning
+import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
 class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
-    private val jdbc = JdbcClient.create(dataSource)
+    private val database = AdminDatabase(dataSource)
 
-    override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> {
-        val bars = jdbc.sql(
-            """
-            SELECT $storeColumns,
-                   COALESCE(latest.result_status, 'PENDING') AS bbs_analytics_status,
-                   latest.last_executed_at
-            FROM happing_bar_info
-            LEFT JOIN LATERAL (
-                SELECT result.result_status, result.last_executed_at
-                FROM bbs_analytics_result AS result
-                WHERE result.bar_id = happing_bar_info.id
-                ORDER BY result.last_executed_at DESC NULLS LAST, result.created_at DESC, result.id DESC
-                LIMIT 1
-            ) AS latest ON TRUE
-            ORDER BY name, id
-            """.trimIndent(),
-        ).query { row, _ ->
-            val status = HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(row.getString("bbs_analytics_status"))
-            val executedAt = row.getObject("last_executed_at", OffsetDateTime::class.java)
-            storeInfo(row).bbsAnalyticsStatus(status).bbsAnalyticsLastExecutedAt(executedAt)
-        }.list()
-        return ResponseEntity.ok(bars)
+    override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> = database.transaction {
+        val latest = AnalyticsResults
+            .select(AnalyticsResults.status, AnalyticsResults.executedAt)
+            .where { AnalyticsResults.storeId eq Stores.id }
+            .orderBy(
+                AnalyticsResults.executedAt to SortOrder.DESC_NULLS_LAST,
+                AnalyticsResults.createdAt to SortOrder.DESC,
+                AnalyticsResults.id to SortOrder.DESC,
+            )
+            .limit(1)
+            .alias("latest")
+        val status = latest[AnalyticsResults.status]
+        val executedAt = latest[AnalyticsResults.executedAt]
+        val bars = Stores.join(latest, JoinType.LEFT, lateral = true, additionalConstraint = { Op.TRUE })
+            .select(Stores.columns + listOf(status, executedAt))
+            .orderBy(Stores.name to SortOrder.ASC, Stores.id to SortOrder.ASC)
+            .map { row ->
+                val analyticsStatus = row.getOrNull(status) ?: "PENDING"
+                storeInfo(row)
+                    .bbsAnalyticsStatus(HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(analyticsStatus))
+                    .bbsAnalyticsLastExecutedAt(row.getOrNull(executedAt))
+            }
+        ResponseEntity.ok(bars)
     }
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val name = validatedName(request.name)
         val identifier = validatedIdentifier(request.identifier)
-        val created = jdbc.sql(
-            """
-            INSERT INTO happing_bar_info (id, name, identifier, location_id, hp_home_url, hp_bbs_url)
-            SELECT :id, :name, :identifier, CAST(:locationId AS UUID), NULLIF(:hpHomeUrl, ''), NULLIF(:hpBbsUrl, '')
-            WHERE $validDistrictOrOmitted
-            RETURNING $storeColumns
-            """.trimIndent(),
-        ).param("id", UUID.randomUUID())
-            .param("name", name)
-            .param("identifier", identifier)
-            .param("locationId", request.locationId)
-            .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
-            .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
-            .query { row, _ -> storeInfo(row) }
-            .optional()
+        val homeUrl = validatedUrl(request.hpHomeUrl)
+        val bbsUrl = validatedUrl(request.hpBbsUrl)
+        return database.transaction {
+            if (!lockDistrict(request.locationId)) {
+                return@transaction ResponseEntity.status(HttpStatus.CONFLICT).build()
+            }
 
-        if (created.isEmpty) return ResponseEntity.status(HttpStatus.CONFLICT).build()
-        return ResponseEntity.status(HttpStatus.CREATED).body(created.get())
+            val created = Stores.insertReturning {
+                it[Stores.id] = UUID.randomUUID()
+                it[Stores.name] = name
+                it[Stores.identifier] = identifier
+                it[Stores.locationId] = request.locationId
+                it[Stores.hpHomeUrl] = homeUrl?.ifEmpty { null }
+                it[Stores.hpBbsUrl] = bbsUrl?.ifEmpty { null }
+            }.single()
+            ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(created))
+        }
     }
 
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val name = validatedName(request.name)
         val identifier = request.identifier
         if (!identifier.isNullOrEmpty()) validatedIdentifier(identifier)
-        val updated = jdbc.sql(
-            """
-            UPDATE happing_bar_info
-            SET name = :name,
-                identifier = CASE WHEN CAST(:identifier AS VARCHAR) IS NULL THEN identifier
-                                  ELSE NULLIF(:identifier, '') END,
-                location_id = COALESCE(CAST(:locationId AS UUID), location_id),
-                hp_home_url = CASE WHEN CAST(:hpHomeUrl AS VARCHAR) IS NULL THEN hp_home_url
-                                   ELSE NULLIF(:hpHomeUrl, '') END,
-                hp_bbs_url = CASE WHEN CAST(:hpBbsUrl AS VARCHAR) IS NULL THEN hp_bbs_url
-                                  ELSE NULLIF(:hpBbsUrl, '') END
-            WHERE id = :id AND $validDistrictOrOmitted
-            RETURNING $storeColumns
-            """.trimIndent(),
-        ).param("id", id)
-            .param("name", name)
-            .param("identifier", identifier)
-            .param("locationId", request.locationId)
-            .param("hpHomeUrl", validatedUrl(request.hpHomeUrl))
-            .param("hpBbsUrl", validatedUrl(request.hpBbsUrl))
-            .query { row, _ -> storeInfo(row) }
-            .optional()
+        val homeUrl = validatedUrl(request.hpHomeUrl)
+        val bbsUrl = validatedUrl(request.hpBbsUrl)
+        val locationId = request.locationId
 
-        if (updated.isPresent || request.locationId == null) return ResponseEntity.of(updated)
+        return database.transaction {
+            if (!lockDistrict(locationId)) {
+                val exists = !Stores.select(Stores.id).where { Stores.id eq id }.empty()
+                return@transaction if (exists) ResponseEntity.status(HttpStatus.CONFLICT).build()
+                else ResponseEntity.notFound().build()
+            }
 
-        val storeExists = jdbc.sql("SELECT EXISTS (SELECT 1 FROM happing_bar_info WHERE id = :id)")
-            .param("id", id)
-            .query(Boolean::class.java)
-            .single()
-        return if (storeExists) ResponseEntity.status(HttpStatus.CONFLICT).build() else ResponseEntity.notFound().build()
+            val updated = Stores.updateReturning(where = { Stores.id eq id }) {
+                it[Stores.name] = name
+                if (identifier != null) it[Stores.identifier] = identifier.ifEmpty { null }
+                if (locationId != null) it[Stores.locationId] = locationId
+                if (homeUrl != null) it[Stores.hpHomeUrl] = homeUrl.ifEmpty { null }
+                if (bbsUrl != null) it[Stores.hpBbsUrl] = bbsUrl.ifEmpty { null }
+            }.singleOrNull()
+            if (updated == null) ResponseEntity.notFound().build() else ResponseEntity.ok(storeInfo(updated))
+        }
     }
 
-    override fun deleteHappingBar(id: UUID): ResponseEntity<Void> {
-        val deleted = jdbc.sql("DELETE FROM happing_bar_info WHERE id = :id")
-            .param("id", id)
-            .update()
-
-        return if (deleted == 0) ResponseEntity.notFound().build() else ResponseEntity.noContent().build()
+    override fun deleteHappingBar(id: UUID): ResponseEntity<Void> = database.transaction {
+        val deleted = Stores.deleteWhere { Stores.id eq id }
+        if (deleted == 0) ResponseEntity.notFound().build() else ResponseEntity.noContent().build()
     }
 
-    private fun storeInfo(row: ResultSet): HappingBarInfo = HappingBarInfo()
-        .id(row.getObject("id", UUID::class.java))
-        .name(row.getString("name"))
-        .identifier(row.getString("identifier"))
-        .locationId(row.getObject("location_id", UUID::class.java))
-        .hpHomeUrl(row.getString("hp_home_url"))
-        .hpBbsUrl(row.getString("hp_bbs_url"))
-        .createdAt(row.getObject("created_at", OffsetDateTime::class.java))
-        .updatedAt(row.getObject("updated_at", OffsetDateTime::class.java))
+    private fun lockDistrict(id: UUID?): Boolean = id == null ||
+        Locations.select(Locations.id)
+            .where { (Locations.id eq id) and Locations.minorId.isNotNull() }
+            .forUpdate(ForUpdateOption.PostgreSQL.ForKeyShare())
+            .singleOrNull() != null
+
+    private fun storeInfo(row: ResultRow): HappingBarInfo = HappingBarInfo()
+        .id(row[Stores.id])
+        .name(row[Stores.name])
+        .identifier(row[Stores.identifier])
+        .locationId(row[Stores.locationId])
+        .hpHomeUrl(row[Stores.hpHomeUrl])
+        .hpBbsUrl(row[Stores.hpBbsUrl])
+        .createdAt(row[Stores.createdAt])
+        .updatedAt(row[Stores.updatedAt])
 
     private fun validatedName(value: String?): String {
         val name = value?.trim().orEmpty()
@@ -145,13 +148,4 @@ class AdminHappingBarController(dataSource: DataSource) : AdminHappingBarsApi {
     }
 }
 
-private const val storeColumns = "id, name, identifier, location_id, hp_home_url, hp_bbs_url, created_at, updated_at"
 private val storeIdentifierPattern = Regex("[A-Za-z0-9_-]{1,32}")
-
-private val validDistrictOrOmitted = """
-    (CAST(:locationId AS UUID) IS NULL OR EXISTS (
-        SELECT 1 FROM location_master
-        WHERE identifier_id = :locationId AND minor_category_id IS NOT NULL
-        FOR KEY SHARE
-    ))
-""".trimIndent()
