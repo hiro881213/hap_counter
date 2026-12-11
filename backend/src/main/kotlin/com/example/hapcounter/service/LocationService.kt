@@ -53,7 +53,7 @@ internal class LocationService(
     }
 
     private fun <T> writeLocation(block: () -> T): T = try {
-        database.transaction { block() }
+        database.transaction(block = block)
     } catch (error: SQLException) {
         if (!error.isUniqueViolation()) throw error
         throw AdminConflict()

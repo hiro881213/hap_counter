@@ -4,7 +4,6 @@ import java.sql.Connection
 import java.sql.SQLException
 import javax.sql.DataSource
 import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.JdbcTransaction
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 internal class AdminDatabase(dataSource: DataSource) {
@@ -12,7 +11,7 @@ internal class AdminDatabase(dataSource: DataSource) {
 
     fun <T> transaction(
         isolation: Int = Connection.TRANSACTION_READ_COMMITTED,
-        block: JdbcTransaction.() -> T,
+        block: () -> T,
     ): T = transaction(transactionIsolation = isolation, db = database) {
         maxAttempts = 1
         block()

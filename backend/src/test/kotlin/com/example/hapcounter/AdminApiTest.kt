@@ -2,15 +2,8 @@ package com.example.hapcounter
 
 import com.example.hapcounter.config.NeonDatabaseConfiguration
 import com.example.hapcounter.config.configureFlyway
-import com.example.hapcounter.controller.AdminExceptionHandler
-import com.example.hapcounter.controller.AdminHappingBarController
-import com.example.hapcounter.controller.AdminLocationController
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
-import com.example.hapcounter.repository.HappingBarRepository
-import com.example.hapcounter.repository.LocationRepository
-import com.example.hapcounter.service.HappingBarService
-import com.example.hapcounter.service.LocationService
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import java.nio.file.Files
@@ -32,7 +25,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.postgresql.ds.PGSimpleDataSource
 import org.springframework.boot.DefaultApplicationArguments
+import org.springframework.core.env.MapPropertySource
 import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.mock.web.MockServletContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
@@ -42,6 +37,8 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext
+import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration
 import tools.jackson.databind.json.JsonMapper
 
 @EnabledIfEnvironmentVariable(named = "HAP_COUNTER_TEST_JDBC_URL", matches = ".+")
@@ -51,6 +48,7 @@ class AdminApiTest {
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
     private lateinit var database: AdminDatabase
+    private lateinit var context: AnnotationConfigWebApplicationContext
     private lateinit var mvc: MockMvc
 
     @BeforeEach
@@ -73,15 +71,20 @@ class AdminApiTest {
             configureFlyway(dataSource).schemas(schema).locations("filesystem:$baseDdl").load().migrate()
         }
         flyway.load().migrate()
-        val locationRepository = LocationRepository()
-        mvc = MockMvcBuilders.standaloneSetup(
-            AdminLocationController(LocationService(database, locationRepository)),
-            AdminHappingBarController(HappingBarService(database, HappingBarRepository(), locationRepository)),
-        ).setControllerAdvice(AdminExceptionHandler()).build()
+        context = AnnotationConfigWebApplicationContext().apply {
+            servletContext = MockServletContext()
+            environment.propertySources.addFirst(MapPropertySource("test", mapOf("DATABASE_URL" to url)))
+            addBeanFactoryPostProcessor { it.registerSingleton("adminDatabase", database) }
+            register(DelegatingWebMvcConfiguration::class.java)
+            scan("com.example.hapcounter.controller", "com.example.hapcounter.service", "com.example.hapcounter.repository")
+        }
+        context.refresh()
+        mvc = MockMvcBuilders.webAppContextSetup(context).build()
     }
 
     @AfterEach
     fun removeTestSchema() {
+        if (::context.isInitialized) context.close()
         if (::database.isInitialized) {
             database.transaction { SchemaUtils.dropSchema(Schema(schema), cascade = true) }
         }
@@ -145,6 +148,19 @@ class AdminApiTest {
     }
 
     @Test
+    fun `breaks analytics timestamp ties by creation time and result ID`() {
+        val storeId = UUID.fromString(createStore("解析済み店舗").read<String>("$.id"))
+        val executedAt = OffsetDateTime.parse("2026-12-02T00:00:00Z")
+        val createdAt = executedAt.plusSeconds(1)
+        insertAnalyticsResult(storeId, "ERROR", executedAt, UUID(0, 3), createdAt.minusSeconds(1))
+        insertAnalyticsResult(storeId, "PENDING", executedAt, UUID(0, 1), createdAt)
+        insertAnalyticsResult(storeId, "SUCCESS", executedAt, UUID(0, 2), createdAt)
+
+        val response = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response
+        assertEquals("SUCCESS", JsonPath.read<String>(response.contentAsString, "$[0].bbsAnalyticsStatus"))
+    }
+
+    @Test
     fun `deleting a store removes only its own BBS analysis results`() {
         val removed = UUID.fromString(createStore("削除する店舗").read<String>("$.id"))
         val retained = UUID.fromString(createStore("残す店舗").read<String>("$.id"))
@@ -162,15 +178,21 @@ class AdminApiTest {
         assertEquals(listOf(retained), remainingResults)
     }
 
-    private fun insertAnalyticsResult(storeId: UUID, status: String, executedAt: OffsetDateTime? = null) =
-        database.transaction {
-            AnalyticsResults.insertReturning {
-                it[AnalyticsResults.id] = UUID.randomUUID()
-                it[AnalyticsResults.storeId] = storeId
-                it[AnalyticsResults.status] = status
-                it[AnalyticsResults.executedAt] = executedAt
-            }.single()
-        }
+    private fun insertAnalyticsResult(
+        storeId: UUID,
+        status: String,
+        executedAt: OffsetDateTime? = null,
+        id: UUID = UUID.randomUUID(),
+        createdAt: OffsetDateTime? = null,
+    ) = database.transaction {
+        AnalyticsResults.insertReturning {
+            it[AnalyticsResults.id] = id
+            it[AnalyticsResults.storeId] = storeId
+            it[AnalyticsResults.status] = status
+            it[AnalyticsResults.executedAt] = executedAt
+            if (createdAt != null) it[AnalyticsResults.createdAt] = createdAt
+        }.single()
+    }
 
     @Test
     fun `counts district stores and rolls them up through both parent levels`() {

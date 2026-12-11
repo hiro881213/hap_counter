@@ -16,6 +16,14 @@ internal data class HappingBar(
     val bbsAnalyticsLastExecutedAt: OffsetDateTime? = null,
 )
 
+internal data class HappingBarFields(
+    val name: String,
+    val identifier: String?,
+    val locationId: UUID?,
+    val hpHomeUrl: String?,
+    val hpBbsUrl: String?,
+)
+
 internal enum class BbsAnalyticsStatus {
     SUCCESS,
     ERROR,
