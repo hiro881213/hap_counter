@@ -120,11 +120,12 @@ describe('AdminAppComponent', () => {
   });
 
   it.each([
-    [204, 200, 'SUCCESS', '成功', '26/12/02 09:00:00', null],
-    [422, 200, 'ERROR', '失敗', '26/12/02 09:00:00', 'BBS解析を完了できませんでした。'],
-    [204, 500, 'SUCCESS', '成功', '26/12/01 09:00:00', '最新のBBS解析結果を取得できませんでした。'],
-  ])('handles manual BBS execution HTTP %s followed by a refresh HTTP %s', async (
-    responseStatus, refreshStatus, bbsAnalyticsStatus, label, timestamp, alert,
+    ['success', 204, 200, 'SUCCESS', '2026-12-02T00:00:00Z', '成功', '26/12/02 09:00:00', null],
+    ['skip', 204, 200, 'SUCCESS', '2026-12-01T00:00:00Z', '成功', '26/12/01 09:00:00', null],
+    ['analysis failure', 422, 200, 'ERROR', '2026-12-02T00:00:00Z', '失敗', '26/12/02 09:00:00', 'BBS解析を完了できませんでした。'],
+    ['refresh failure', 204, 500, 'SUCCESS', null, '成功', '26/12/01 09:00:00', '最新のBBS解析結果を取得できませんでした。'],
+  ])('handles manual BBS execution with %s (HTTP %s, refresh HTTP %s)', async (
+    _scenario, responseStatus, refreshStatus, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
   ) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
@@ -154,7 +155,7 @@ describe('AdminAppComponent', () => {
     expect(button.disabled).toBe(true);
     if (refreshStatus === 200) {
       refresh.flush([
-        { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z' },
+        { id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt },
       ]);
     } else {
       refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
