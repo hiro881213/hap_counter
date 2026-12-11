@@ -1,5 +1,16 @@
 package com.example.hapcounter
 
+import com.example.hapcounter.config.NeonDatabaseConfiguration
+import com.example.hapcounter.config.configureFlyway
+import com.example.hapcounter.controller.AdminExceptionHandler
+import com.example.hapcounter.controller.AdminHappingBarController
+import com.example.hapcounter.controller.AdminLocationController
+import com.example.hapcounter.repository.AdminDatabase
+import com.example.hapcounter.repository.AnalyticsResults
+import com.example.hapcounter.repository.HappingBarRepository
+import com.example.hapcounter.repository.LocationRepository
+import com.example.hapcounter.service.HappingBarService
+import com.example.hapcounter.service.LocationService
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import java.nio.file.Files
@@ -39,7 +50,6 @@ class AdminApiTest {
     private val stores = "/api/admin/happing-bars"
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
-    private lateinit var dataSource: PGSimpleDataSource
     private lateinit var database: AdminDatabase
     private lateinit var mvc: MockMvc
 
@@ -49,7 +59,7 @@ class AdminApiTest {
         require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
             "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
         }
-        dataSource = PGSimpleDataSource().apply {
+        val dataSource = PGSimpleDataSource().apply {
             setURL(url)
             user = System.getenv("HAP_COUNTER_TEST_DB_USER")
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
@@ -63,10 +73,11 @@ class AdminApiTest {
             configureFlyway(dataSource).schemas(schema).locations("filesystem:$baseDdl").load().migrate()
         }
         flyway.load().migrate()
+        val locationRepository = LocationRepository()
         mvc = MockMvcBuilders.standaloneSetup(
-            AdminLocationController(dataSource),
-            AdminHappingBarController(dataSource),
-        ).build()
+            AdminLocationController(LocationService(database, locationRepository)),
+            AdminHappingBarController(HappingBarService(database, HappingBarRepository(), locationRepository)),
+        ).setControllerAdvice(AdminExceptionHandler()).build()
     }
 
     @AfterEach
@@ -78,7 +89,7 @@ class AdminApiTest {
 
     @Test
     fun `startup connectivity check succeeds against PostgreSQL`() {
-        NeonDatabaseConfiguration().verifyNeonConnection(dataSource).run(DefaultApplicationArguments())
+        NeonDatabaseConfiguration().verifyNeonConnection(database).run(DefaultApplicationArguments())
     }
 
     @Test

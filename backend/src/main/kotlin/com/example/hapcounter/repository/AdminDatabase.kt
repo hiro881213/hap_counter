@@ -1,4 +1,4 @@
-package com.example.hapcounter
+package com.example.hapcounter.repository
 
 import java.sql.Connection
 import java.sql.SQLException

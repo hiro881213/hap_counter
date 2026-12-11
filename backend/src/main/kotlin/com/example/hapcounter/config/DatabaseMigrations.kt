@@ -1,4 +1,4 @@
-package com.example.hapcounter
+package com.example.hapcounter.config
 
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway

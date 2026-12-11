@@ -1,5 +1,6 @@
-package com.example.hapcounter
+package com.example.hapcounter.config
 
+import com.example.hapcounter.repository.AdminDatabase
 import java.net.URI
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway
@@ -20,6 +21,9 @@ class NeonDatabaseConfiguration {
     @Bean
     fun neonDataSource(@Value("\${DATABASE_URL}") databaseUrl: String): DataSource =
         postgresDataSource(databaseUrl)
+
+    @Bean
+    internal fun adminDatabase(dataSource: DataSource): AdminDatabase = AdminDatabase(dataSource)
 
     @Bean(initMethod = "migrate")
     fun flyway(@Value("\${DATABASE_URL_UNPOOLED}") databaseUrl: String): Flyway =
@@ -50,9 +54,9 @@ class NeonDatabaseConfiguration {
     }
 
     @Bean
-    fun verifyNeonConnection(dataSource: DataSource): ApplicationRunner = ApplicationRunner {
+    internal fun verifyNeonConnection(database: AdminDatabase): ApplicationRunner = ApplicationRunner {
         val expected = intLiteral(1)
-        val result = AdminDatabase(dataSource).transaction {
+        val result = database.transaction {
             Table.Dual.select(expected).single()[expected]
         }
         check(result == 1) { "PostgreSQL connectivity check failed" }

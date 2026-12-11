@@ -1,4 +1,4 @@
-package com.example.hapcounter
+package com.example.hapcounter.repository
 
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
