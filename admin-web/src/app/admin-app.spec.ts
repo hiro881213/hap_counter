@@ -114,6 +114,9 @@ describe('AdminAppComponent', () => {
     const manualRunButton = executionTime?.nextElementSibling as HTMLButtonElement;
     expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
     expect(manualRunButton?.disabled).toBe(false);
+    const notes = status?.nextElementSibling;
+    expect(notes).toBeInstanceOf(HTMLTextAreaElement);
+    expect(notes?.getAttribute('aria-label')).toBe('メモ');
     expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
     expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
     const tooltip = await TestbedHarnessEnvironment.loader(fixture)
