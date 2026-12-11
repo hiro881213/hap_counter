@@ -6,7 +6,7 @@ import pg from 'pg';
 import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 
 const testDatabaseUrl = process.env.HAP_COUNTER_BATCH_TEST_DATABASE_URL;
-const migrations = new URL('../../../../db/migration/ddl/V1_50/', import.meta.url);
+const migrations = new URL('../../../db/migration/ddl/V1_50/', import.meta.url);
 
 test('PostgreSQL に失敗を追記し、成功時は対象店舗の古い履歴だけを削除する', {
   skip: !testDatabaseUrl && 'HAP_COUNTER_BATCH_TEST_DATABASE_URL が未設定',

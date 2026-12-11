@@ -5,20 +5,16 @@
 ```text
 batch/
 └── src/
-    ├── cli/
-    │   └── check-bbs-url.ts
-    ├── http/                        # 管理画面用 API と通信処理
-    ├── jobs/
-    │   └── check-bbs-url/
-    │       ├── check-bbs-url.ts
-    │       └── check-bbs-url.spec.ts
-    └── shared/                      # CLI・API で共通の処理
+    ├── controller/  # 管理画面用 API と CLI の入力・応答
+    ├── service/     # 掲示板の疎通確認・解析
+    ├── model/       # 店舗と解析結果の型・定数
+    ├── repository/  # PostgreSQL への解析結果の保存
+    ├── client/      # 公開 URL への HTTP 通信
+    └── shared/      # 共通の入力検証
 ```
 
-新しいバッチは `src/jobs/<バッチ名>/` に実装とテストを置きます。
-CLI から実行するバッチには `src/cli/` に入口を置き、`package.json` にコマンドを追加します。
-管理画面用APIや定期実行を追加するときは `src/jobs/` の処理を呼び出せます。
-複数のバッチで共通処理が必要になったら `src/shared/` にまとめます。
+API と CLI はコントローラーから同じサービスを呼び出します。
+CLI の実行コマンドは `package.json` に定義し、テストは対象の実装と同じディレクトリに置きます。
 
 ## 掲示板URLの疎通確認
 

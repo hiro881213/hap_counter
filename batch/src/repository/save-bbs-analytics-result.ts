@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
-
-export const bbsAnalyticsStoreIdentifier = 'RED_DRAGON_HONTEN';
-type ResultStatus = 'SUCCESS' | 'ERROR';
+import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
+import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
 
 interface Database {
   happing_bar_info: {
@@ -14,12 +13,12 @@ interface Database {
     id: string;
     bar_id: string;
     last_executed_at: Date;
-    result_status: ResultStatus | 'PENDING';
+    result_status: BbsAnalyticsResultStatus | 'PENDING';
     created_at: Date;
   };
 }
 
-export async function saveBbsAnalyticsResult(storeId: string, status: ResultStatus): Promise<void> {
+export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL が設定されていません。');

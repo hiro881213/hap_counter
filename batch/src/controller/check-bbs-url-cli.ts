@@ -1,4 +1,4 @@
-import { checkBbsUrl } from '../jobs/check-bbs-url/check-bbs-url.ts';
+import { checkBbsUrl } from '../service/check-bbs-url.ts';
 
 const args = process.argv.slice(2);
 if (args.length !== 1) {

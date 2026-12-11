@@ -1,12 +1,8 @@
-import { fetchPublicUrl } from '../../http/public-http.ts';
-import { checkBbsUrl } from '../check-bbs-url/check-bbs-url.ts';
-import { bbsAnalyticsStoreIdentifier, saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
-
-type Store = {
-  id: string;
-  identifier?: string | null;
-  hpBbsUrl?: string | null;
-};
+import { fetchPublicUrl } from '../client/public-http.ts';
+import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
+import type { Store } from '../model/store.ts';
+import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
+import { checkBbsUrl } from './check-bbs-url.ts';
 
 export async function analyzeBbs(
   storeId: string,

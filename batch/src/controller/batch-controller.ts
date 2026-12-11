@@ -1,9 +1,9 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { analyzeBbs } from '../jobs/analyze-bbs/analyze-bbs.ts';
-import { checkBbsUrl } from '../jobs/check-bbs-url/check-bbs-url.ts';
+import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { checkBbsUrl } from '../service/check-bbs-url.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
-import { fetchPublicUrl } from './public-http.ts';
+import { fetchPublicUrl } from '../client/public-http.ts';
 
 export async function handleBatchRequest(
   request: IncomingMessage,

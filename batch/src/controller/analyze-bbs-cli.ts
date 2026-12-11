@@ -1,4 +1,4 @@
-import { analyzeBbs } from '../jobs/analyze-bbs/analyze-bbs.ts';
+import { analyzeBbs } from '../service/analyze-bbs.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
 
 const args = process.argv.slice(2);

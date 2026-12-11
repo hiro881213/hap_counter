@@ -7,7 +7,7 @@ import { checkBbsUrl } from './check-bbs-url.ts';
 const bbsUrl = 'https://example.org/bbs';
 
 test('CLI は不正なURLを終了コード1で拒否する', () => {
-  const script = fileURLToPath(new URL('../../cli/check-bbs-url.ts', import.meta.url));
+  const script = fileURLToPath(new URL('../controller/check-bbs-url-cli.ts', import.meta.url));
   const result = spawnSync(process.execPath, [script, 'invalid'], { encoding: 'utf8' });
   assert.ifError(result.error);
   assert.equal(result.status, 1);

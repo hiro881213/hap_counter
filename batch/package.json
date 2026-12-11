@@ -6,10 +6,10 @@
     "node": "^26.14.0"
   },
   "scripts": {
-    "start": "node src/http/server.ts",
+    "start": "node src/controller/batch-controller.ts",
     "test": "node --test \"src/**/*.spec.ts\"",
-    "check-bbs-url": "node src/cli/check-bbs-url.ts",
-    "analyze-bbs": "node src/cli/analyze-bbs.ts"
+    "check-bbs-url": "node src/controller/check-bbs-url-cli.ts",
+    "analyze-bbs": "node src/controller/analyze-bbs-cli.ts"
   },
   "dependencies": {
     "kysely": "^0.29.9",

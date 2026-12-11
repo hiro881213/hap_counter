@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
-import { analyzeBbs } from '../jobs/analyze-bbs/analyze-bbs.ts';
-import { handleBatchRequest } from './server.ts';
+import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { handleBatchRequest } from './batch-controller.ts';
 
 test('疎通確認APIは対象URLを処理し、解析APIは結果を保存してから応答する', async (t) => {
   const checkedUrls: string[] = [];
