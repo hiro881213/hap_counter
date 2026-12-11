@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import pg from 'pg';
-import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
+import { hasRecentBbsAnalyticsSuccess, saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 
 const testDatabaseUrl = process.env.HAP_COUNTER_BATCH_TEST_DATABASE_URL;
 const migrations = new URL('../../../db/migration/ddl/V1_50/', import.meta.url);
@@ -56,6 +56,7 @@ test('PostgreSQL に失敗を追記し、成功時は対象店舗の古い履歴
     );
     const failed = (await history()).rows;
     assert.deepEqual(failed.map(({ result_status }) => result_status), ['ERROR', 'ERROR']);
+    assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
 
     await t.test('履歴の削除に失敗した場合は新しい成功結果もロールバックする', async () => {
       await client.query(`
@@ -83,6 +84,15 @@ test('PostgreSQL に失敗を追記し、成功時は対象店舗の古い履歴
     assert.ok(rows[0].last_executed_at instanceof Date);
     assert.deepEqual(rows[0].last_executed_at, rows[0].created_at);
     assert.ok(failed.every(({ id }) => id !== rows[0].id));
+
+    await saveBbsAnalyticsResult(storeId, 'ERROR');
+    assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), true);
+    assert.equal(await hasRecentBbsAnalyticsSuccess(otherId), false);
+    await client.query(
+      "UPDATE bbs_analytics_result SET last_executed_at = statement_timestamp() - interval '3 minutes' WHERE id = $1",
+      [rows[0].id],
+    );
+    assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
 
     await assert.rejects(saveBbsAnalyticsResult(otherId, 'SUCCESS'), /解析対象の店舗が見つかりません/);
     const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [otherId]);

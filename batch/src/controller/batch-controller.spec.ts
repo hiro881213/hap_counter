@@ -10,6 +10,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const savedResults: Array<{ storeId: string; resultStatus: string }> = [];
   const successId = '550e8400-e29b-41d4-a716-446655440000';
   const failedId = '550e8400-e29b-41d4-a716-446655440001';
+  const recentSuccessId = '550e8400-e29b-41d4-a716-446655440002';
   const stores = [
     { id: successId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/bbs/' },
     { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
@@ -22,7 +23,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     return 200;
   }, async (storeId, resultStatus) => {
     savedResults.push({ storeId, resultStatus });
-  })));
+  }, async (storeId) => storeId === recentSuccessId)));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise<void>((resolve, reject) =>
@@ -57,6 +58,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     storeId: successId, resultStatus: 'SUCCESS',
   }]);
   assert.equal((await analyze(failedId)).status, 422);
+  assert.equal((await analyze(recentSuccessId)).status, 204);
   assert.equal((await analyze('invalid')).status, 400);
   assert.deepEqual(savedResults.slice(1), [{
     storeId: failedId, resultStatus: 'ERROR',

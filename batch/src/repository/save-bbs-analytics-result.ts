@@ -17,17 +17,38 @@ interface Database {
   };
 }
 
-export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
+function openDatabase(): Kysely<Database> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('DATABASE_URL が設定されていません。');
   }
 
-  const db = new Kysely<Database>({
+  return new Kysely<Database>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 }),
     }),
   });
+}
+
+export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boolean> {
+  const db = openDatabase();
+  try {
+    const result = await db.selectFrom('bbs_analytics_result')
+      .select('id')
+      .where('bar_id', '=', storeId)
+      .where('result_status', '=', 'SUCCESS')
+      .where('last_executed_at', '>=', sql<Date>`statement_timestamp() - interval '3 minutes'`)
+      .where('last_executed_at', '<=', sql<Date>`statement_timestamp()`)
+      .limit(1)
+      .executeTakeFirst();
+    return result !== undefined;
+  } finally {
+    await db.destroy();
+  }
+}
+
+export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
+  const db = openDatabase();
 
   try {
     await db.transaction().execute(async (transaction) => {

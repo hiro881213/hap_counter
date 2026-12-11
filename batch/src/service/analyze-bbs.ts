@@ -1,7 +1,7 @@
 import { fetchStores } from '../client/happing-bar-api.ts';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
-import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
+import { hasRecentBbsAnalyticsSuccess, saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { checkBbsUrl } from './check-bbs-url.ts';
 
 export async function analyzeBbs(
@@ -9,8 +9,12 @@ export async function analyzeBbs(
   request = fetch,
   accessBbs = (url: string) => checkBbsUrl(url, fetchPublicUrl),
   saveResult = saveBbsAnalyticsResult,
+  hasRecentSuccess = hasRecentBbsAnalyticsSuccess,
 ): Promise<void> {
   const normalizedStoreId = storeId.toLowerCase();
+  if (await hasRecentSuccess(normalizedStoreId)) {
+    return;
+  }
   const stores = await fetchStores(request);
   const store = stores.find(({ id }) => id === normalizedStoreId);
   if (!store) {
