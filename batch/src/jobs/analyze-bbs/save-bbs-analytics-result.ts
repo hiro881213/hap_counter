@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
-export type ResultStatus = 'SUCCESS' | 'ERROR';
+export const bbsAnalyticsStoreIdentifier = 'RED_DRAGON_HONTEN';
+
+type ResultStatus = 'SUCCESS' | 'ERROR';
 
 export async function saveBbsAnalyticsResult(storeId: string, status: ResultStatus): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -17,8 +19,10 @@ export async function saveBbsAnalyticsResult(storeId: string, status: ResultStat
       await client.query("SET LOCAL statement_timeout = '10s'");
       // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
       const store = await client.query(
-        "SELECT id FROM happing_bar_info WHERE id = $1 AND identifier = 'RED_DRAGON_HONTEN' FOR NO KEY UPDATE",
-        [storeId],
+        `SELECT id FROM happing_bar_info
+         WHERE id = $1 AND identifier = $2
+         FOR NO KEY UPDATE`,
+        [storeId, bbsAnalyticsStoreIdentifier],
       );
       if (store.rowCount === 0) {
         throw new Error('解析対象の店舗が見つかりません。');

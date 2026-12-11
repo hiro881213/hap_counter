@@ -1,6 +1,6 @@
 import { fetchPublicUrl } from '../../http/public-http.ts';
 import { checkBbsUrl } from '../check-bbs-url/check-bbs-url.ts';
-import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
+import { bbsAnalyticsStoreIdentifier, saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 
 type Store = {
   id: string;
@@ -29,7 +29,7 @@ export async function analyzeBbs(
   if (!store) {
     throw new Error('指定された店舗IDの店舗が見つかりません。');
   }
-  if (store.identifier !== 'RED_DRAGON_HONTEN') {
+  if (store.identifier !== bbsAnalyticsStoreIdentifier) {
     return;
   }
   let accessError: Error | undefined;
