@@ -1,9 +1,23 @@
 import { randomUUID } from 'node:crypto';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 
 export const bbsAnalyticsStoreIdentifier = 'RED_DRAGON_HONTEN';
-
 type ResultStatus = 'SUCCESS' | 'ERROR';
+
+interface Database {
+  happing_bar_info: {
+    id: string;
+    identifier: string;
+  };
+  bbs_analytics_result: {
+    id: string;
+    bar_id: string;
+    last_executed_at: Date;
+    result_status: ResultStatus | 'PENDING';
+    created_at: Date;
+  };
+}
 
 export async function saveBbsAnalyticsResult(storeId: string, status: ResultStatus): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
@@ -11,38 +25,46 @@ export async function saveBbsAnalyticsResult(storeId: string, status: ResultStat
     throw new Error('DATABASE_URL が設定されていません。');
   }
 
-  const client = new pg.Client({ connectionString, connectionTimeoutMillis: 10_000 });
+  const db = new Kysely<Database>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 }),
+    }),
+  });
+
   try {
-    await client.connect();
-    await client.query('BEGIN');
-    try {
-      await client.query("SET LOCAL statement_timeout = '10s'");
+    await db.transaction().execute(async (transaction) => {
+      await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
       // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
-      const store = await client.query(
-        `SELECT id FROM happing_bar_info
-         WHERE id = $1 AND identifier = $2
-         FOR NO KEY UPDATE`,
-        [storeId, bbsAnalyticsStoreIdentifier],
-      );
-      if (store.rowCount === 0) {
+      const store = await transaction.selectFrom('happing_bar_info')
+        .select('id')
+        .where('id', '=', storeId)
+        .where('identifier', '=', bbsAnalyticsStoreIdentifier)
+        .forNoKeyUpdate()
+        .executeTakeFirst();
+      if (!store) {
         throw new Error('解析対象の店舗が見つかりません。');
       }
 
       const resultId = randomUUID();
-      await client.query(
-        `INSERT INTO bbs_analytics_result (id, bar_id, last_executed_at, result_status, created_at)
-         VALUES ($1, $2, statement_timestamp(), $3, statement_timestamp())`,
-        [resultId, storeId, status],
-      );
+      const executedAt = sql<Date>`statement_timestamp()`;
+      await transaction.insertInto('bbs_analytics_result')
+        .values({
+          id: resultId,
+          bar_id: storeId,
+          last_executed_at: executedAt,
+          result_status: status,
+          created_at: executedAt,
+        })
+        .execute();
+
       if (status === 'SUCCESS') {
-        await client.query('DELETE FROM bbs_analytics_result WHERE bar_id = $1 AND id <> $2', [storeId, resultId]);
+        await transaction.deleteFrom('bbs_analytics_result')
+          .where('bar_id', '=', storeId)
+          .where('id', '!=', resultId)
+          .execute();
       }
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK').catch(() => {});
-      throw error;
-    }
+    });
   } finally {
-    await client.end();
+    await db.destroy();
   }
 }

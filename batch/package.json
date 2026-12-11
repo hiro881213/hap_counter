@@ -12,6 +12,7 @@
     "analyze-bbs": "node src/cli/analyze-bbs.ts"
   },
   "dependencies": {
+    "kysely": "^0.29.9",
     "pg": "^8.23.1"
   }
 }
