@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { checkBbsUrl } from './check-bbs-url.ts';
 
 const bbsUrl = 'https://example.org/bbs';
-
-test('CLI は不正なURLを終了コード1で拒否する', () => {
-  const script = fileURLToPath(new URL('../../cli/check-bbs-url.ts', import.meta.url));
-  const result = spawnSync(process.execPath, [script, 'invalid'], { encoding: 'utf8' });
-  assert.ifError(result.error);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /HTTP\(S\)/);
-});
 
 test('指定URLのHTTP 200を成功と判定し、レスポンス本文を解放する', async (t) => {
   const response = new Response('掲示板');

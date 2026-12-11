@@ -1,12 +1,8 @@
-import { fetchPublicUrl } from '../../http/public-http.ts';
-import { checkBbsUrl } from '../check-bbs-url/check-bbs-url.ts';
-import { bbsAnalyticsStoreIdentifier, saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
-
-type Store = {
-  id: string;
-  identifier?: string | null;
-  hpBbsUrl?: string | null;
-};
+import { fetchStores } from '../client/happing-bar-api.ts';
+import { fetchPublicUrl } from '../client/public-http.ts';
+import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
+import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
+import { checkBbsUrl } from './check-bbs-url.ts';
 
 export async function analyzeBbs(
   storeId: string,
@@ -14,18 +10,9 @@ export async function analyzeBbs(
   accessBbs = (url: string) => checkBbsUrl(url, fetchPublicUrl),
   saveResult = saveBbsAnalyticsResult,
 ): Promise<void> {
-  const apiTarget = process.env.API_TARGET ?? 'http://127.0.0.1:8080';
-  const storesUrl = new URL('/api/admin/happing-bars', apiTarget);
-  const response = await request(storesUrl, {
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`店舗情報を取得できません (HTTP ${response.status})`);
-  }
-
-  const stores: Store[] = await response.json();
-  const store = stores.find(({ id }) => id === storeId.toLowerCase());
+  const normalizedStoreId = storeId.toLowerCase();
+  const stores = await fetchStores(request);
+  const store = stores.find(({ id }) => id === normalizedStoreId);
   if (!store) {
     throw new Error('指定された店舗IDの店舗が見つかりません。');
   }

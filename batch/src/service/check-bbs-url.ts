@@ -1,4 +1,4 @@
-import { isHttpUrl } from '../../shared/http-url.ts';
+import { isHttpUrl } from '../shared/http-url.ts';
 
 const timeoutMs = 10_000;
 
