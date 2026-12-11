@@ -25,7 +25,9 @@ const loading: StoreBbsDetail = {
 
 @Component({
   selector: 'app-store-bbs-detail',
-  imports: [AsyncPipe, DatePipe, MatButtonModule, MatDialogModule, MatProgressSpinnerModule, MatTooltipModule, RouterLink],
+  imports: [
+    AsyncPipe, DatePipe, MatButtonModule, MatDialogModule, MatProgressSpinnerModule, MatTooltipModule, RouterLink,
+  ],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
 })
@@ -55,7 +57,7 @@ export class StoreBbsDetailComponent {
   private executeAnalysis(storeId: string | null, storeName: string) {
     this.running.set(true);
     const dialogRef = this.dialog.open(this.progressDialog(), {
-      ariaLabel: `${storeName} BBS解析中`,
+      ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
       maxWidth: 'calc(100vw - 2rem)',
       autoFocus: 'dialog',

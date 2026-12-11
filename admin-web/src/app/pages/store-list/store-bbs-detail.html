@@ -63,7 +63,7 @@
 <ng-template #progressDialog let-storeName>
   <mat-dialog-content class="analysis-progress">
     <mat-spinner [diameter]="40" aria-label="BBS解析の進行状況" />
-    <span class="analysis-progress-label">
+    <span class="analysis-progress-label" id="bbs-analysis-progress-label">
       <span class="analysis-progress-store" [title]="storeName">{{ storeName }}</span>
       <span>BBS解析中</span>
     </span>
