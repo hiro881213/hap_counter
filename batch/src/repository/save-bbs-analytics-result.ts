@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
-import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
-import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import { bbsAnalyticsStoreIdentifier, type BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
 
 interface Database {
   happing_bar_info: {
@@ -12,7 +11,7 @@ interface Database {
   bbs_analytics_result: {
     id: string;
     bar_id: string;
-    last_executed_at: Date;
+    last_executed_at: Date | null;
     result_status: BbsAnalyticsResultStatus | 'PENDING';
     created_at: Date;
   };

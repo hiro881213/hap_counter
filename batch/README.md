@@ -9,7 +9,7 @@ batch/
     ├── service/     # 掲示板の疎通確認・解析
     ├── model/       # 店舗と解析結果の型・定数
     ├── repository/  # PostgreSQL への解析結果の保存
-    ├── client/      # 公開 URL への HTTP 通信
+    ├── client/      # バックエンド API と公開 URL への HTTP 通信
     └── shared/      # 共通の入力検証
 ```
 

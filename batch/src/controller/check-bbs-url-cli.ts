@@ -1,15 +1,11 @@
 import { checkBbsUrl } from '../service/check-bbs-url.ts';
+import { runCli } from './run-cli.ts';
 
-const args = process.argv.slice(2);
-if (args.length !== 1) {
-  console.error('使い方: npm --prefix batch run check-bbs-url -- <掲示板URL>');
-  process.exitCode = 1;
-} else {
-  try {
-    const status = await checkBbsUrl(args[0]);
+await runCli(
+  '使い方: npm --prefix batch run check-bbs-url -- <掲示板URL>',
+  '掲示板URLの確認に失敗しました。',
+  async (url) => {
+    const status = await checkBbsUrl(url);
     console.log(`掲示板URLにアクセスできました (HTTP ${status})`);
-  } catch (error: unknown) {
-    console.error(error instanceof Error ? error.message : '掲示板URLの確認に失敗しました。');
-    process.exitCode = 1;
-  }
-}
+  },
+);

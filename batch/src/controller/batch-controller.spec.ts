@@ -41,7 +41,10 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.equal((await post(JSON.stringify({ url: 123 }))).status, 400);
   assert.equal((await post('{')).status, 400);
   assert.equal((await post('{}', 'text/plain')).status, 415);
-  assert.equal((await fetch(endpoint)).status, 405);
+  const wrongMethod = await fetch(endpoint);
+  assert.equal(wrongMethod.status, 405);
+  assert.equal(wrongMethod.headers.get('Allow'), 'POST');
+  assert.equal((await fetch(new URL('/batch-api/unknown', endpoint))).status, 404);
   assert.deepEqual(checkedUrls, ['https://example.org/bbs/', 'https://example.org/missing/']);
 
   const analyze = (storeId: string) => fetch(new URL('/batch-api/analyze-bbs', endpoint), {

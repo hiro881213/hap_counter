@@ -57,6 +57,25 @@ test('PostgreSQL に失敗を追記し、成功時は対象店舗の古い履歴
     const failed = (await history()).rows;
     assert.deepEqual(failed.map(({ result_status }) => result_status), ['ERROR', 'ERROR']);
 
+    await t.test('履歴の削除に失敗した場合は新しい成功結果もロールバックする', async () => {
+      await client.query(`
+        CREATE FUNCTION reject_history_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION '履歴削除テストエラー';
+        END;
+        $$;
+        CREATE TRIGGER reject_history_delete BEFORE DELETE ON bbs_analytics_result
+        FOR EACH ROW EXECUTE FUNCTION reject_history_delete();
+      `);
+      try {
+        await assert.rejects(saveBbsAnalyticsResult(storeId, 'SUCCESS'), /履歴削除テストエラー/);
+        const afterRollback = (await history()).rows;
+        assert.deepEqual(afterRollback.map(({ id }) => id).sort(), failed.map(({ id }) => id).sort());
+      } finally {
+        await client.query('DROP TRIGGER reject_history_delete ON bbs_analytics_result');
+      }
+    });
+
     await saveBbsAnalyticsResult(storeId, 'SUCCESS');
     const { rows } = await history();
     assert.equal(rows.length, 1);
