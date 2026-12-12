@@ -53,7 +53,7 @@
             </button>
           </div>
         </div>
-        <app-excluded-authors [storeId]="store.id" />
+        <app-excluded-authors [storeId]="store.id" (saveCompleted)="refresh(detail)" />
         <label class="analysis-label" for="bbs-html">BBSのHTML</label>
         <textarea id="bbs-html" class="analysis-notes" rows="12" placeholder="表示できるHTMLがありません"
           [value]="detail.html" readonly></textarea>

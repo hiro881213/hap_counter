@@ -159,6 +159,25 @@ describe('AdminAppComponent', () => {
     return { fixture, router, http, page, button };
   }
 
+  it('refreshes the store and selected authors after saving exclusions', async () => {
+    const { page, http, fixture } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    const field = page.querySelector<HTMLInputElement>('app-excluded-authors input')!;
+    field.value = '店長';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.save-authors')!.click();
+    const url = `${happingBarsUrl}/store-a/excluded-authors`;
+    http.expectNone(happingBarsUrl);
+    http.expectOne({ method: 'PATCH', url }).flush(null);
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '更新後の店舗A' }]);
+    http.expectOne({ method: 'GET', url }).flush({ selected: ['店長', '公式'], candidates: [] });
+    fixture.detectChanges();
+    expect(page.querySelector('.store-name')?.textContent).toBe('更新後の店舗A');
+    expect(page.querySelectorAll('mat-chip-row')).toHaveLength(2);
+  });
+
   it.each([
     {
       scenario: 'success with skipping disabled', responseStatus: 200, refreshStatus: 200, skipRecentSuccess: false,

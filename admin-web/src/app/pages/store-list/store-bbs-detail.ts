@@ -46,24 +46,30 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly manualRun = new Subject<{ storeName: string; skipRecentSuccess: boolean }>();
+  private readonly actions = new Subject<
+    { storeName: string; skipRecentSuccess: boolean } | Pick<StoreBbsDetail, 'runFailed' | 'html'>
+  >();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('id')),
-    switchMap((storeId) => this.manualRun.pipe(
-      startWith(null),
-      exhaustMap((run) => run === null
-        ? this.loadStore(storeId)
-        : this.executeAnalysis(storeId, run.storeName, run.skipRecentSuccess)),
+    switchMap((storeId) => this.actions.pipe(
+      startWith(loading),
+      exhaustMap((action) => 'storeName' in action
+        ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
+        : this.loadStore(storeId, action.runFailed, action.html)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
       startWith(loading),
     )),
   );
 
+  protected refresh({ runFailed, html }: StoreBbsDetail): void {
+    this.actions.next({ runFailed, html });
+  }
+
   protected runManually(storeName: string, skipRecentSuccess: boolean): void {
-    this.manualRun.next({ storeName, skipRecentSuccess });
+    this.actions.next({ storeName, skipRecentSuccess });
   }
 
   private executeAnalysis(storeId: string | null, storeName: string, skipRecentSuccess: boolean) {

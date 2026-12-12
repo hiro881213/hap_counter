@@ -51,9 +51,16 @@ describe('ExcludedAuthorsComponent', () => {
     editor.save.click();
     editor.fixture.detectChanges();
     expect(editor.save.disabled).toBe(true);
+    expect(editor.page.querySelector('[role="progressbar"]')).not.toBeNull();
     const save = http.expectOne({ method: 'PATCH', url });
     expect(save.request.body).toEqual({ added: ['スタッフ'], removed: ['公式'] });
     save.flush(null);
+    editor.fixture.detectChanges();
+    expect(editor.page.querySelector('[role="progressbar"]')).not.toBeNull();
+    http.expectOne({ method: 'GET', url }).flush({ selected: ['スタッフ', '店長'], candidates: [] });
+    editor.fixture.detectChanges();
+    expect(editor.chips()[0]).toContain('スタッフ');
+    expect(editor.page.querySelector('[role="progressbar"]')).toBeNull();
     editor.fixture.detectChanges();
     expect(editor.save.disabled).toBe(true);
     expect(editor.page.textContent).toContain('保存しました');
@@ -83,6 +90,12 @@ describe('ExcludedAuthorsComponent', () => {
     const request = http.expectOne(url);
     expect(request.request.body).toEqual({ added: ['公式'], removed: [] });
     request.flush(null);
+    http.expectOne({ method: 'GET', url }).flush(null, { status: 500, statusText: 'Error' });
+    editor.fixture.detectChanges();
+    expect(editor.page.querySelector('[role="progressbar"]')).toBeNull();
+    expect(editor.page.textContent).toContain('取得できません');
+    editor.page.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    http.expectOne({ method: 'GET', url }).flush({ selected: ['店長', '公式'], candidates: [] });
     editor.fixture.detectChanges();
     expect(editor.chips()).toHaveLength(2);
   });
@@ -99,6 +112,7 @@ describe('ExcludedAuthorsComponent', () => {
     editor.save.click();
     http.expectOne(url).flush(null, { status: 500, statusText: 'Error' });
     editor.fixture.detectChanges();
+    expect(editor.page.querySelector('[role="progressbar"]')).toBeNull();
     expect(editor.chips()[1]).toContain('新人');
     expect(editor.save.disabled).toBe(false);
     expect(editor.page.querySelector('[role="alert"]')?.textContent).toContain('保存できません');

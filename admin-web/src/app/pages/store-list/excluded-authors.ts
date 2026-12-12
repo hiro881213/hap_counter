@@ -1,10 +1,11 @@
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { happingBarsUrl } from './store-record';
 
 interface AuthorOptions {
@@ -14,7 +15,7 @@ interface AuthorOptions {
 
 @Component({
   selector: 'app-excluded-authors',
-  imports: [MatAutocompleteModule, MatButtonModule, MatChipsModule, MatFormFieldModule],
+  imports: [MatAutocompleteModule, MatButtonModule, MatChipsModule, MatFormFieldModule, MatProgressBarModule],
   template: `
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>除外投稿者名</mat-label>
@@ -36,12 +37,15 @@ interface AuthorOptions {
         }
       </mat-autocomplete>
       <mat-hint aria-live="polite">
-        {{ saved() ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
+        {{ saved() && !saving() ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
       </mat-hint>
     </mat-form-field>
     <button mat-flat-button type="button" class="save-authors" [disabled]="!canSave()" (click)="save()">
       {{ saving() ? '保存中…' : '保存' }}
     </button>
+    @if (saving()) {
+      <mat-progress-bar mode="indeterminate" aria-label="除外投稿者名を保存中" />
+    }
     @if (error()) {
       <p role="alert">{{ error() }}
         @if (!loaded()) { <button type="button" (click)="load()">再読み込み</button> }
@@ -63,6 +67,7 @@ interface AuthorOptions {
       padding-inline: 0.875rem;
     }
     .save-authors:not(:disabled) { background: #0369a1; color: white; }
+    mat-progress-bar { grid-column: 1 / -1; margin-block-start: 0.5rem; }
     mat-form-field { width: 100%; }
     mat-hint { color: #475569; }
     [role="alert"] { grid-column: 1 / -1; color: #b91c1c; font-size: var(--font-size-control); }
@@ -70,6 +75,7 @@ interface AuthorOptions {
   `,
 })
 export class ExcludedAuthorsComponent {
+  readonly saveCompleted = output<void>();
   readonly storeId = input.required<string>();
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
@@ -92,7 +98,7 @@ export class ExcludedAuthorsComponent {
   });
   protected readonly canSave = computed(() => {
     const { added, removed } = this.changes();
-    return !this.saving() && !this.query().trim() && (added.length > 0 || removed.length > 0);
+    return this.loaded() && !this.saving() && !this.query().trim() && (added.length > 0 || removed.length > 0);
   });
   protected readonly matches = computed(() => {
     const query = this.query().trim().toLowerCase();
@@ -112,8 +118,13 @@ export class ExcludedAuthorsComponent {
         this.selected.set(selected);
         this.candidates.set(candidates);
         this.loaded.set(true);
+        this.saving.set(false);
       },
-      error: () => this.error.set('除外投稿者名を取得できませんでした。'),
+      error: () => {
+        this.saving.set(false);
+        this.loaded.set(false);
+        this.error.set('除外投稿者名を取得できませんでした。');
+      },
     });
   }
 
@@ -151,9 +162,9 @@ export class ExcludedAuthorsComponent {
     this.saving.set(true);
     this.http.patch<void>(this.url(), this.changes()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.saving.set(false);
-        this.original.set(this.selected());
         this.saved.set(true);
+        this.load();
+        this.saveCompleted.emit();
       },
       error: () => {
         this.saving.set(false);
