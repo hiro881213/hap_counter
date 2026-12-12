@@ -29,7 +29,7 @@
             </svg>
             {{ statusLabel }}
           </span>
-          <div class="analysis-execution">
+          <div class="analysis-history">
             <span>直近のBBS解析</span>
             @if (status !== 'PENDING' && executedAt) {
               <time class="analysis-timestamp" [attr.datetime]="executedAt">
@@ -38,6 +38,12 @@
             } @else {
               <span class="analysis-timestamp analysis-timestamp-empty">-</span>
             }
+          </div>
+          <div class="analysis-actions">
+            <mat-slide-toggle #skipRecentSuccess class="skip-recent-success"
+              [checked]="true" [disabled]="running()">
+              3分以内はスキップ
+            </mat-slide-toggle>
             <button mat-flat-button type="button" class="manual-run-button"
               [disabled]="running()" (click)="runManually(store.name, skipRecentSuccess.checked)">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
@@ -45,13 +51,11 @@
               </svg>
               {{ running() ? 'BBS解析処理中' : 'BBS解析手動実行' }}
             </button>
-            <mat-slide-toggle #skipRecentSuccess class="skip-recent-success"
-              [checked]="true" [disabled]="running()">
-              3分以内はスキップ
-            </mat-slide-toggle>
           </div>
         </div>
-        <textarea class="analysis-notes" rows="12" aria-label="BBSのHTML" [value]="detail.html" readonly></textarea>
+        <label class="analysis-label" for="bbs-html">BBSのHTML</label>
+        <textarea id="bbs-html" class="analysis-notes" rows="12" placeholder="表示できるHTMLがありません"
+          [value]="detail.html" readonly></textarea>
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>

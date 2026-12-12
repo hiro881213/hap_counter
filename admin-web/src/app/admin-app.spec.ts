@@ -111,12 +111,14 @@ describe('AdminAppComponent', () => {
     expect(status?.textContent).toContain('直近のBBS解析');
     const executionTime = status?.querySelector('.analysis-timestamp');
     expect(executionTime?.textContent?.trim()).toBe(timestamp);
-    const manualRunButton = executionTime?.nextElementSibling as HTMLButtonElement;
+    const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
     expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
     expect(manualRunButton?.disabled).toBe(false);
-    const notes = status?.nextElementSibling;
+    const notes = page.querySelector<HTMLTextAreaElement>('.analysis-notes');
     expect(notes).toBeInstanceOf(HTMLTextAreaElement);
-    expect(notes?.getAttribute('aria-label')).toBe('BBSのHTML');
+    expect(notes?.labels[0]?.textContent).toBe('BBSのHTML');
+    expect(notes?.readOnly).toBe(true);
+    expect(notes?.placeholder).toBe('表示できるHTMLがありません');
     expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
     expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
     const tooltip = await TestbedHarnessEnvironment.loader(fixture)
