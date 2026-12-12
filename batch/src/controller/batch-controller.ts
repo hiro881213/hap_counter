@@ -14,6 +14,15 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(body);
 }
 
+function writeAnalysisResponse(response: ServerResponse, status: number, html?: string): void {
+  if (html === undefined) {
+    response.writeHead(status).end();
+    return;
+  }
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    .end(JSON.stringify({ html }));
+}
+
 export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
@@ -58,29 +67,23 @@ export async function handleBatchRequest(
     return;
   }
 
-  const { skipRecentSuccess } = fields;
-  if (field === 'storeId' && skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') {
-    response.writeHead(400).end();
-    return;
-  }
-
   try {
-    const result = field === 'storeId'
-      ? await runAnalysis(value, { skipRecentSuccess: typeof skipRecentSuccess === 'boolean' ? skipRecentSuccess : undefined })
-      : await checkBbsUrl(value, requestUrl);
-    if (typeof result === 'string') {
-      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-        .end(JSON.stringify({ html: result }));
-    } else {
+    if (field === 'url') {
+      await checkBbsUrl(value, requestUrl);
       response.writeHead(204).end();
+      return;
     }
+
+    const { skipRecentSuccess } = fields;
+    if (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') {
+      response.writeHead(400).end();
+      return;
+    }
+    const html = await runAnalysis(value, { skipRecentSuccess });
+    writeAnalysisResponse(response, html === undefined ? 204 : 200, html);
   } catch (error) {
-    if (error instanceof BbsHttpError && error.html !== undefined) {
-      response.writeHead(422, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-        .end(JSON.stringify({ html: error.html }));
-    } else {
-      response.writeHead(422).end();
-    }
+    const html = field === 'storeId' && error instanceof BbsHttpError ? error.html : undefined;
+    writeAnalysisResponse(response, 422, html);
   }
 }
 

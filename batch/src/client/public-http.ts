@@ -97,8 +97,8 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
       },
     }, (response) => {
       const status = response.statusCode ?? 502;
-      const location = response.headers.location;
-      if (includeHtml && !(location && redirectStatuses.includes(status))) {
+      const location = redirectStatuses.includes(status) ? response.headers.location : undefined;
+      if (includeHtml && !location) {
         readHtml(response).then((html) => resolve({ status, html }), reject);
       } else {
         resolve({ status, location });
@@ -110,12 +110,15 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
   });
 }
 
-export async function fetchPublicUrl(initialUrl: URL, { signal, includeHtml = false }: { signal: AbortSignal; includeHtml?: boolean }) {
+export async function fetchPublicUrl(
+  initialUrl: URL,
+  { signal, includeHtml = false }: { signal: AbortSignal; includeHtml?: boolean },
+): Promise<{ status: number; html?: string }> {
   let url = initialUrl;
   for (let redirects = 0; redirects <= 5; redirects++) {
     const { status, location, html } = await requestPage(url, signal, includeHtml);
-    if (!location || !redirectStatuses.includes(status)) {
-      return { status, html };
+    if (!location) {
+      return html === undefined ? { status } : { status, html };
     }
     url = new URL(location, url);
   }

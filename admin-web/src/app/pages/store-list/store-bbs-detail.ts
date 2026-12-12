@@ -91,16 +91,19 @@ export class StoreBbsDetailComponent {
   }
 
   private loadStore(storeId: string | null, runFailed = false, html = '') {
+    const analysisResult = { runFailed, html };
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
+        ...analysisResult,
         store: stores.find((store) => store.id === storeId),
         message: '店舗が見つかりません。',
-        runFailed,
         loadFailed: false,
-        html,
       })),
       catchError(() => of({
-        store: undefined, message: '店舗情報を取得できませんでした。', runFailed, loadFailed: true, html,
+        ...analysisResult,
+        store: undefined,
+        message: '店舗情報を取得できませんでした。',
+        loadFailed: true,
       })),
     );
   }

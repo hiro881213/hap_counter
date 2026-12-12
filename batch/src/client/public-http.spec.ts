@@ -32,6 +32,13 @@ test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は�
     const outgoing = new EventEmitter();
     return Object.assign(outgoing, {
       end() {
+        if (url.pathname === '/large') {
+          onResponse(Object.assign(Readable.from([Buffer.alloc(5 * 1024 * 1024), Buffer.from('x')]), {
+            statusCode: 200,
+            headers: {},
+          }));
+          return;
+        }
         if (url.pathname === '/final') {
           const chunks = [Buffer.from('<p>'), Buffer.from([0x8c, 0x66, 0x8e, 0xa6, 0x94, 0xc2]), Buffer.from('</p>')];
           onResponse(Object.assign(Readable.from(chunks), {
@@ -60,6 +67,13 @@ test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は�
     });
     assert.deepEqual(result, { status: 200, html: '<p>掲示板</p>' });
     assert.equal(request.mock.callCount(), 3);
+
+    const largePage = new URL('https://8.8.8.8/large');
+    assert.deepEqual(await fetchPublicUrl(largePage, { signal: AbortSignal.timeout(1000) }), { status: 200 });
+    await assert.rejects(
+      fetchPublicUrl(largePage, { signal: AbortSignal.timeout(1000), includeHtml: true }),
+      /5 MiBを超えました/,
+    );
   } finally {
     request.mock.restore();
     syncBuiltinESMExports();
