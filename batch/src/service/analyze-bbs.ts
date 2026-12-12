@@ -3,7 +3,8 @@ import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
 import { hasRecentBbsAnalyticsSuccess, saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
 
-interface AnalyzeBbsDependencies {
+interface AnalyzeBbsOptions {
+  skipRecentSuccess?: boolean;
   request?: typeof fetch;
   accessBbs?: (url: string) => Promise<string>;
   saveResult?: typeof saveBbsAnalyticsResult;
@@ -11,13 +12,14 @@ interface AnalyzeBbsDependencies {
 }
 
 export async function analyzeBbs(storeId: string, {
+  skipRecentSuccess = true,
   request = fetch,
   accessBbs = fetchBbsHtml,
   saveResult = saveBbsAnalyticsResult,
   hasRecentSuccess = hasRecentBbsAnalyticsSuccess,
-}: AnalyzeBbsDependencies = {}): Promise<string | undefined> {
+}: AnalyzeBbsOptions = {}): Promise<string | undefined> {
   const normalizedStoreId = storeId.toLowerCase();
-  if (await hasRecentSuccess(normalizedStoreId)) {
+  if (skipRecentSuccess && await hasRecentSuccess(normalizedStoreId)) {
     return;
   }
   const stores = await fetchStores(request);

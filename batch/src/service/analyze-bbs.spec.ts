@@ -85,3 +85,19 @@ test('指定店舗が直近に成功していれば店舗取得・掲示板ア�
   assert.equal(accessBbs.mock.callCount(), 0);
   assert.equal(saveResult.mock.callCount(), 0);
 });
+
+test('スキップを無効にすると直近の成功を照会せず解析結果を保存する', async (t) => {
+  const hasRecentSuccess = t.mock.fn(async () => true);
+  const saveResult = t.mock.fn(async () => {});
+  const html = await analyzeBbs(storeId, {
+    skipRecentSuccess: false,
+    request: async () => Response.json([{ id: storeId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl }]),
+    accessBbs: async () => '<p>掲示板</p>',
+    saveResult,
+    hasRecentSuccess,
+  });
+
+  assert.equal(hasRecentSuccess.mock.callCount(), 0);
+  assert.equal(html, '<p>掲示板</p>');
+  assert.deepEqual(saveResult.mock.calls.map(({ arguments: args }) => args), [[storeId, 'SUCCESS']]);
+});

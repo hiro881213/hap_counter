@@ -18,18 +18,15 @@ export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestUrl = fetchPublicUrl,
-  runAnalysis: (storeId: string) => Promise<string | undefined> = analyzeBbs,
+  runAnalysis: (storeId: string, options: { skipRecentSuccess?: boolean }) => Promise<string | undefined> = analyzeBbs,
 ): Promise<void> {
   let field: 'storeId' | 'url';
-  let run: (input: string) => Promise<unknown>;
   switch (request.url) {
     case '/batch-api/analyze-bbs':
       field = 'storeId';
-      run = runAnalysis;
       break;
     case '/batch-api/check-bbs-url':
       field = 'url';
-      run = (url) => checkBbsUrl(url, requestUrl);
       break;
     default:
       response.writeHead(404).end();
@@ -54,14 +51,23 @@ export async function handleBatchRequest(
     return;
   }
 
-  const value = input && typeof input === 'object' ? (input as Record<string, unknown>)[field] : undefined;
+  const fields = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  const value = fields[field];
   if (typeof value !== 'string' || (field === 'storeId' && !storeIdPattern.test(value))) {
     response.writeHead(400).end();
     return;
   }
 
+  const { skipRecentSuccess } = fields;
+  if (field === 'storeId' && skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') {
+    response.writeHead(400).end();
+    return;
+  }
+
   try {
-    const result = await run(value);
+    const result = field === 'storeId'
+      ? await runAnalysis(value, { skipRecentSuccess: typeof skipRecentSuccess === 'boolean' ? skipRecentSuccess : undefined })
+      : await checkBbsUrl(value, requestUrl);
     if (typeof result === 'string') {
       response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
         .end(JSON.stringify({ html: result }));
