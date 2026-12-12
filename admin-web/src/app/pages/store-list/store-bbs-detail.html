@@ -54,9 +54,13 @@
           </div>
         </div>
         <app-excluded-authors [storeId]="store.id" (saveCompleted)="refresh(detail)" />
-        <label class="analysis-label" for="bbs-html">BBSのHTML</label>
-        <textarea id="bbs-html" class="analysis-notes" rows="12" placeholder="表示できるHTMLがありません"
-          [value]="detail.html" readonly></textarea>
+        @defer (on immediate) {
+          <app-bbs-html-viewer [source]="detail.html" />
+        } @placeholder {
+          <p role="status">HTMLを読み込み中…</p>
+        } @error {
+          <textarea class="analysis-notes" aria-label="BBSのHTML" rows="12" [value]="detail.html" readonly></textarea>
+        }
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>

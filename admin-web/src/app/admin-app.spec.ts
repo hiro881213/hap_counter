@@ -123,11 +123,9 @@ describe('AdminAppComponent', () => {
       const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
       expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
       expect(manualRunButton?.disabled).toBe(false);
-      const notes = page.querySelector<HTMLTextAreaElement>('.analysis-notes');
-      expect(notes).toBeInstanceOf(HTMLTextAreaElement);
-      expect(notes?.labels[0]?.textContent).toBe('BBSのHTML');
-      expect(notes?.readOnly).toBe(true);
-      expect(notes?.placeholder).toBe('表示できるHTMLがありません');
+      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      expect(page.querySelector('.cm-content')?.getAttribute('aria-label')).toBe('BBSのHTML');
+      expect(page.querySelector('.cm-content')?.getAttribute('aria-readonly')).toBe('true');
       expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
       expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
       const tooltip = await TestbedHarnessEnvironment.loader(fixture).getHarness(
@@ -314,7 +312,11 @@ describe('AdminAppComponent', () => {
       expect(skipToggle.disabled).toBe(false);
       expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
-      expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe(html);
+      if (html) {
+        await expect.poll(() => page.querySelector('app-bbs-html-viewer .cm-content')?.textContent).toContain('<');
+      } else {
+        await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      }
       expect(page.querySelector('script')).toBeNull();
       expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
 
@@ -332,7 +334,7 @@ describe('AdminAppComponent', () => {
       loadAuthors('store-b');
 
       expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
-      expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe('');
+      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
       expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
     },

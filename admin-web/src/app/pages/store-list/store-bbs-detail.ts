@@ -1,3 +1,4 @@
+import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
@@ -35,6 +36,7 @@ const loading: StoreBbsDetail = {
   selector: 'app-store-bbs-detail',
   imports: [
     AsyncPipe,
+    BbsHtmlViewerComponent,
     DatePipe,
     ExcludedAuthorsComponent,
     MatButtonModule,
