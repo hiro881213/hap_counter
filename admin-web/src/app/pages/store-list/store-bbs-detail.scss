@@ -145,6 +145,11 @@
   }
 }
 
+.skip-recent-success {
+  grid-column: 3;
+  justify-self: end;
+}
+
 .analysis-notes {
   display: block;
   box-sizing: border-box;

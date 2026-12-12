@@ -151,7 +151,7 @@ describe('AdminAppComponent', () => {
 
   it.each([
     {
-      scenario: 'success', responseStatus: 200, refreshStatus: 200,
+      scenario: 'success with skipping disabled', responseStatus: 200, refreshStatus: 200, skipRecentSuccess: false,
       html: '<script>alert("BBS")</script><p>掲示板</p>',
       bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
       label: '成功', timestamp: '26/12/02 09:00:00', alert: null,
@@ -171,6 +171,7 @@ describe('AdminAppComponent', () => {
     },
   ])('handles manual BBS execution with $scenario', async ({
     responseStatus, refreshStatus, html, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
+    skipRecentSuccess = true,
   }) => {
     const store = {
       id: 'store-a',
@@ -179,6 +180,13 @@ describe('AdminAppComponent', () => {
       bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
     };
     const { fixture, router, http, page, button } = await openBbsDetail([store]);
+    const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(skipToggle.getAttribute('aria-checked')).toBe('true');
+    if (!skipRecentSuccess) {
+      skipToggle.click();
+      fixture.detectChanges();
+      expect(skipToggle.getAttribute('aria-checked')).toBe('false');
+    }
     expect(button.querySelector('svg')).not.toBeNull();
     expect(document.querySelector(bbsProgressDialog)).toBeNull();
 
@@ -195,9 +203,10 @@ describe('AdminAppComponent', () => {
     backdrop?.click();
     expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
     expect(button.disabled).toBe(true);
+    expect(skipToggle.disabled).toBe(true);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
     const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
-    expect(run.request.body).toEqual({ storeId: 'store-a' });
+    expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess });
     button.click();
     http.expectNone('/batch-api/analyze-bbs');
     http.expectNone(happingBarsUrl);
@@ -222,6 +231,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     expect(button.disabled).toBe(false);
+    expect(skipToggle.disabled).toBe(false);
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
     expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe(html);
