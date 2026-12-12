@@ -66,7 +66,9 @@ internal class AdminHappingBarController(
         allowClearingIdentifier: Boolean = false,
     ): HappingBarFields {
         if (!allowClearingIdentifier && identifier == "") throw ResponseStatusException(HttpStatus.BAD_REQUEST)
-        return validator.checked(HappingBarFields(name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim()))
+        return validator.checked(
+            HappingBarFields(name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim()),
+        )
     }
 
     private fun validatedAuthorNames(values: List<String?>?): Set<String> {

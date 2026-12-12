@@ -20,6 +20,7 @@ it('タグの階層をインデントし、原文との切り替え後も読み�
   expect(page.querySelector('.cm-foldGutter')).not.toBeNull();
   expect(page.querySelector('.cm-lineNumbers')).not.toBeNull();
   expect(editor().state.readOnly).toBe(true);
+  const initialView = editor();
   const toggle = page.querySelector('button')!;
   toggle.click();
   fixture.detectChanges();
@@ -27,6 +28,7 @@ it('タグの階層をインデントし、原文との切り替え後も読み�
   expect(editor().state.readOnly).toBe(true);
   toggle.click();
   fixture.detectChanges();
+  expect(editor()).toBe(initialView);
   expect(editor().state.doc.lines).toBeGreaterThan(1);
   expect(page.querySelectorAll('.cm-editor')).toHaveLength(1);
 });
@@ -37,4 +39,16 @@ it('壊れたHTMLは原文で表示し、スクリプトをDOMに挿入しない
   expect(editor().state.doc.toString()).toBe(source);
   expect(page.querySelector('script')).toBeNull();
   expect(page.querySelector('[role="status"]')?.textContent).toContain('原文');
+});
+
+it('大きなHTMLは原文を表示し、別のHTMLに変わったら整形を再開する', async () => {
+  const source = '<p>' + 'a'.repeat(256 * 1024) + '</p>';
+  const { page, editor, fixture } = await mount(source);
+  expect(editor().state.doc.toString()).toBe(source);
+  expect(page.querySelector('button')).toBeNull();
+  fixture.componentRef.setInput('source', '<div><p>投稿</p><p>返信</p></div>');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  expect(page.querySelector('button')?.textContent).toContain('原文を表示');
+  expect(editor().state.doc.toString()).toContain('  <p>返信</p>');
 });

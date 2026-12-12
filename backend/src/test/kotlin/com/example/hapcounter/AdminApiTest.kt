@@ -358,6 +358,18 @@ class AdminApiTest {
     }
 
     @Test
+    fun `rejects embedded NUL before writing store fields or author names to PostgreSQL`() {
+        val invalid = "a\u0000b"
+        val id = createStore("店舗").read<String>("$.id")
+        mvc.perform(jsonRequest(post(stores), "name" to invalid)).andExpect(status().isBadRequest)
+        for (field in listOf("hpHomeUrl", "hpBbsUrl")) {
+            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", field to invalid))
+                .andExpect(status().isBadRequest)
+        }
+        updateAuthors(id, listOf(invalid)).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `accepts 64 Unicode code points in a store or location name`() {
         val name = "𠮷".repeat(64)
 

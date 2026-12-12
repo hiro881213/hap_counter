@@ -30,9 +30,7 @@ export function getDatabase(): Kysely<Database> {
   const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 });
   pool.on('error', error => console.error('待機中のDB接続でエラーが発生しました。', error.message));
   database = new Kysely<Database>({
-    dialect: new PostgresDialect({
-      pool,
-    }),
+    dialect: new PostgresDialect({ pool }),
   });
   return database;
 }

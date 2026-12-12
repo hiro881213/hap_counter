@@ -1,5 +1,6 @@
 package com.example.hapcounter.controller
 
+import com.example.hapcounter.model.POSTGRES_TEXT
 import jakarta.validation.Validator
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -14,9 +15,12 @@ internal fun <T : Any> Validator.checked(input: T): T {
 }
 
 internal data class LocationInput(
-    @field:NotBlank @field:CodePointLength(max = 64) @field:Pattern(regexp = "[^\\x00]*")
+    @field:NotBlank @field:CodePointLength(max = 64) @field:Pattern(regexp = POSTGRES_TEXT)
     val name: String,
     @field:Pattern(regexp = "[A-Za-z]{1,32}") val identifier: String,
 )
 
-internal data class AuthorInput(@field:NotBlank @field:CodePointLength(max = 32) val name: String)
+internal data class AuthorInput(
+    @field:NotBlank @field:CodePointLength(max = 32) @field:Pattern(regexp = POSTGRES_TEXT)
+    val name: String,
+)

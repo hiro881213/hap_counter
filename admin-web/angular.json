@@ -31,7 +31,8 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "buildTarget": "admin-web:build",
-            "tsConfig": "tsconfig.spec.json"
+            "tsConfig": "tsconfig.spec.json",
+            "setupFiles": ["src/app/testing/setup.ts"]
           }
         },
         "serve": {

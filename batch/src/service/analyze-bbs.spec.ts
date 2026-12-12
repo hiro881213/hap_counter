@@ -88,3 +88,18 @@ test('店舗取得後、3分未満なら解析処理の選択前にスキップ�
   assert.equal(accessBbs.mock.callCount(), 1);
   assert.equal(saveResult.mock.callCount(), 1);
 });
+
+test('解析と履歴保存の両方が失敗した場合に両方の原因を残す', async () => {
+  await assert.rejects(
+    analyzeBbs(id, {
+      findStore: async () => store,
+      accessBbs: async () => {
+        throw new Error('HTTP 503');
+      },
+      saveResult: async () => {
+        throw new Error('DB error');
+      },
+    }),
+    /HTTP 503.*DB error/,
+  );
+});

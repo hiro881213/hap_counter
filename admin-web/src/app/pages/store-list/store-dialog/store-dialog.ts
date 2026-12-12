@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -10,7 +10,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { Subscription } from 'rxjs';
 import type { components } from '../../../../../../api-types/schema';
-import { nameValidator } from '../../../shared/name-validator';
+import { formValues, nameValidator } from '../../../shared/editor-form';
 import type { StoreLocations } from '../store-locations';
 
 export type StoreDetails = Pick<
@@ -63,13 +63,13 @@ export class StoreDialogComponent {
   protected readonly identifierMaxLength = 32;
   protected readonly urlMaxLength = 64;
   protected readonly form = inject(NonNullableFormBuilder).group({
-    name: [this.data.store?.name ?? '', nameValidator(true)],
+    name: [this.data.store?.name ?? '', nameValidator('store')],
     identifier: [this.initialIdentifier, Validators.pattern(/^[A-Za-z0-9_-]{1,32}$/)],
     hpHomeUrl: [this.initialHomeUrl, Validators.maxLength(this.urlMaxLength)],
     hpBbsUrl: [this.initialBbsUrl, Validators.maxLength(this.urlMaxLength)],
   });
-  private readonly values = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
-  private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl?.trim() ?? '');
+  private readonly values = formValues(this.form);
+  private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl.trim());
   protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
@@ -82,7 +82,7 @@ export class StoreDialogComponent {
   });
   protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
-    const { name = '', identifier = '', hpHomeUrl = '' } = this.values();
+    const { name, identifier, hpHomeUrl } = this.values();
     const district = this.selectedDistrict();
     if (this.form.invalid || (this.creating && !district)) return null;
     const homeUrl = hpHomeUrl.trim();

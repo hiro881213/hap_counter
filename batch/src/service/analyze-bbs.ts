@@ -13,7 +13,7 @@ interface AnalyzeBbsOptions {
 export async function analyzeBbs(
   storeId: string,
   {
-    skipRecentSuccess = true,
+    skipRecentSuccess: skipRecentExecution = true,
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
     saveResult = saveBbsAnalyticsResult,
@@ -21,30 +21,30 @@ export async function analyzeBbs(
 ): Promise<string | undefined> {
   const store = await findStore(storeId.toLowerCase());
   if (!store) throw new Error('指定された店舗IDの店舗が見つかりません。');
-  if (skipRecentSuccess && store.recentlyExecuted) return;
+  if (skipRecentExecution && store.recentlyExecuted) return;
   const { identifier, id } = store;
   if (!identifier) return;
   const url = store.hpBbsUrl?.trim() ?? '';
 
   let html: string | undefined;
-  let accessError: Error | undefined;
+  let analysisError: Error | undefined;
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
     html = analyzer.parse(await accessBbs(url));
   } catch (error) {
-    accessError = error instanceof Error ? error : new Error(String(error));
+    analysisError = error instanceof Error ? error : new Error(String(error));
   }
 
   try {
-    await saveResult(id, accessError ? 'ERROR' : 'SUCCESS', identifier);
+    await saveResult(id, analysisError ? 'ERROR' : 'SUCCESS', identifier);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     const message = `掲示板アクセス結果を保存できませんでした。 ${reason}`;
-    throw new Error(accessError ? `${accessError.message} ${message}` : message, { cause: error });
+    throw new Error(analysisError ? `${analysisError.message} ${message}` : message, { cause: error });
   }
-  if (accessError) {
-    throw accessError;
+  if (analysisError) {
+    throw analysisError;
   }
   return html;
 }

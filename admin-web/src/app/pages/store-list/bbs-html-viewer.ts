@@ -1,4 +1,14 @@
-import { Component, ElementRef, effect, input, linkedSignal, resource, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  resource,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { selectAll } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
@@ -74,9 +84,19 @@ export class BbsHtmlViewerComponent {
   });
 
   constructor() {
-    effect(onCleanup => {
+    let view: EditorView | undefined;
+    inject(DestroyRef).onDestroy(() => view?.destroy());
+    effect(() => {
       const doc = !this.raw() && this.formatted.hasValue() ? this.formatted.value() : this.source();
-      const view = new EditorView({
+      if (view) {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: doc },
+          selection: { anchor: 0 },
+          scrollIntoView: true,
+        });
+        return;
+      }
+      view = new EditorView({
         parent: this.editor().nativeElement,
         doc,
         extensions: [
@@ -103,7 +123,6 @@ export class BbsHtmlViewerComponent {
           }),
         ],
       });
-      onCleanup(() => view.destroy());
     });
   }
 }

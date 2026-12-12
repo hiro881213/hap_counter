@@ -137,6 +137,11 @@ test(
         saveBbsAnalyticsResult(otherId, 'SUCCESS', 'RED_DRAGON_HONTEN'),
         /解析対象の店舗が見つかりません/,
       );
+      await t.test('プールを閉じた後も新しい接続で履歴を取得できる', async () => {
+        await closeDatabase();
+        assert.notEqual(getDatabase(), db);
+        assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

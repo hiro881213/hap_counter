@@ -1,5 +1,4 @@
 import { Component, computed, inject, linkedSignal, signal, type Signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -7,7 +6,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatRadioModule } from '@angular/material/radio';
 import type { CreateLocationRequest, LocationInfo, LocationLevel } from '../../../shared/location-catalog';
-import { nameValidator } from '../../../shared/name-validator';
+import { formValues, nameValidator } from '../../../shared/editor-form';
 import { LocationCategorySelectComponent } from './location-category-select';
 
 export interface AddLocationDialogData {
@@ -60,10 +59,10 @@ export class AddLocationDialogComponent {
     return this.prefecturesInRegion().length === 0 ? 'この地方に登録済みの都道府県はありません。' : undefined;
   });
   protected readonly form = inject(NonNullableFormBuilder).group({
-    name: [this.data.location?.name ?? '', nameValidator(false)],
+    name: [this.data.location?.name ?? '', nameValidator('location')],
     identifier: [this.data.location?.identifier ?? '', [Validators.required, Validators.pattern(/^[A-Za-z]{1,32}$/)]],
   });
-  private readonly values = toSignal(this.form.valueChanges, { initialValue: this.form.getRawValue() });
+  private readonly values = formValues(this.form);
   private readonly parentCategories = computed(() => {
     const type = this.locationType();
     const region = this.selectedRegion();
@@ -83,7 +82,7 @@ export class AddLocationDialogComponent {
     return null;
   });
   private readonly saveRequest = computed<CreateLocationRequest | null>(() => {
-    const { name = '', identifier = '' } = this.values();
+    const { name, identifier } = this.values();
     const parents = this.data.location ? {} : this.parentCategories();
     if (this.form.invalid || !parents) return null;
     return { name, identifier, ...parents };
