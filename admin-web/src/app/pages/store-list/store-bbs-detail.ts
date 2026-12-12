@@ -7,7 +7,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
+import { Subject, catchError, filter, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
@@ -56,7 +56,8 @@ export class StoreBbsDetailComponent {
     map((params) => params.get('id')),
     switchMap((storeId) => this.actions.pipe(
       startWith(loading),
-      exhaustMap((action) => 'storeName' in action
+      filter(() => !this.running()),
+      switchMap((action) => 'storeName' in action
         ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
         : this.loadStore(storeId, action.runFailed, action.html)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),

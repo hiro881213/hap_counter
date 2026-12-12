@@ -76,6 +76,32 @@ describe('ExcludedAuthorsComponent', () => {
     expect(reopened.save.disabled).toBe(true);
   });
 
+  it('saves an empty selection and ignores repeated clicks while saving', () => {
+    const editor = open(['店長']);
+    editor.page.querySelector<HTMLButtonElement>('[aria-label="店長の除外を解除"]')!.click();
+    editor.fixture.detectChanges();
+    editor.save.click();
+    editor.save.click();
+    const request = http.expectOne({ method: 'PATCH', url });
+    expect(request.request.body).toEqual({ added: [], removed: ['店長'] });
+    request.flush(null);
+    http.expectOne({ method: 'GET', url }).flush({ selected: [], candidates: [] });
+    editor.fixture.detectChanges();
+    expect(editor.chips()).toHaveLength(0);
+    expect(editor.save.disabled).toBe(true);
+  });
+
+  it('counts Unicode code points and waits for unconfirmed text before saving', () => {
+    const editor = open([]);
+    editor.type('🌱'.repeat(32));
+    editor.enter();
+    expect(editor.chips()).toHaveLength(1);
+    editor.type('未確定');
+    expect(editor.save.disabled).toBe(true);
+    editor.type('');
+    expect(editor.save.disabled).toBe(false);
+  });
+
   it('filters the dropdown and saves a selected candidate', async () => {
     const editor = open(['店長']);
     editor.field.focus();

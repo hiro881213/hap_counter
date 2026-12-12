@@ -159,8 +159,9 @@ describe('AdminAppComponent', () => {
     return { fixture, router, http, page, button };
   }
 
-  it('refreshes the store and selected authors after saving exclusions', async () => {
-    const { page, http, fixture } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+  async function saveAuthor() {
+    const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const { page, http, fixture } = detail;
     fixture.detectChanges();
     const field = page.querySelector<HTMLInputElement>('app-excluded-authors input')!;
     field.value = '店長';
@@ -171,6 +172,24 @@ describe('AdminAppComponent', () => {
     const url = `${happingBarsUrl}/store-a/excluded-authors`;
     http.expectNone(happingBarsUrl);
     http.expectOne({ method: 'PATCH', url }).flush(null);
+    return { ...detail, url };
+  }
+
+  it('starts manual analysis even while the store is refreshing after a save', async () => {
+    const { button, http, fixture, url } = await saveAuthor();
+    const refresh = http.expectOne(happingBarsUrl);
+    http.expectOne(url).flush({ selected: ['店長'], candidates: [] });
+    button.click();
+    fixture.detectChanges();
+    expect(refresh.cancelled).toBe(true);
+    http.expectOne('/batch-api/analyze-bbs').flush({ html: '<p>更新</p>' });
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
+  it('refreshes the store and selected authors after saving exclusions', async () => {
+    const { page, http, fixture, url } = await saveAuthor();
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '更新後の店舗A' }]);
     http.expectOne({ method: 'GET', url }).flush({ selected: ['店長', '公式'], candidates: [] });
     fixture.detectChanges();

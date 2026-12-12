@@ -109,7 +109,8 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.prepareStatement("""
                 INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, visit_date, bar_id)
-                VALUES (gen_random_uuid(), 1, '常連', '', '', CURRENT_DATE, ?)
+                SELECT gen_random_uuid(), n, author, '', '', CURRENT_DATE, ?
+                FROM (VALUES (1, '常連'), (2, ' 常連　'), (3, '　')) AS posts(n, author)
             """.trimIndent()).use {
                 it.setObject(1, UUID.fromString(first))
                 it.executeUpdate()
@@ -128,6 +129,25 @@ class AdminApiTest {
         change(removed = listOf("公式", "店長")).andExpect(status().isNoContent)
         assertTrue(options(first).read<List<String>>("$.selected").isEmpty())
         mvc.perform(get("$stores/${UUID.randomUUID()}/excluded-authors")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `author changes preserve unedited names and other stores with the same author`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        fun update(id: String, added: List<String>, removed: List<String> = emptyList()) =
+            mvc.perform(jsonRequest(patch("$stores/$id/excluded-authors"), "added" to added, "removed" to removed))
+        fun selected(id: String) = JsonPath.parse(mvc.perform(get("$stores/$id/excluded-authors"))
+            .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream())
+            .read<List<String>>("$.selected").toSet()
+
+        val longName = "🌱".repeat(32)
+        update(first, listOf("店長", " 店長 ", longName)).andExpect(status().isNoContent)
+        update(second, listOf("店長")).andExpect(status().isNoContent)
+        update(first, listOf("公式"), listOf("店長")).andExpect(status().isNoContent)
+        assertEquals(setOf(longName, "公式"), selected(first))
+        assertEquals(setOf("店長"), selected(second))
+        update(UUID.randomUUID().toString(), listOf("公式")).andExpect(status().isNotFound)
     }
 
     @Test

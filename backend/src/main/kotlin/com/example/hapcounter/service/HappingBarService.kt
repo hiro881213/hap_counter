@@ -20,13 +20,13 @@ internal class HappingBarService(
 
     fun authorOptions(id: UUID) = database.transaction {
         if (!stores.exists(id)) throw AdminNotFound()
-        stores.excludedAuthors(id) to stores.postAuthors(id)
+        val candidates = stores.postAuthors(id).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        stores.excludedAuthors(id) to candidates
     }
 
     fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = database.transaction {
         if (!stores.exists(id)) throw AdminNotFound()
-        added.forEach { stores.setAuthorExclusion(id, it, true) }
-        removed.forEach { stores.setAuthorExclusion(id, it, false) }
+        stores.updateExcludedAuthors(id, added, removed)
     }
 
     fun create(fields: HappingBarFields): HappingBar = database.transaction {
