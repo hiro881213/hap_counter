@@ -50,6 +50,7 @@
 }
 
 .analysis-status {
+  --analysis-status-text-color: #475569;
   --analysis-status-text-weight: 600;
   --analysis-status-text-line-height: 1.65;
 
@@ -62,7 +63,7 @@
   padding: 0.875rem 1rem;
   border-radius: 0.75rem;
   background: #f4f7fb;
-  color: #475569;
+  color: var(--analysis-status-text-color);
   font-size: var(--font-size-control);
   font-weight: var(--analysis-status-text-weight);
   line-height: var(--analysis-status-text-line-height);
@@ -165,6 +166,7 @@
     unselected-handle-horizontal-margin: 0 7px,
     selected-icon-size: 14px,
     unselected-icon-size: 14px,
+    label-text-color: var(--analysis-status-text-color),
     label-text-size: var(--font-size-control),
     label-text-weight: var(--analysis-status-text-weight),
     label-text-line-height: var(--analysis-status-text-line-height),
