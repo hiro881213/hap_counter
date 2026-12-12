@@ -53,6 +53,17 @@ interface AuthorOptions {
     }
   `,
   styles: `
+    @use '@angular/material' as mat;
+
+    mat-chip-row {
+      @include mat.chips-overrides((
+        elevated-container-color: #eff9dc,
+        outline-color: #d1d5db,
+        label-text-color: var(--admin-text-color),
+        with-trailing-icon-trailing-icon-color: var(--admin-text-color),
+      ));
+    }
+
     :host {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

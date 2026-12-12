@@ -1,6 +1,7 @@
 :host {
   display: block;
-  color: #182537;
+  --admin-text-color: #182537;
+  color: var(--admin-text-color);
 }
 
 header {
