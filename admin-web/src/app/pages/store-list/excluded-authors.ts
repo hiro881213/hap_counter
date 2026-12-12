@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { happingBarsUrl } from './store-record';
@@ -13,11 +14,11 @@ interface AuthorOptions {
 
 @Component({
   selector: 'app-excluded-authors',
-  imports: [MatAutocompleteModule, MatChipsModule, MatFormFieldModule],
+  imports: [MatAutocompleteModule, MatButtonModule, MatChipsModule, MatFormFieldModule],
   template: `
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>除外投稿者名</mat-label>
-      <mat-chip-grid #grid aria-label="除外投稿者名" [disabled]="!loaded()">
+      <mat-chip-grid #grid aria-label="除外投稿者名" [disabled]="!loaded() || saving()">
         @for (name of selected(); track name) {
           <mat-chip-row (removed)="change(name, false, field)">
             {{ name }}
@@ -27,17 +28,20 @@ interface AuthorOptions {
       </mat-chip-grid>
       <input #field #trigger="matAutocompleteTrigger" [matChipInputFor]="grid"
         [matChipInputSeparatorKeyCodes]="[]" [matAutocomplete]="options"
-        placeholder="投稿者名を入力" [readOnly]="saving()" [matAutocompleteDisabled]="saving()"
-        (input)="query.set(field.value)" (keydown)="enter($event, trigger, field)" />
-      <mat-autocomplete #options="matAutocomplete" (optionSelected)="change($event.option.value, true, field)">
+        placeholder="投稿者名を入力"
+        (input)="query.set(field.value); saved.set(false); error.set('')" (keydown)="enter($event, trigger, field)" />
+      <mat-autocomplete #options="matAutocomplete" (optionSelected)="change($event.option.value.trim(), true, field)">
         @for (name of matches(); track name) {
           <mat-option [value]="name">{{ name }}</mat-option>
         }
       </mat-autocomplete>
       <mat-hint aria-live="polite">
-        {{ saving() ? '保存中…' : '候補を選択、または32文字以内で入力してEnterで追加（自動保存）' }}
+        {{ saved() ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
       </mat-hint>
     </mat-form-field>
+    <button mat-flat-button type="button" class="save-authors" [disabled]="!canSave()" (click)="save()">
+      {{ saving() ? '保存中…' : '保存' }}
+    </button>
     @if (error()) {
       <p role="alert">{{ error() }}
         @if (!loaded()) { <button type="button" (click)="load()">再読み込み</button> }
@@ -45,10 +49,23 @@ interface AuthorOptions {
     }
   `,
   styles: `
-    :host { display: block; margin-block-start: 1.5rem; }
+    :host {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      column-gap: 0.75rem;
+      margin-block-start: 1.5rem;
+    }
+    .save-authors {
+      margin-block-start: 0.5rem;
+      border-radius: 0.5rem;
+      min-width: 5rem;
+      padding-inline: 0.875rem;
+    }
+    .save-authors:not(:disabled) { background: #0369a1; color: white; }
     mat-form-field { width: 100%; }
     mat-hint { color: #475569; }
-    [role="alert"] { color: #b91c1c; font-size: var(--font-size-control); }
+    [role="alert"] { grid-column: 1 / -1; color: #b91c1c; font-size: var(--font-size-control); }
     button[matChipRemove] { font-size: 1.125rem; }
   `,
 })
@@ -63,6 +80,20 @@ export class ExcludedAuthorsComponent {
   protected readonly loaded = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
+  private readonly original = signal<string[]>([]);
+  protected readonly saved = signal(false);
+  private readonly changes = computed(() => {
+    const before = new Set(this.original());
+    const after = new Set(this.selected());
+    return {
+      added: this.selected().filter(name => !before.has(name)),
+      removed: this.original().filter(name => !after.has(name)),
+    };
+  });
+  protected readonly canSave = computed(() => {
+    const { added, removed } = this.changes();
+    return !this.saving() && !this.query().trim() && (added.length > 0 || removed.length > 0);
+  });
   protected readonly matches = computed(() => {
     const query = this.query().trim().toLowerCase();
     const selected = new Set(this.selected());
@@ -77,6 +108,7 @@ export class ExcludedAuthorsComponent {
     this.error.set('');
     this.http.get<AuthorOptions>(this.url()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ selected, candidates }) => {
+        this.original.set(selected);
         this.selected.set(selected);
         this.candidates.set(candidates);
         this.loaded.set(true);
@@ -86,7 +118,7 @@ export class ExcludedAuthorsComponent {
   }
 
   protected enter(event: KeyboardEvent, trigger: MatAutocompleteTrigger, field: HTMLInputElement): void {
-    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || trigger.activeOption) return;
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.defaultPrevented || trigger.activeOption) return;
     event.preventDefault();
     trigger.closePanel();
     this.change(field.value.trim(), true, field);
@@ -103,17 +135,25 @@ export class ExcludedAuthorsComponent {
       return;
     }
     this.error.set('');
+    this.saved.set(false);
+    this.selected.update(names => excluded ? [...names, name] : names.filter(value => value !== name));
+    if (excluded) {
+      field.value = '';
+      this.query.set('');
+    } else if (!this.candidates().includes(name)) {
+      this.candidates.update(names => [...names, name]);
+    }
+  }
+
+  protected save(): void {
+    if (!this.canSave()) return;
+    this.error.set('');
     this.saving.set(true);
-    this.http.patch<void>(this.url(), { name, excluded }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.http.patch<void>(this.url(), this.changes()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.set(false);
-        this.selected.update(names => excluded ? [...names, name] : names.filter(value => value !== name));
-        if (excluded) {
-          field.value = '';
-          this.query.set('');
-        } else if (!this.candidates().includes(name)) {
-          this.candidates.update(names => [...names, name]);
-        }
+        this.original.set(this.selected());
+        this.saved.set(true);
       },
       error: () => {
         this.saving.set(false);

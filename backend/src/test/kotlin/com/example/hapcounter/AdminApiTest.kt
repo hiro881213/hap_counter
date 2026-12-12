@@ -103,8 +103,8 @@ class AdminApiTest {
         val url = "$stores/$first/excluded-authors"
         fun options(id: String) = JsonPath.parse(mvc.perform(get("$stores/$id/excluded-authors"))
             .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream())
-        fun change(name: String, excluded: Boolean) =
-            mvc.perform(jsonRequest(patch(url), "name" to name, "excluded" to excluded))
+        fun change(added: List<String> = emptyList(), removed: List<String> = emptyList()) =
+            mvc.perform(jsonRequest(patch(url), "added" to added, "removed" to removed))
 
         dataSource.connection.use { connection ->
             connection.prepareStatement("""
@@ -115,16 +115,18 @@ class AdminApiTest {
                 it.executeUpdate()
             }
         }
-        repeat(2) { change(" 店長 ", true).andExpect(status().isNoContent) }
-        change("常連", true).andExpect(status().isNoContent)
-        change("　", true).andExpect(status().isBadRequest)
-        change("あ".repeat(33), true).andExpect(status().isBadRequest)
+        repeat(2) { change(listOf(" 店長 ", "常連")).andExpect(status().isNoContent) }
+        change(listOf("公式", "　"), listOf("店長")).andExpect(status().isBadRequest)
+        change(listOf("あ".repeat(33))).andExpect(status().isBadRequest)
+        change(listOf("公式"), listOf("公式")).andExpect(status().isBadRequest)
         assertEquals(setOf("店長", "常連"), options(first).read<List<String>>("$.selected").toSet())
         assertEquals(listOf("常連"), options(first).read<List<String>>("$.candidates"))
         assertTrue(options(second).read<List<String>>("$.selected").isEmpty())
         assertTrue(options(second).read<List<String>>("$.candidates").isEmpty())
-        change("常連", false).andExpect(status().isNoContent)
-        assertEquals(listOf("店長"), options(first).read<List<String>>("$.selected"))
+        change(listOf("公式"), listOf("常連")).andExpect(status().isNoContent)
+        assertEquals(setOf("店長", "公式"), options(first).read<List<String>>("$.selected").toSet())
+        change(removed = listOf("公式", "店長")).andExpect(status().isNoContent)
+        assertTrue(options(first).read<List<String>>("$.selected").isEmpty())
         mvc.perform(get("$stores/${UUID.randomUUID()}/excluded-authors")).andExpect(status().isNotFound)
     }
 

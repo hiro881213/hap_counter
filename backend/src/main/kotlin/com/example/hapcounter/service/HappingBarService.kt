@@ -23,9 +23,10 @@ internal class HappingBarService(
         stores.excludedAuthors(id) to stores.postAuthors(id)
     }
 
-    fun setAuthorExclusion(id: UUID, name: String, excluded: Boolean) = database.transaction {
+    fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = database.transaction {
         if (!stores.exists(id)) throw AdminNotFound()
-        stores.setAuthorExclusion(id, name, excluded)
+        added.forEach { stores.setAuthorExclusion(id, it, true) }
+        removed.forEach { stores.setAuthorExclusion(id, it, false) }
     }
 
     fun create(fields: HappingBarFields): HappingBar = database.transaction {

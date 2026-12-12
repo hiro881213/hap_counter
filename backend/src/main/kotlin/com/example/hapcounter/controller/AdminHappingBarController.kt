@@ -28,11 +28,20 @@ internal class AdminHappingBarController(private val service: HappingBarService)
     }
 
     override fun setAuthorExclusion(id: UUID, request: AuthorExclusionRequest): ResponseEntity<Void> {
-        val name = request.name?.trim().orEmpty()
-        if (name.isBlank() || name.codePointCount(0, name.length) > 32 || request.excluded == null) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid author exclusion")
+        fun names(values: List<String?>?): Set<String> {
+            if (values == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+            return values.map { value ->
+                val name = value?.trim().orEmpty()
+                if (name.isBlank() || name.codePointCount(0, name.length) > 32) {
+                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid author name")
+                }
+                name
+            }.toSet()
         }
-        service.setAuthorExclusion(id, name, request.excluded)
+        val added = names(request.added)
+        val removed = names(request.removed)
+        if (added.any { it in removed }) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        service.setAuthorExclusion(id, added, removed)
         return ResponseEntity.noContent().build()
     }
 

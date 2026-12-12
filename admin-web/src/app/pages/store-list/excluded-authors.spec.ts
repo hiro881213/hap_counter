@@ -32,32 +32,41 @@ describe('ExcludedAuthorsComponent', () => {
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing, cancelable: true }));
       fixture.detectChanges();
     }
-    return { fixture, page, field, chips, type, enter };
+    const save = page.querySelector<HTMLButtonElement>('.save-authors')!;
+    return { save, fixture, page, field, chips, type, enter };
   }
 
-  it('adds a new name on Enter, reopens with both names and removes one', () => {
-    const editor = open(['店長']);
+  it('commits additions and removals together only when Save is clicked', () => {
+    const editor = open(['店長', '公式']);
+    expect(editor.save.disabled).toBe(true);
     editor.type(' スタッフ ');
     editor.enter(true);
-    http.expectNone(url);
+    expect(editor.chips()).toHaveLength(2);
     editor.enter();
+    expect(editor.field.value).toBe('');
+    expect(editor.chips()).toHaveLength(3);
+    editor.page.querySelector<HTMLButtonElement>('[aria-label="公式の除外を解除"]')!.click();
+    editor.fixture.detectChanges();
+    http.expectNone(url);
+    editor.save.click();
+    editor.fixture.detectChanges();
+    expect(editor.save.disabled).toBe(true);
     const save = http.expectOne({ method: 'PATCH', url });
-    expect(save.request.body).toEqual({ name: 'スタッフ', excluded: true });
+    expect(save.request.body).toEqual({ added: ['スタッフ'], removed: ['公式'] });
     save.flush(null);
     editor.fixture.detectChanges();
-    expect(editor.field.value).toBe('');
-    expect(editor.chips()).toHaveLength(2);
+    expect(editor.save.disabled).toBe(true);
+    expect(editor.page.textContent).toContain('保存しました');
     editor.fixture.destroy();
 
     const reopened = open(['スタッフ', '店長']);
     expect(reopened.chips()).toHaveLength(2);
     reopened.page.querySelector<HTMLButtonElement>('[aria-label="スタッフの除外を解除"]')!.click();
-    const remove = http.expectOne(url);
-    expect(remove.request.body).toEqual({ name: 'スタッフ', excluded: false });
-    remove.flush(null);
     reopened.fixture.detectChanges();
-    expect(reopened.chips()).toHaveLength(1);
-    expect(reopened.chips()[0]).toContain('店長');
+    expect(reopened.save.disabled).toBe(false);
+    reopened.type('スタッフ');
+    reopened.enter();
+    expect(reopened.save.disabled).toBe(true);
   });
 
   it('filters the dropdown and saves a selected candidate', async () => {
@@ -68,8 +77,11 @@ describe('ExcludedAuthorsComponent', () => {
     const options = document.querySelectorAll('mat-option');
     expect(options).toHaveLength(1);
     (options[0] as HTMLElement).click();
+    editor.fixture.detectChanges();
+    http.expectNone(url);
+    editor.save.click();
     const request = http.expectOne(url);
-    expect(request.request.body).toEqual({ name: '公式', excluded: true });
+    expect(request.request.body).toEqual({ added: ['公式'], removed: [] });
     request.flush(null);
     editor.fixture.detectChanges();
     expect(editor.chips()).toHaveLength(2);
@@ -84,10 +96,11 @@ describe('ExcludedAuthorsComponent', () => {
     }
     editor.type('新人');
     editor.enter();
+    editor.save.click();
     http.expectOne(url).flush(null, { status: 500, statusText: 'Error' });
     editor.fixture.detectChanges();
-    expect(editor.field.value).toBe('新人');
-    expect(editor.chips()).toHaveLength(1);
+    expect(editor.chips()[1]).toContain('新人');
+    expect(editor.save.disabled).toBe(false);
     expect(editor.page.querySelector('[role="alert"]')?.textContent).toContain('保存できません');
   });
 });

@@ -267,14 +267,14 @@ components:
           items: { type: string }
     AuthorExclusionRequest:
       type: object
-      required: [name, excluded]
+      required: [added, removed]
       properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 32
-        excluded:
-          type: boolean
+        added:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 32 }
+        removed:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 32 }
     UpdateLocationRequest:
       type: object
       required: [name, identifier]
