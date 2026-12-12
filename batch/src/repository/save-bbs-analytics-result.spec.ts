@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import pg from 'pg';
-import { hasRecentBbsAnalyticsSuccess, saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
+import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { getDatabase, closeDatabase } from './database.ts';
+import { findAnalysisStore } from './store-repository.ts';
+import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 
 const testDatabaseUrl = process.env.HAP_COUNTER_BATCH_TEST_DATABASE_URL;
 const migrations = new URL('../../../db/migration/ddl/V1_50/', import.meta.url);
@@ -52,8 +55,17 @@ test(
         otherId,
       ]);
 
-      await saveBbsAnalyticsResult(storeId, 'ERROR');
-      await saveBbsAnalyticsResult(storeId, 'ERROR');
+      const db = getDatabase();
+      assert.equal(await findAnalysisStore(randomUUID()), undefined);
+      await client.query("UPDATE happing_bar_info SET hp_bbs_url = 'https://example.org/bbs' WHERE id = $1", [storeId]);
+      assert.deepEqual(await findAnalysisStore(storeId), {
+        id: storeId,
+        identifier: 'RED_DRAGON_HONTEN',
+        hpBbsUrl: 'https://example.org/bbs',
+        recentlyExecuted: false,
+      });
+      await saveBbsAnalyticsResult(storeId, 'ERROR', 'RED_DRAGON_HONTEN');
+      await saveBbsAnalyticsResult(storeId, 'ERROR', 'RED_DRAGON_HONTEN');
       const history = () =>
         client.query(
           'SELECT id, result_status, last_executed_at, created_at FROM bbs_analytics_result WHERE bar_id = $1',
@@ -64,7 +76,8 @@ test(
         failed.map(({ result_status }) => result_status),
         ['ERROR', 'ERROR'],
       );
-      assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
+      assert.equal(getDatabase(), db);
+      assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
 
       await t.test('履歴の削除に失敗した場合は新しい成功結果もロールバックする', async () => {
         await client.query(`
@@ -77,7 +90,7 @@ test(
         FOR EACH ROW EXECUTE FUNCTION reject_history_delete();
       `);
         try {
-          await assert.rejects(saveBbsAnalyticsResult(storeId, 'SUCCESS'), /履歴削除テストエラー/);
+          await assert.rejects(saveBbsAnalyticsResult(storeId, 'SUCCESS', 'RED_DRAGON_HONTEN'), /履歴削除テストエラー/);
           const afterRollback = (await history()).rows;
           assert.deepEqual(afterRollback.map(({ id }) => id).sort(), failed.map(({ id }) => id).sort());
         } finally {
@@ -85,7 +98,7 @@ test(
         }
       });
 
-      await saveBbsAnalyticsResult(storeId, 'SUCCESS');
+      await saveBbsAnalyticsResult(storeId, 'SUCCESS', 'RED_DRAGON_HONTEN');
       const { rows } = await history();
       assert.equal(rows.length, 1);
       assert.equal(rows[0].result_status, 'SUCCESS');
@@ -93,24 +106,43 @@ test(
       assert.deepEqual(rows[0].last_executed_at, rows[0].created_at);
       assert.ok(failed.every(({ id }) => id !== rows[0].id));
 
-      await t.test('指定店舗で3分以内の成功だけを検出する', async () => {
-        await saveBbsAnalyticsResult(storeId, 'ERROR');
-        assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), true);
-        assert.equal(await hasRecentBbsAnalyticsSuccess(otherId), false);
+      await t.test('直近の失敗はスキップし、未実行・3分以上前の履歴は対象外とする', async () => {
+        await saveBbsAnalyticsResult(storeId, 'ERROR', 'RED_DRAGON_HONTEN');
+        assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
+        assert.equal((await findAnalysisStore(otherId))?.recentlyExecuted, false);
 
         await client.query(
-          "UPDATE bbs_analytics_result SET last_executed_at = statement_timestamp() - interval '3 minutes' WHERE id = $1",
-          [rows[0].id],
+          "UPDATE bbs_analytics_result SET last_executed_at = statement_timestamp() - interval '3 minutes' WHERE bar_id = $1",
+          [storeId],
         );
-        assert.equal(await hasRecentBbsAnalyticsSuccess(storeId), false);
+        assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, false);
       });
 
-      await assert.rejects(saveBbsAnalyticsResult(otherId, 'SUCCESS'), /解析対象の店舗が見つかりません/);
+      await t.test('店舗取得から解析・保存まで実行し、直後はスキップし、強制実行で再取得する', async t => {
+        const accessBbs = t.mock.fn(async (_url: string) => '<p>投稿</p>');
+        assert.equal(await analyzeBbs(storeId, { accessBbs }), '<p>投稿</p>');
+        assert.equal(await analyzeBbs(storeId, { accessBbs }), undefined);
+        assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), '<p>投稿</p>');
+        assert.deepEqual(
+          accessBbs.mock.calls.map(call => call.arguments),
+          [['https://example.org/bbs'], ['https://example.org/bbs']],
+        );
+        assert.deepEqual(
+          (await history()).rows.map(row => row.result_status),
+          ['SUCCESS'],
+        );
+      });
+
+      await assert.rejects(
+        saveBbsAnalyticsResult(otherId, 'SUCCESS', 'RED_DRAGON_HONTEN'),
+        /解析対象の店舗が見つかりません/,
+      );
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);
       assert.deepEqual(otherHistory.rows, [{ result_status: 'PENDING' }]);
     } finally {
+      await closeDatabase();
       if (previousDatabaseUrl === undefined) {
         delete process.env.DATABASE_URL;
       } else {

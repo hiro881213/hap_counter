@@ -1,52 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { Kysely, PostgresDialect, sql } from 'kysely';
-import pg from 'pg';
-import { bbsAnalyticsStoreIdentifier, type BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import { sql } from 'kysely';
+import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import { getDatabase } from './database.ts';
 
-interface Database {
-  happing_bar_info: {
-    id: string;
-    identifier: string;
-  };
-  bbs_analytics_result: {
-    id: string;
-    bar_id: string;
-    last_executed_at: Date | null;
-    result_status: BbsAnalyticsResultStatus | 'PENDING';
-    created_at: Date;
-  };
-}
-
-function openDatabase(): Kysely<Database> {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL が設定されていません。');
-  }
-
-  return new Kysely<Database>({
-    dialect: new PostgresDialect({
-      pool: new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 }),
-    }),
-  });
-}
-
-export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boolean> {
-  await using db = openDatabase();
-  const now = sql<Date>`statement_timestamp()`;
-  const result = await db
-    .selectFrom('bbs_analytics_result')
-    .select('id')
-    .where('bar_id', '=', storeId)
-    .where('result_status', '=', 'SUCCESS')
-    .where('last_executed_at', '>=', sql<Date>`${now} - interval '3 minutes'`)
-    .where('last_executed_at', '<=', now)
-    .limit(1)
-    .executeTakeFirst();
-  return result !== undefined;
-}
-
-export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
-  await using db = openDatabase();
+export async function saveBbsAnalyticsResult(
+  storeId: string,
+  status: BbsAnalyticsResultStatus,
+  identifier: string,
+): Promise<void> {
+  const db = getDatabase();
 
   await db.transaction().execute(async transaction => {
     await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
@@ -55,7 +17,7 @@ export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyti
       .selectFrom('happing_bar_info')
       .select('id')
       .where('id', '=', storeId)
-      .where('identifier', '=', bbsAnalyticsStoreIdentifier)
+      .where('identifier', '=', identifier)
       .forNoKeyUpdate()
       .executeTakeFirst();
     if (!store) {

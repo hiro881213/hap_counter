@@ -18,7 +18,10 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean }) =>
     analyzeBbs(storeId, {
       ...options,
-      request: async () => Response.json(stores),
+      findStore: async id => {
+        const store = stores.find(s => s.id === id);
+        return store && { ...store, recentlyExecuted: savedResults.some(result => result.storeId === id) };
+      },
       accessBbs: async url => {
         if (url === stores[1].hpBbsUrl) throw new BbsHttpError(404, '<h1>Not Found</h1>');
         return '<p>掲示板</p>';
@@ -26,8 +29,6 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
       saveResult: async (id, resultStatus) => {
         savedResults.push({ storeId: id, resultStatus });
       },
-      hasRecentSuccess: async id =>
-        savedResults.some(result => result.storeId === id && result.resultStatus === 'SUCCESS'),
     });
   const server = createServer((request, response) =>
     handleBatchRequest(
@@ -87,6 +88,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const failed = await analyze(failedId);
   assert.equal(failed.status, 422);
   assert.deepEqual(await failed.json(), { html: '<h1>Not Found</h1>' });
+  assert.equal((await analyze(failedId)).status, 204);
   assert.equal((await analyze('invalid')).status, 400);
   assert.deepEqual(savedResults.slice(2), [
     {
