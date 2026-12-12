@@ -33,7 +33,8 @@ function openDatabase(): Kysely<Database> {
 export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boolean> {
   await using db = openDatabase();
   const now = sql<Date>`statement_timestamp()`;
-  const result = await db.selectFrom('bbs_analytics_result')
+  const result = await db
+    .selectFrom('bbs_analytics_result')
     .select('id')
     .where('bar_id', '=', storeId)
     .where('result_status', '=', 'SUCCESS')
@@ -47,10 +48,11 @@ export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boo
 export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
   await using db = openDatabase();
 
-  await db.transaction().execute(async (transaction) => {
+  await db.transaction().execute(async transaction => {
     await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
     // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
-    const store = await transaction.selectFrom('happing_bar_info')
+    const store = await transaction
+      .selectFrom('happing_bar_info')
       .select('id')
       .where('id', '=', storeId)
       .where('identifier', '=', bbsAnalyticsStoreIdentifier)
@@ -62,7 +64,8 @@ export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyti
 
     const resultId = randomUUID();
     const executedAt = sql<Date>`statement_timestamp()`;
-    await transaction.insertInto('bbs_analytics_result')
+    await transaction
+      .insertInto('bbs_analytics_result')
       .values({
         id: resultId,
         bar_id: storeId,
@@ -73,7 +76,8 @@ export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyti
       .execute();
 
     if (status === 'SUCCESS') {
-      await transaction.deleteFrom('bbs_analytics_result')
+      await transaction
+        .deleteFrom('bbs_analytics_result')
         .where('bar_id', '=', storeId)
         .where('id', '!=', resultId)
         .execute();

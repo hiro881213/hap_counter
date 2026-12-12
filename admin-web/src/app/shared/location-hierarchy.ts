@@ -43,10 +43,7 @@ export function buildLocationHierarchy(locations: readonly LocationInfo[]) {
   return { roots, regions, prefectures };
 }
 
-export function visibleLocationRows(
-  nodes: readonly LocationNode[],
-  expandedIds: ReadonlySet<string>,
-): LocationNode[] {
+export function visibleLocationRows(nodes: readonly LocationNode[], expandedIds: ReadonlySet<string>): LocationNode[] {
   const rows: LocationNode[] = [];
   function appendBranch(branch: readonly LocationNode[]): void {
     for (const node of branch) {

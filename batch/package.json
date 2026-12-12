@@ -9,10 +9,16 @@
     "start": "node src/controller/batch-controller.ts",
     "test": "node --test \"src/**/*.spec.ts\"",
     "check-bbs-url": "node src/controller/check-bbs-url-cli.ts",
-    "analyze-bbs": "node src/controller/analyze-bbs-cli.ts"
+    "analyze-bbs": "node src/controller/analyze-bbs-cli.ts",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "kysely": "^0.29.9",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^6.0.3"
   }
 }

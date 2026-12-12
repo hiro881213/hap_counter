@@ -10,9 +10,7 @@ import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
-import {
-  StoreDialogComponent, type StoreDialogData, type StoreDialogResult,
-} from './store-dialog/store-dialog';
+import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
@@ -33,13 +31,18 @@ export class StoreListComponent {
   private readonly router = inject(Router);
   protected readonly storeLocations = signal<StoreLocations | null>(null);
   protected readonly hasDistrict = computed(() => this.storeLocations()?.hasDistrict ?? null);
-  protected readonly list = createAdminListState(() => forkJoin({
-    bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
-    locations: loadLocations(this.http).pipe(map(buildStoreLocations), catchError(() => of(null))),
-  }).pipe(
-    tap(({ locations }) => this.storeLocations.set(locations)),
-    map(({ bars }) => bars),
-  ));
+  protected readonly list = createAdminListState(() =>
+    forkJoin({
+      bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
+      locations: loadLocations(this.http).pipe(
+        map(buildStoreLocations),
+        catchError(() => of(null)),
+      ),
+    }).pipe(
+      tap(({ locations }) => this.storeLocations.set(locations)),
+      map(({ bars }) => bars),
+    ),
+  );
 
   protected openBbsDetail(event: MouseEvent, route: string[]): void {
     if (event.target instanceof Element && event.target.closest('a, button')) return;
@@ -51,23 +54,28 @@ export class StoreListComponent {
     const locations = this.storeLocations();
     if (!bar && !locations?.hasDistrict) return;
 
-    this.dialog.open<StoreDialogComponent, StoreDialogData, StoreDialogResult>(StoreDialogComponent, {
-      data: { locations, store: bar },
-      panelClass: 'admin-record-editor',
-      exitAnimationDuration: 0,
-      width: '35rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      maxHeight: 'calc(100dvh - 2rem)',
-    }).afterClosed().subscribe((store) => {
-      if (!store) return;
+    this.dialog
+      .open<StoreDialogComponent, StoreDialogData, StoreDialogResult>(StoreDialogComponent, {
+        data: { locations, store: bar },
+        panelClass: 'admin-record-editor',
+        exitAnimationDuration: 0,
+        width: '35rem',
+        maxWidth: 'calc(100vw - 2rem)',
+        maxHeight: 'calc(100dvh - 2rem)',
+      })
+      .afterClosed()
+      .subscribe(store => {
+        if (!store) return;
 
-      const request = bar
-        ? this.http.put(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`, store)
-        : this.http.post(happingBarsUrl, store);
-      this.list.update(request, (status) => status === 409
-        ? '選択した地区が見つかりません。一覧を更新してから選び直してください。'
-        : '店舗を保存できませんでした。もう一度お試しください。');
-    });
+        const request = bar
+          ? this.http.put(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`, store)
+          : this.http.post(happingBarsUrl, store);
+        this.list.update(request, status =>
+          status === 409
+            ? '選択した地区が見つかりません。一覧を更新してから選び直してください。'
+            : '店舗を保存できませんでした。もう一度お試しください。',
+        );
+      });
   }
 
   protected openDeleteDialog(bar: HappingBar): void {
@@ -75,7 +83,7 @@ export class StoreListComponent {
       title: '店舗を削除',
       name: bar.name,
       description: 'この店舗のBBS解析結果も削除されます。',
-    }).subscribe((confirmed) => {
+    }).subscribe(confirmed => {
       if (!confirmed) return;
 
       const request = this.http.delete<void>(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`);

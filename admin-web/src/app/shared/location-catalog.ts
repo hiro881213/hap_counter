@@ -1,30 +1,13 @@
+import type { components } from '../../../../api-types/schema';
 import type { HttpClient } from '@angular/common/http';
 
 export const locationsUrl = '/api/admin/locations';
 
 export type LocationLevel = 'region' | 'prefecture' | 'district';
 
-export interface LocationInfo {
-  readonly identifierId: string;
-  readonly majorCategoryId: string;
-  readonly middleCategoryId?: string | null;
-  readonly minorCategoryId?: string | null;
-  readonly name: string;
-  readonly identifier: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly storeCount?: number;
-}
-
-export interface UpdateLocationRequest {
-  readonly name: string;
-  readonly identifier: string;
-}
-
-export interface CreateLocationRequest extends UpdateLocationRequest {
-  readonly majorCategoryId?: string;
-  readonly middleCategoryId?: string;
-}
+export type LocationInfo = Readonly<components['schemas']['LocationInfo']>;
+export type UpdateLocationRequest = Readonly<components['schemas']['UpdateLocationRequest']>;
+export type CreateLocationRequest = Readonly<components['schemas']['CreateLocationRequest']>;
 
 export function loadLocations(http: HttpClient) {
   return http.get<readonly LocationInfo[]>(locationsUrl);

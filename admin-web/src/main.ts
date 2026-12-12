@@ -6,4 +6,4 @@ import { adminRoutes } from './app/admin.routes';
 
 bootstrapApplication(AdminAppComponent, {
   providers: [provideHttpClient(), provideRouter(adminRoutes)],
-}).catch((error) => console.error(error));
+}).catch(error => console.error(error));

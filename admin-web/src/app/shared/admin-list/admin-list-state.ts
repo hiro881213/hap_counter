@@ -21,7 +21,7 @@ export function createAdminListState<T>(load: () => Observable<readonly T[]>) {
     records.set(null);
     loadFailed.set(false);
     load().subscribe({
-      next: (items) => records.set(items),
+      next: items => records.set(items),
       error: () => loadFailed.set(true),
     });
   }

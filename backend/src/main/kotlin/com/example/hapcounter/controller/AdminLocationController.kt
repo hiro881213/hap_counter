@@ -8,6 +8,7 @@ import com.example.hapcounter.api.model.LocationInfo
 import com.example.hapcounter.api.model.UpdateLocationRequest
 import com.example.hapcounter.model.Location
 import com.example.hapcounter.service.LocationService
+import jakarta.validation.Validator
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -17,8 +18,10 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
-internal class AdminLocationController(private val service: LocationService) : AdminLocationsApi {
-    private val identifierPattern = Regex("[A-Za-z]{1,32}")
+internal class AdminLocationController(
+    private val service: LocationService,
+    private val validator: Validator,
+) : AdminLocationsApi {
 
     override fun listLocations(): ResponseEntity<List<LocationInfo>> =
         ResponseEntity.ok(service.list().map(::locationInfo))
@@ -44,7 +47,7 @@ internal class AdminLocationController(private val service: LocationService) : A
     override fun updateLocation(identifierId: UUID, request: UpdateLocationRequest): ResponseEntity<Void> {
         val name = request.name.orEmpty()
         val identifier = request.identifier.orEmpty()
-        validateLocationFields(name, identifier)
+        validator.checked(LocationInput(name, identifier))
         service.update(identifierId, name, identifier)
         return ResponseEntity.noContent().build()
     }
@@ -63,18 +66,9 @@ internal class AdminLocationController(private val service: LocationService) : A
         if (parentMajorCategoryId == null && parentMiddleCategoryId != null) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required when a prefecture ID is supplied")
         }
-        validateLocationFields(name, identifier)
+        validator.checked(LocationInput(name, identifier))
         val created = service.create(parentMajorCategoryId, parentMiddleCategoryId, name, identifier)
         return ResponseEntity.status(HttpStatus.CREATED).body(locationInfo(created))
-    }
-
-    private fun validateLocationFields(name: String, identifier: String) {
-        if (name.isBlank() || name.codePointCount(0, name.length) > 64 || '\u0000' in name) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Location name must contain 1 to 64 characters")
-        }
-        if (!identifierPattern.matches(identifier)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifier must contain 1 to 32 ASCII letters")
-        }
     }
 
     private fun locationInfo(model: Location): LocationInfo = LocationInfo()

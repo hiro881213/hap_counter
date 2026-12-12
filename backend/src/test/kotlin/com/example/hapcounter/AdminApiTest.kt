@@ -37,6 +37,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext
 import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration
 import tools.jackson.databind.json.JsonMapper
@@ -76,7 +77,7 @@ class AdminApiTest {
             servletContext = MockServletContext()
             environment.propertySources.addFirst(MapPropertySource("test", mapOf("DATABASE_URL" to url)))
             addBeanFactoryPostProcessor { it.registerSingleton("adminDatabase", database) }
-            register(DelegatingWebMvcConfiguration::class.java)
+            register(DelegatingWebMvcConfiguration::class.java, LocalValidatorFactoryBean::class.java)
             scan("com.example.hapcounter.controller", "com.example.hapcounter.service", "com.example.hapcounter.repository")
         }
         context.refresh()
@@ -360,6 +361,9 @@ class AdminApiTest {
     fun `accepts 64 Unicode code points in a store or location name`() {
         val name = "𠮷".repeat(64)
 
+        mvc.perform(jsonRequest(post(stores), "name" to name + "字")).andExpect(status().isBadRequest)
+        mvc.perform(jsonRequest(post(locations), "name" to name + "字", "identifier" to "TooLong"))
+            .andExpect(status().isBadRequest)
         assertEquals(name, createStore(name).read<String>("$.name"))
         assertEquals(name, createLocation(name, "Unicode").read<String>("$.name"))
     }

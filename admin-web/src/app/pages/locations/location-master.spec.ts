@@ -32,7 +32,7 @@ describe('LocationMasterComponent', () => {
 
   it('reveals descendants and their store totals when their parent is expanded', () => {
     const { fixture, page } = mount();
-    const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), (cell) => cell.textContent?.trim());
+    const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), cell => cell.textContent?.trim());
 
     expect(counts()).toEqual(['3']);
     expect(page.querySelector('button[aria-label="関東を削除"]')).toBeNull();
@@ -83,7 +83,8 @@ describe('LocationMasterComponent', () => {
     fixture.detectChanges();
     expect(page.querySelector('[role="progressbar"]')).not.toBeNull();
 
-    http.expectOne({ method: 'DELETE', url: `${locationsUrl}/${district.identifierId}` })
+    http
+      .expectOne({ method: 'DELETE', url: `${locationsUrl}/${district.identifierId}` })
       .flush(null, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
     expect(page.querySelector('[role="progressbar"]')).toBeNull();

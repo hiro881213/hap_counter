@@ -1,21 +1,37 @@
 import { lookup } from 'node:dns/promises';
 import { addAbortListener } from 'node:events';
 import { request as httpRequest } from 'node:http';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { isHttpUrl } from '../shared/http-url.ts';
 
 const blocked = new BlockList();
 for (const [network, length] of [
-  ['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
-  ['168.63.129.16', 32], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
-  ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24],
-  ['203.0.113.0', 24], ['224.0.0.0', 3],
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['168.63.129.16', 32],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 3],
 ] as const) {
   blocked.addSubnet(network, length);
 }
-for (const [network, length] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as const) {
+for (const [network, length] of [
+  ['2001::', 23],
+  ['2001:db8::', 32],
+  ['2002::', 16],
+  ['3fff::', 20],
+] as const) {
   blocked.addSubnet(network, length, 'ipv6');
 }
 const globalV6 = new BlockList();
@@ -57,8 +73,12 @@ async function readHtml(response: IncomingMessage): Promise<string> {
     chunks.push(chunk);
   }
   const bytes = Buffer.concat(chunks, size);
-  const charset = response.headers['content-type']?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]
-    ?? bytes.subarray(0, 1024).toString('latin1').match(/<meta\b[^>]*charset\s*=\s*["']?([\w-]+)/i)?.[1];
+  const charset =
+    response.headers['content-type']?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1] ??
+    bytes
+      .subarray(0, 1024)
+      .toString('latin1')
+      .match(/<meta\b[^>]*charset\s*=\s*["']?([\w-]+)/i)?.[1];
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch (error) {
@@ -75,13 +95,13 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
   const hostname = url.hostname.replace(/^\[|\]$/g, '');
   const addresses = await resolveAddresses(hostname, signal);
   signal.throwIfAborted();
-  if (addresses.length === 0 || addresses.some((entry) => !isPublicAddress(entry.address, entry.family))) {
+  if (addresses.length === 0 || addresses.some(entry => !isPublicAddress(entry.address, entry.family))) {
     throw new Error('公開ネットワーク上のURLを指定してください。');
   }
 
   const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise<{ status: number; location?: string; html?: string }>((resolve, reject) => {
-    const outgoing = request(url, {
+    const options: RequestOptions & { autoSelectFamily: boolean } = {
       agent: false,
       headers: { 'User-Agent': 'hap-counter-bbs-check/1.0' },
       signal,
@@ -95,11 +115,12 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
           callback(null, address, family);
         }
       },
-    }, (response) => {
+    };
+    const outgoing = request(url, options, response => {
       const status = response.statusCode ?? 502;
       const location = redirectStatuses.includes(status) ? response.headers.location : undefined;
       if (includeHtml && !location) {
-        readHtml(response).then((html) => resolve({ status, html }), reject);
+        readHtml(response).then(html => resolve({ status, html }), reject);
       } else {
         resolve({ status, location });
         response.destroy();

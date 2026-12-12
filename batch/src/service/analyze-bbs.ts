@@ -11,15 +11,18 @@ interface AnalyzeBbsOptions {
   hasRecentSuccess?: typeof hasRecentBbsAnalyticsSuccess;
 }
 
-export async function analyzeBbs(storeId: string, {
-  skipRecentSuccess = true,
-  request = fetch,
-  accessBbs = fetchBbsHtml,
-  saveResult = saveBbsAnalyticsResult,
-  hasRecentSuccess = hasRecentBbsAnalyticsSuccess,
-}: AnalyzeBbsOptions = {}): Promise<string | undefined> {
+export async function analyzeBbs(
+  storeId: string,
+  {
+    skipRecentSuccess = true,
+    request = fetch,
+    accessBbs = fetchBbsHtml,
+    saveResult = saveBbsAnalyticsResult,
+    hasRecentSuccess = hasRecentBbsAnalyticsSuccess,
+  }: AnalyzeBbsOptions = {},
+): Promise<string | undefined> {
   const normalizedStoreId = storeId.toLowerCase();
-  if (skipRecentSuccess && await hasRecentSuccess(normalizedStoreId)) {
+  if (skipRecentSuccess && (await hasRecentSuccess(normalizedStoreId))) {
     return;
   }
   const stores = await fetchStores(request);

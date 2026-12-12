@@ -4,7 +4,7 @@ import { checkBbsUrl } from './check-bbs-url.ts';
 
 const bbsUrl = 'https://example.org/bbs';
 
-test('指定URLのHTTP 200を成功と判定し、レスポンス本文を解放する', async (t) => {
+test('指定URLのHTTP 200を成功と判定し、レスポンス本文を解放する', async t => {
   const response = new Response('掲示板');
   const request = t.mock.method(globalThis, 'fetch', async (_url: URL, _options: RequestInit) => response);
 
@@ -12,7 +12,7 @@ test('指定URLのHTTP 200を成功と判定し、レスポンス本文を解放
   assert.equal(request.mock.callCount(), 1);
   const [url, options] = request.mock.calls[0].arguments;
   assert.equal(String(url), bbsUrl);
-  assert.ok(options.signal instanceof AbortSignal);
+  assert.ok(options?.signal instanceof AbortSignal);
   assert.equal(response.bodyUsed, true);
 });
 
@@ -21,26 +21,26 @@ for (const [description, input] of [
   ['HTTP(S)以外', 'file:///tmp/bbs'],
   ['認証情報付き', 'https://user:password@example.org/bbs'],
 ] as const) {
-  test(`${description}のURLにはHTTPリクエストを送らない`, async (t) => {
+  test(`${description}のURLにはHTTPリクエストを送らない`, async t => {
     const request = t.mock.method(globalThis, 'fetch', async () => new Response());
     await assert.rejects(checkBbsUrl(input), /HTTP\(S\)/);
     assert.equal(request.mock.callCount(), 0);
   });
 }
 
-test('HTTP 404をエラーと判定する', async (t) => {
+test('HTTP 404をエラーと判定する', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
   await assert.rejects(checkBbsUrl(bbsUrl), /HTTP 404/);
 });
 
-test('通信エラーを報告する', async (t) => {
+test('通信エラーを報告する', async t => {
   t.mock.method(globalThis, 'fetch', async () => {
     throw new TypeError('fetch failed');
   });
   await assert.rejects(checkBbsUrl(bbsUrl), /接続に失敗しました.*fetch failed/);
 });
 
-test('HTTPタイムアウトを10秒に設定し、タイムアウトを報告する', async (t) => {
+test('HTTPタイムアウトを10秒に設定し、タイムアウトを報告する', async t => {
   const timeout = t.mock.method(AbortSignal, 'timeout', (_delay: number) => AbortSignal.abort());
   t.mock.method(globalThis, 'fetch', async (_url: URL, options: RequestInit) => {
     options.signal?.throwIfAborted();

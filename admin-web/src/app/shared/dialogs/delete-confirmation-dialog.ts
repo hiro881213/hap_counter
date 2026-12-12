@@ -30,11 +30,13 @@ export class DeleteConfirmationDialogComponent {
 }
 
 export function confirmDelete(dialog: MatDialog, data: DeleteConfirmation) {
-  return dialog.open<DeleteConfirmationDialogComponent, DeleteConfirmation, boolean>(DeleteConfirmationDialogComponent, {
-    data,
-    autoFocus: '[data-cancel-delete]',
-    exitAnimationDuration: 0,
-    width: '24rem',
-    maxWidth: 'calc(100vw - 2rem)',
-  }).afterClosed();
+  return dialog
+    .open<DeleteConfirmationDialogComponent, DeleteConfirmation, boolean>(DeleteConfirmationDialogComponent, {
+      data,
+      autoFocus: '[data-cancel-delete]',
+      exitAnimationDuration: 0,
+      width: '24rem',
+      maxWidth: 'calc(100vw - 2rem)',
+    })
+    .afterClosed();
 }
