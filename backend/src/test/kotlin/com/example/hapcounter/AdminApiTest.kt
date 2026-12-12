@@ -100,12 +100,6 @@ class AdminApiTest {
     fun `store author exclusions persist independently of other stores`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
-        val url = "$stores/$first/excluded-authors"
-        fun options(id: String) = JsonPath.parse(mvc.perform(get("$stores/$id/excluded-authors"))
-            .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream())
-        fun change(added: List<String> = emptyList(), removed: List<String> = emptyList()) =
-            mvc.perform(jsonRequest(patch(url), "added" to added, "removed" to removed))
-
         dataSource.connection.use { connection ->
             connection.prepareStatement("""
                 INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, visit_date, bar_id)
@@ -116,18 +110,19 @@ class AdminApiTest {
                 it.executeUpdate()
             }
         }
-        repeat(2) { change(listOf(" 店長 ", "常連")).andExpect(status().isNoContent) }
-        change(listOf("公式", "　"), listOf("店長")).andExpect(status().isBadRequest)
-        change(listOf("あ".repeat(33))).andExpect(status().isBadRequest)
-        change(listOf("公式"), listOf("公式")).andExpect(status().isBadRequest)
-        assertEquals(setOf("店長", "常連"), options(first).read<List<String>>("$.selected").toSet())
-        assertEquals(listOf("常連"), options(first).read<List<String>>("$.candidates"))
-        assertTrue(options(second).read<List<String>>("$.selected").isEmpty())
-        assertTrue(options(second).read<List<String>>("$.candidates").isEmpty())
-        change(listOf("公式"), listOf("常連")).andExpect(status().isNoContent)
-        assertEquals(setOf("店長", "公式"), options(first).read<List<String>>("$.selected").toSet())
-        change(removed = listOf("公式", "店長")).andExpect(status().isNoContent)
-        assertTrue(options(first).read<List<String>>("$.selected").isEmpty())
+        repeat(2) { updateAuthors(first, listOf(" 店長 ", "常連")).andExpect(status().isNoContent) }
+        updateAuthors(first, listOf("公式", "　"), listOf("店長")).andExpect(status().isBadRequest)
+        updateAuthors(first, listOf("あ".repeat(33))).andExpect(status().isBadRequest)
+        updateAuthors(first, listOf("公式"), listOf("公式")).andExpect(status().isBadRequest)
+        assertEquals(setOf("店長", "常連"), selectedAuthors(first))
+        assertEquals(listOf("常連"), authorOptions(first).read<List<String>>("$.candidates"))
+        val other = authorOptions(second)
+        assertTrue(other.read<List<String>>("$.selected").isEmpty())
+        assertTrue(other.read<List<String>>("$.candidates").isEmpty())
+        updateAuthors(first, listOf("公式"), listOf("常連")).andExpect(status().isNoContent)
+        assertEquals(setOf("店長", "公式"), selectedAuthors(first))
+        updateAuthors(first, removed = listOf("公式", "店長")).andExpect(status().isNoContent)
+        assertTrue(selectedAuthors(first).isEmpty())
         mvc.perform(get("$stores/${UUID.randomUUID()}/excluded-authors")).andExpect(status().isNotFound)
     }
 
@@ -135,19 +130,13 @@ class AdminApiTest {
     fun `author changes preserve unedited names and other stores with the same author`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
-        fun update(id: String, added: List<String>, removed: List<String> = emptyList()) =
-            mvc.perform(jsonRequest(patch("$stores/$id/excluded-authors"), "added" to added, "removed" to removed))
-        fun selected(id: String) = JsonPath.parse(mvc.perform(get("$stores/$id/excluded-authors"))
-            .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream())
-            .read<List<String>>("$.selected").toSet()
-
         val longName = "🌱".repeat(32)
-        update(first, listOf("店長", " 店長 ", longName)).andExpect(status().isNoContent)
-        update(second, listOf("店長")).andExpect(status().isNoContent)
-        update(first, listOf("公式"), listOf("店長")).andExpect(status().isNoContent)
-        assertEquals(setOf(longName, "公式"), selected(first))
-        assertEquals(setOf("店長"), selected(second))
-        update(UUID.randomUUID().toString(), listOf("公式")).andExpect(status().isNotFound)
+        updateAuthors(first, listOf("店長", " 店長 ", longName)).andExpect(status().isNoContent)
+        updateAuthors(second, listOf("店長")).andExpect(status().isNoContent)
+        updateAuthors(first, listOf("公式"), listOf("店長")).andExpect(status().isNoContent)
+        assertEquals(setOf(longName, "公式"), selectedAuthors(first))
+        assertEquals(setOf("店長"), selectedAuthors(second))
+        updateAuthors(UUID.randomUUID().toString(), listOf("公式")).andExpect(status().isNotFound)
     }
 
     @Test
@@ -525,6 +514,16 @@ class AdminApiTest {
         assertEquals(setOf("Kanto", "Tokyo"), listedLocations().map { it["identifier"] }.toSet())
         assertTrue(listedLocations().all { it["storeCount"] == 0 })
     }
+
+    private fun authorOptions(id: String): DocumentContext {
+        val response = mvc.perform(get("$stores/$id/excluded-authors")).andExpect(status().isOk).andReturn().response
+        return JsonPath.parse(response.contentAsByteArray.inputStream())
+    }
+
+    private fun selectedAuthors(id: String) = authorOptions(id).read<List<String>>("$.selected").toSet()
+
+    private fun updateAuthors(id: String, added: List<String> = emptyList(), removed: List<String> = emptyList()) =
+        mvc.perform(jsonRequest(patch("$stores/$id/excluded-authors"), "added" to added, "removed" to removed))
 
     private fun createDistrict(name: String, identifier: String, major: String, prefecture: DocumentContext) =
         createLocation(name, identifier, "majorCategoryId" to major,

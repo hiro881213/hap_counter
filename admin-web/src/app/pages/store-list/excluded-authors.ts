@@ -6,6 +6,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { EMPTY, catchError, switchMap, tap } from 'rxjs';
 import { happingBarsUrl } from './store-record';
 
 interface AuthorOptions {
@@ -26,13 +27,14 @@ export class ExcludedAuthorsComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly url = computed(() => `${happingBarsUrl}/${this.storeId()}/excluded-authors`);
   private readonly candidates = signal<string[]>([]);
-  protected readonly selected = signal<string[]>([]);
-  private readonly query = signal('');
-  protected readonly loaded = signal(false);
-  protected readonly saving = signal(false);
-  protected readonly error = signal('');
   private readonly original = signal<string[]>([]);
-  protected readonly saved = signal(false);
+  private readonly query = signal('');
+  protected readonly selected = signal<string[]>([]);
+  protected readonly error = signal('');
+  protected readonly state = signal<'loading' | 'ready' | 'saving' | 'refreshing' | 'saved' | 'loadFailed'>('loading');
+  protected readonly editable = computed(() => this.state() === 'ready' || this.state() === 'saved');
+  protected readonly saving = computed(() => this.state() === 'saving' || this.state() === 'refreshing');
+
   private readonly selectedNames = computed(() => new Set(this.selected()));
   private readonly changes = computed(() => {
     const before = new Set(this.original());
@@ -44,7 +46,7 @@ export class ExcludedAuthorsComponent {
   });
   protected readonly canSave = computed(() => {
     const { added, removed } = this.changes();
-    return this.loaded() && !this.saving() && !this.query().trim() && (added.length > 0 || removed.length > 0);
+    return this.editable() && !this.query().trim() && (added.length > 0 || removed.length > 0);
   });
   protected readonly matches = computed(() => {
     const query = this.query().trim().toLowerCase();
@@ -57,26 +59,30 @@ export class ExcludedAuthorsComponent {
   }
 
   protected load(): void {
+    this.state.set('loading');
     this.error.set('');
-    this.http.get<AuthorOptions>(this.url()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ selected, candidates }) => {
+    this.fetchOptions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
+  }
+
+  private fetchOptions() {
+    return this.http.get<AuthorOptions>(this.url()).pipe(
+      tap(({ selected, candidates }) => {
         this.original.set(selected);
         this.selected.set(selected);
         this.candidates.set(candidates);
-        this.loaded.set(true);
-        this.saving.set(false);
-      },
-      error: () => {
-        this.saving.set(false);
-        this.loaded.set(false);
+        this.state.set(this.state() === 'refreshing' ? 'saved' : 'ready');
+      }),
+      catchError(() => {
+        this.state.set('loadFailed');
         this.error.set('除外投稿者名を取得できませんでした。');
-      },
-    });
+        return EMPTY;
+      }),
+    );
   }
 
   protected onInput(value: string): void {
     this.query.set(value);
-    this.saved.set(false);
+    this.state.set('ready');
     this.error.set('');
   }
 
@@ -89,7 +95,7 @@ export class ExcludedAuthorsComponent {
   }
 
   protected add(value: string, field: HTMLInputElement): void {
-    if (!this.loaded() || this.saving()) return;
+    if (!this.editable()) return;
     const name = value.trim();
     if (!name || [...name].length > 32) {
       this.error.set('投稿者名は1〜32文字で入力してください。');
@@ -105,8 +111,8 @@ export class ExcludedAuthorsComponent {
   }
 
   protected remove(name: string): void {
-    if (!this.loaded() || this.saving()) return;
-    this.saved.set(false);
+    if (!this.editable()) return;
+    this.state.set('ready');
     this.error.set('');
     this.selected.update(names => names.filter(value => value !== name));
     if (!this.candidates().includes(name)) {
@@ -117,15 +123,17 @@ export class ExcludedAuthorsComponent {
   protected save(): void {
     if (!this.canSave()) return;
     this.error.set('');
-    this.saving.set(true);
-    this.http.patch<void>(this.url(), this.changes()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.saved.set(true);
-        this.load();
+    this.state.set('saving');
+    this.http.patch<void>(this.url(), this.changes()).pipe(
+      switchMap(() => {
+        this.state.set('refreshing');
         this.saveCompleted.emit();
-      },
+        return this.fetchOptions();
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
       error: () => {
-        this.saving.set(false);
+        this.state.set('ready');
         this.error.set('除外投稿者名を保存できませんでした。もう一度お試しください。');
       },
     });

@@ -28,18 +28,8 @@ internal class AdminHappingBarController(private val service: HappingBarService)
     }
 
     override fun setAuthorExclusion(id: UUID, request: AuthorExclusionRequest): ResponseEntity<Void> {
-        fun names(values: List<String?>?): Set<String> {
-            if (values == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
-            return values.map { value ->
-                val name = value?.trim().orEmpty()
-                if (name.isBlank() || name.codePointCount(0, name.length) > 32) {
-                    throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid author name")
-                }
-                name
-            }.toSet()
-        }
-        val added = names(request.added)
-        val removed = names(request.removed)
+        val added = validatedAuthorNames(request.added)
+        val removed = validatedAuthorNames(request.removed)
         if (added.any { it in removed }) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         service.setAuthorExclusion(id, added, removed)
         return ResponseEntity.noContent().build()
@@ -71,17 +61,22 @@ internal class AdminHappingBarController(private val service: HappingBarService)
         bbsUrl: String?,
         allowClearingIdentifier: Boolean = false,
     ): HappingBarFields = HappingBarFields(
-        validatedName(name),
+        validatedName(name, 64, "Store name must contain 1 to 64 characters"),
         if (allowClearingIdentifier && identifier == "") identifier else validatedIdentifier(identifier),
         locationId,
         validatedUrl(homeUrl),
         validatedUrl(bbsUrl),
     )
 
-    private fun validatedName(value: String?): String {
+    private fun validatedAuthorNames(values: List<String?>?): Set<String> {
+        if (values == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        return values.mapTo(linkedSetOf()) { validatedName(it, 32, "Invalid author name") }
+    }
+
+    private fun validatedName(value: String?, maxLength: Int, message: String): String {
         val name = value?.trim().orEmpty()
-        if (name.isBlank() || name.codePointCount(0, name.length) > 64) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store name must contain 1 to 64 characters")
+        if (name.isBlank() || name.codePointCount(0, name.length) > maxLength) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, message)
         }
         return name
     }

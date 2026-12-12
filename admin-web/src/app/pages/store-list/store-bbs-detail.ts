@@ -11,6 +11,10 @@ import { Subject, catchError, filter, finalize, map, of, scan, startWith, switch
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
+type DetailAction =
+  | { type: 'refresh'; runFailed: boolean; html: string }
+  | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
+
 interface StoreBbsDetail {
   store: HappingBar | undefined;
   message: string;
@@ -46,18 +50,16 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly actions = new Subject<
-    { storeName: string; skipRecentSuccess: boolean } | Pick<StoreBbsDetail, 'runFailed' | 'html'>
-  >();
+  private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('id')),
     switchMap((storeId) => this.actions.pipe(
-      startWith(loading),
+      startWith({ type: 'refresh', runFailed: false, html: '' } as const),
       filter(() => !this.running()),
-      switchMap((action) => 'storeName' in action
+      switchMap((action) => action.type === 'analyze'
         ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
         : this.loadStore(storeId, action.runFailed, action.html)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
@@ -66,11 +68,11 @@ export class StoreBbsDetailComponent {
   );
 
   protected refresh({ runFailed, html }: StoreBbsDetail): void {
-    this.actions.next({ runFailed, html });
+    this.actions.next({ type: 'refresh', runFailed, html });
   }
 
   protected runManually(storeName: string, skipRecentSuccess: boolean): void {
-    this.actions.next({ storeName, skipRecentSuccess });
+    this.actions.next({ type: 'analyze', storeName, skipRecentSuccess });
   }
 
   private executeAnalysis(storeId: string | null, storeName: string, skipRecentSuccess: boolean) {
@@ -99,7 +101,7 @@ export class StoreBbsDetailComponent {
     );
   }
 
-  private loadStore(storeId: string | null, runFailed = false, html = '') {
+  private loadStore(storeId: string | null, runFailed: boolean, html: string) {
     const analysisResult = { runFailed, html };
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({

@@ -1,6 +1,6 @@
 <mat-form-field appearance="outline" subscriptSizing="dynamic">
   <mat-label>除外投稿者名</mat-label>
-  <mat-chip-grid #grid aria-label="除外投稿者名" [disabled]="!loaded() || saving()">
+  <mat-chip-grid #grid aria-label="除外投稿者名" [disabled]="!editable()">
     @for (name of selected(); track name) {
       <mat-chip-row (removed)="remove(name)">
         {{ name }}
@@ -18,7 +18,7 @@
     }
   </mat-autocomplete>
   <mat-hint aria-live="polite">
-    {{ saved() && !saving() ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
+    {{ state() === 'saved' ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
   </mat-hint>
 </mat-form-field>
 <button mat-flat-button type="button" class="save-authors" [disabled]="!canSave()" (click)="save()">
@@ -29,6 +29,6 @@
 }
 @if (error()) {
   <p role="alert">{{ error() }}
-    @if (!loaded()) { <button type="button" (click)="load()">再読み込み</button> }
+    @if (state() === 'loadFailed') { <button type="button" (click)="load()">再読み込み</button> }
   </p>
 }

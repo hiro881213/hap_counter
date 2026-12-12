@@ -14,11 +14,16 @@ describe('ExcludedAuthorsComponent', () => {
   });
   afterEach(() => http.verify());
 
-  function open(selected: string[]) {
+  function open(selected: string[] | null) {
     const fixture = TestBed.createComponent(ExcludedAuthorsComponent);
     fixture.componentRef.setInput('storeId', 'store-a');
     fixture.detectChanges();
-    http.expectOne(url).flush({ selected, candidates: ['公式', '店長'] });
+    const load = http.expectOne({ method: 'GET', url });
+    if (selected === null) {
+      load.flush(null, { status: 500, statusText: 'Error' });
+    } else {
+      load.flush({ selected, candidates: ['公式', '店長'] });
+    }
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     const field = page.querySelector('input')!;
@@ -35,6 +40,20 @@ describe('ExcludedAuthorsComponent', () => {
     const save = page.querySelector<HTMLButtonElement>('.save-authors')!;
     return { save, fixture, page, field, chips, type, enter };
   }
+
+  it('blocks edits until a failed initial load is retried successfully', () => {
+    const editor = open(null);
+    expect(editor.field.disabled).toBe(true);
+    expect(editor.save.disabled).toBe(true);
+    editor.page.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
+    editor.fixture.detectChanges();
+    expect(editor.page.querySelector('[role="alert"]')).toBeNull();
+    http.expectOne({ method: 'GET', url }).flush({ selected: ['店長'], candidates: [] });
+    editor.fixture.detectChanges();
+    expect(editor.field.disabled).toBe(false);
+    expect(editor.chips()[0]).toContain('店長');
+    expect(editor.page.textContent).not.toContain('保存しました');
+  });
 
   it('commits additions and removals together only when Save is clicked', () => {
     const editor = open(['店長', '公式']);
@@ -120,6 +139,9 @@ describe('ExcludedAuthorsComponent', () => {
     editor.fixture.detectChanges();
     expect(editor.page.querySelector('[role="progressbar"]')).toBeNull();
     expect(editor.page.textContent).toContain('取得できません');
+    expect(editor.page.textContent).not.toContain('保存できません');
+    expect(editor.save.disabled).toBe(true);
+    expect(editor.field.disabled).toBe(true);
     editor.page.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     http.expectOne({ method: 'GET', url }).flush({ selected: ['店長', '公式'], candidates: [] });
     editor.fixture.detectChanges();
