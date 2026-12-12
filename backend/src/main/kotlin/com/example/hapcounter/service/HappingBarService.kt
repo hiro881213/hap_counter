@@ -18,6 +18,17 @@ internal class HappingBarService(
 ) {
     fun list(): List<HappingBar> = database.transaction { stores.list() }
 
+    fun authorOptions(id: UUID) = database.transaction {
+        if (!stores.exists(id)) throw AdminNotFound()
+        val candidates = stores.postAuthors(id).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        stores.excludedAuthors(id) to candidates
+    }
+
+    fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = database.transaction {
+        if (!stores.exists(id)) throw AdminNotFound()
+        stores.updateExcludedAuthors(id, added, removed)
+    }
+
     fun create(fields: HappingBarFields): HappingBar = database.transaction {
         if (!canAssignDistrict(fields.locationId)) throw AdminConflict()
         stores.insert(fields)

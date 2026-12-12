@@ -7,8 +7,13 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
+import { Subject, catchError, filter, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
+import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type HappingBar } from './store-record';
+
+type DetailAction =
+  | { type: 'refresh'; runFailed: boolean; html: string }
+  | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
 
 interface StoreBbsDetail {
   store: HappingBar | undefined;
@@ -31,6 +36,7 @@ const loading: StoreBbsDetail = {
   imports: [
     AsyncPipe,
     DatePipe,
+    ExcludedAuthorsComponent,
     MatButtonModule,
     MatDialogModule,
     MatProgressSpinnerModule,
@@ -44,24 +50,29 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly manualRun = new Subject<{ storeName: string; skipRecentSuccess: boolean }>();
+  private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map((params) => params.get('id')),
-    switchMap((storeId) => this.manualRun.pipe(
-      startWith(null),
-      exhaustMap((run) => run === null
-        ? this.loadStore(storeId)
-        : this.executeAnalysis(storeId, run.storeName, run.skipRecentSuccess)),
+    switchMap((storeId) => this.actions.pipe(
+      startWith({ type: 'refresh', runFailed: false, html: '' } as const),
+      filter(() => !this.running()),
+      switchMap((action) => action.type === 'analyze'
+        ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
+        : this.loadStore(storeId, action.runFailed, action.html)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
       startWith(loading),
     )),
   );
 
+  protected refresh({ runFailed, html }: StoreBbsDetail): void {
+    this.actions.next({ type: 'refresh', runFailed, html });
+  }
+
   protected runManually(storeName: string, skipRecentSuccess: boolean): void {
-    this.manualRun.next({ storeName, skipRecentSuccess });
+    this.actions.next({ type: 'analyze', storeName, skipRecentSuccess });
   }
 
   private executeAnalysis(storeId: string | null, storeName: string, skipRecentSuccess: boolean) {
@@ -90,7 +101,7 @@ export class StoreBbsDetailComponent {
     );
   }
 
-  private loadStore(storeId: string | null, runFailed = false, html = '') {
+  private loadStore(storeId: string | null, runFailed: boolean, html: string) {
     const analysisResult = { runFailed, html };
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({

@@ -47,6 +47,7 @@ class AdminApiTest {
     private val stores = "/api/admin/happing-bars"
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
+    private lateinit var dataSource: PGSimpleDataSource
     private lateinit var database: AdminDatabase
     private lateinit var context: AnnotationConfigWebApplicationContext
     private lateinit var mvc: MockMvc
@@ -57,7 +58,7 @@ class AdminApiTest {
         require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
             "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
         }
-        val dataSource = PGSimpleDataSource().apply {
+        dataSource = PGSimpleDataSource().apply {
             setURL(url)
             user = System.getenv("HAP_COUNTER_TEST_DB_USER")
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
@@ -93,6 +94,82 @@ class AdminApiTest {
     @Test
     fun `startup connectivity check succeeds against PostgreSQL`() {
         NeonDatabaseConfiguration().verifyNeonConnection(database).run(DefaultApplicationArguments())
+    }
+
+    @Test
+    fun `store author exclusions persist independently of other stores`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("""
+                INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, visit_date, bar_id)
+                SELECT gen_random_uuid(), n, author, '', '', CURRENT_DATE, ?
+                FROM (VALUES (1, '常連'), (2, ' 常連　'), (3, '　')) AS posts(n, author)
+            """.trimIndent()).use {
+                it.setObject(1, UUID.fromString(first))
+                it.executeUpdate()
+            }
+        }
+        repeat(2) { updateAuthors(first, listOf(" 店長 ", "常連")).andExpect(status().isNoContent) }
+        updateAuthors(first, listOf("公式", "　"), listOf("店長")).andExpect(status().isBadRequest)
+        updateAuthors(first, listOf("あ".repeat(33))).andExpect(status().isBadRequest)
+        updateAuthors(first, listOf("公式"), listOf("公式")).andExpect(status().isBadRequest)
+        assertEquals(setOf("店長", "常連"), selectedAuthors(first))
+        assertEquals(listOf("常連"), authorOptions(first).read<List<String>>("$.candidates"))
+        val other = authorOptions(second)
+        assertTrue(other.read<List<String>>("$.selected").isEmpty())
+        assertTrue(other.read<List<String>>("$.candidates").isEmpty())
+        updateAuthors(first, listOf("公式"), listOf("常連")).andExpect(status().isNoContent)
+        assertEquals(setOf("店長", "公式"), selectedAuthors(first))
+        updateAuthors(first, removed = listOf("公式", "店長")).andExpect(status().isNoContent)
+        assertTrue(selectedAuthors(first).isEmpty())
+        mvc.perform(get("$stores/${UUID.randomUUID()}/excluded-authors")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `author changes preserve unedited names and other stores with the same author`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        val longName = "🌱".repeat(32)
+        updateAuthors(first, listOf("店長", " 店長 ", longName)).andExpect(status().isNoContent)
+        updateAuthors(second, listOf("店長")).andExpect(status().isNoContent)
+        updateAuthors(first, listOf("公式"), listOf("店長")).andExpect(status().isNoContent)
+        assertEquals(setOf(longName, "公式"), selectedAuthors(first))
+        assertEquals(setOf("店長"), selectedAuthors(second))
+        updateAuthors(UUID.randomUUID().toString(), listOf("公式")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `excluded BBS authors are unique within each store and removed with it`() {
+        val first = UUID.fromString(createStore("店舗A").read<String>("$.id"))
+        val second = UUID.fromString(createStore("店舗B").read<String>("$.id"))
+        dataSource.connection.use { connection ->
+            val insert = "INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES (?, ?)"
+            connection.prepareStatement(insert).use { statement ->
+                fun exclude(store: UUID, name: String) {
+                    statement.setObject(1, store)
+                    statement.setString(2, name)
+                    statement.executeUpdate()
+                }
+                exclude(first, "店長")
+                exclude(first, "公式")
+                exclude(second, "店長")
+                assertEquals("23505", assertThrows(SQLException::class.java) { exclude(first, "店長") }.sqlState)
+                assertEquals("23514", assertThrows(SQLException::class.java) { exclude(first, "　 ") }.sqlState)
+                assertEquals("23503", assertThrows(SQLException::class.java) { exclude(UUID.randomUUID(), "店長") }.sqlState)
+            }
+            connection.prepareStatement("DELETE FROM happing_bar_info WHERE id = ?").use {
+                it.setObject(1, first)
+                it.executeUpdate()
+            }
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT bar_id FROM bbs_excluded_author").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(second, rows.getObject(1))
+                    assertTrue(!rows.next())
+                }
+            }
+        }
     }
 
     @Test
@@ -437,6 +514,16 @@ class AdminApiTest {
         assertEquals(setOf("Kanto", "Tokyo"), listedLocations().map { it["identifier"] }.toSet())
         assertTrue(listedLocations().all { it["storeCount"] == 0 })
     }
+
+    private fun authorOptions(id: String): DocumentContext {
+        val response = mvc.perform(get("$stores/$id/excluded-authors")).andExpect(status().isOk).andReturn().response
+        return JsonPath.parse(response.contentAsByteArray.inputStream())
+    }
+
+    private fun selectedAuthors(id: String) = authorOptions(id).read<List<String>>("$.selected").toSet()
+
+    private fun updateAuthors(id: String, added: List<String> = emptyList(), removed: List<String> = emptyList()) =
+        mvc.perform(jsonRequest(patch("$stores/$id/excluded-authors"), "added" to added, "removed" to removed))
 
     private fun createDistrict(name: String, identifier: String, major: String, prefecture: DocumentContext) =
         createLocation(name, identifier, "majorCategoryId" to major,

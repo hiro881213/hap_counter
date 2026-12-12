@@ -1,0 +1,56 @@
+@use '@angular/material' as mat;
+
+mat-chip-row {
+  @include mat.chips-overrides((
+    elevated-container-color: #eff9dc,
+    outline-color: #d1d5db,
+    label-text-color: var(--admin-text-color),
+    with-trailing-icon-trailing-icon-color: var(--admin-text-color),
+  ));
+}
+
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.75rem;
+  margin-block-start: 1.5rem;
+}
+
+.save-authors {
+  margin-block-start: 0.5rem;
+  min-inline-size: 5rem;
+  padding-inline: 0.875rem;
+
+  @include mat.button-overrides((
+    filled-container-color: #0369a1,
+    filled-label-text-color: #fff,
+    filled-container-shape: 0.5rem,
+  ));
+}
+
+mat-progress-bar,
+[role="alert"] {
+  grid-column: 1 / -1;
+}
+
+mat-progress-bar {
+  margin-block-start: 0.5rem;
+}
+
+mat-form-field {
+  min-inline-size: 0;
+}
+
+mat-hint {
+  color: #475569;
+}
+
+[role="alert"] {
+  color: #b91c1c;
+  font-size: var(--font-size-control);
+}
+
+button[matChipRemove] {
+  font-size: 1.125rem;
+}

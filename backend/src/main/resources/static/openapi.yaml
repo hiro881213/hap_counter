@@ -91,6 +91,42 @@ paths:
           description: Happing bar and its BBS analysis results deleted
         '404':
           description: Happing bar not found
+  /api/admin/happing-bars/{id}/excluded-authors:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [AdminHappingBars]
+      operationId: getExcludedAuthors
+      responses:
+        '200':
+          description: Excluded names and distinct BBS authors for this store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BbsAuthorOptions'
+        '404':
+          description: Happing bar not found
+    patch:
+      tags: [AdminHappingBars]
+      operationId: setAuthorExclusion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthorExclusionRequest'
+      responses:
+        '204':
+          description: Author exclusion updated
+        '400':
+          description: Invalid author name or exclusion flag
+        '404':
+          description: Happing bar not found
   /api/admin/locations:
     get:
       tags: [AdminLocations]
@@ -219,6 +255,26 @@ paths:
           description: Location has child categories or is assigned to a store
 components:
   schemas:
+    BbsAuthorOptions:
+      type: object
+      required: [selected, candidates]
+      properties:
+        selected:
+          type: array
+          items: { type: string }
+        candidates:
+          type: array
+          items: { type: string }
+    AuthorExclusionRequest:
+      type: object
+      required: [added, removed]
+      properties:
+        added:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 32 }
+        removed:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 32 }
     UpdateLocationRequest:
       type: object
       required: [name, identifier]

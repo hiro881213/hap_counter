@@ -49,3 +49,13 @@ private class AnalyticsStatusColumnType : ColumnType<String>() {
         this.value = value
     }
 }
+
+internal object ExcludedAuthors : Table("bbs_excluded_author") {
+    val storeId = javaUUID("bar_id")
+    val name = varchar("author_name", 32)
+}
+
+internal object BbsPosts : Table("single_bbs_info") {
+    val storeId = javaUUID("bar_id")
+    val author = varchar("author_name", 32)
+}

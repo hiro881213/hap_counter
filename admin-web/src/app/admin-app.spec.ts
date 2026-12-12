@@ -19,6 +19,11 @@ describe('AdminAppComponent', () => {
     });
   });
 
+  function loadAuthors(id: string) {
+    TestBed.inject(HttpTestingController).expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
+      .flush({ selected: [], candidates: [] });
+  }
+
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('navigates from home to the store list and omits the current page from the menu', async () => {
@@ -69,6 +74,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne('/api/admin/happing-bars').flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     expect(router.url).toBe('/stores/store-b/bbs-analysis');
     const backLink = page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗一覧に戻る"]')!;
@@ -106,17 +112,20 @@ describe('AdminAppComponent', () => {
     TestBed.inject(HttpTestingController).expectOne('/api/admin/happing-bars')
       .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
     fixture.detectChanges();
+    loadAuthors('store-a');
 
     const status = page.querySelector('.store-name + .analysis-status');
     expect(status?.textContent).toContain('直近のBBS解析');
     const executionTime = status?.querySelector('.analysis-timestamp');
     expect(executionTime?.textContent?.trim()).toBe(timestamp);
-    const manualRunButton = executionTime?.nextElementSibling as HTMLButtonElement;
+    const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
     expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
     expect(manualRunButton?.disabled).toBe(false);
-    const notes = status?.nextElementSibling;
+    const notes = page.querySelector<HTMLTextAreaElement>('.analysis-notes');
     expect(notes).toBeInstanceOf(HTMLTextAreaElement);
-    expect(notes?.getAttribute('aria-label')).toBe('BBSのHTML');
+    expect(notes?.labels[0]?.textContent).toBe('BBSのHTML');
+    expect(notes?.readOnly).toBe(true);
+    expect(notes?.placeholder).toBe('表示できるHTMLがありません');
     expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
     expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
     const tooltip = await TestbedHarnessEnvironment.loader(fixture)
@@ -144,10 +153,49 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-a');
 
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     return { fixture, router, http, page, button };
   }
+
+  async function saveAuthor() {
+    const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const { page, http, fixture } = detail;
+    fixture.detectChanges();
+    const field = page.querySelector<HTMLInputElement>('app-excluded-authors input')!;
+    field.value = '店長';
+    field.dispatchEvent(new Event('input'));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('.save-authors')!.click();
+    const url = `${happingBarsUrl}/store-a/excluded-authors`;
+    http.expectNone(happingBarsUrl);
+    http.expectOne({ method: 'PATCH', url }).flush(null);
+    return { ...detail, url };
+  }
+
+  it('starts manual analysis even while the store is refreshing after a save', async () => {
+    const { button, http, fixture, url } = await saveAuthor();
+    const refresh = http.expectOne(happingBarsUrl);
+    http.expectOne(url).flush({ selected: ['店長'], candidates: [] });
+    button.click();
+    fixture.detectChanges();
+    expect(refresh.cancelled).toBe(true);
+    http.expectOne('/batch-api/analyze-bbs').flush({ html: '<p>更新</p>' });
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+  });
+
+  it('refreshes the store and selected authors after saving exclusions', async () => {
+    const { page, http, fixture, url } = await saveAuthor();
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '更新後の店舗A' }]);
+    http.expectOne({ method: 'GET', url }).flush({ selected: ['店長', '公式'], candidates: [] });
+    fixture.detectChanges();
+    expect(page.querySelector('.store-name')?.textContent).toBe('更新後の店舗A');
+    expect(page.querySelectorAll('mat-chip-row')).toHaveLength(2);
+  });
 
   it.each([
     {
@@ -244,6 +292,7 @@ describe('AdminAppComponent', () => {
       { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
     ]);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
     expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe('');
@@ -268,6 +317,7 @@ describe('AdminAppComponent', () => {
     expect(run.cancelled).toBe(true);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');

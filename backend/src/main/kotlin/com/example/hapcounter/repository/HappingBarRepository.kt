@@ -9,7 +9,10 @@ import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
@@ -61,6 +64,24 @@ internal class HappingBarRepository {
             fields.hpHomeUrl?.let { value -> it[Stores.hpHomeUrl] = value.ifEmpty { null } }
             fields.hpBbsUrl?.let { value -> it[Stores.hpBbsUrl] = value.ifEmpty { null } }
         }.singleOrNull()?.let(::storeInfo)
+
+    fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
+        .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
+
+    fun postAuthors(id: UUID) = BbsPosts.select(BbsPosts.author).withDistinct()
+        .where { BbsPosts.storeId eq id }.orderBy(BbsPosts.author).map { it[BbsPosts.author] }
+
+    fun updateExcludedAuthors(id: UUID, added: Set<String>, removed: Set<String>) {
+        if (added.isNotEmpty()) {
+            ExcludedAuthors.batchInsert(added, ignore = true, shouldReturnGeneratedValues = false) { author ->
+                this[ExcludedAuthors.storeId] = id
+                this[ExcludedAuthors.name] = author
+            }
+        }
+        if (removed.isNotEmpty()) {
+            ExcludedAuthors.deleteWhere { (storeId eq id) and (name inList removed) }
+        }
+    }
 
     fun exists(id: UUID): Boolean = !Stores.select(Stores.id).where { Stores.id eq id }.empty()
 
