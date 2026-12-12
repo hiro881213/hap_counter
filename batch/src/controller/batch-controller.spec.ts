@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { BbsHttpError } from '../service/check-bbs-url.ts';
 import { handleBatchRequest } from './batch-controller.ts';
 
 test('疎通確認APIは対象URLを処理し、解析APIは結果を保存してから応答する', async (t) => {
@@ -17,8 +18,8 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const runAnalysis = (storeId: string) => analyzeBbs(storeId, {
     request: async () => Response.json(stores),
     accessBbs: async (url) => {
-      if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
-      return 200;
+      if (url === stores[1].hpBbsUrl) throw new BbsHttpError(404, '<h1>Not Found</h1>');
+      return '<p>掲示板</p>';
     },
     saveResult: async (id, resultStatus) => { savedResults.push({ storeId: id, resultStatus }); },
     hasRecentSuccess: async (id) => savedResults.some((result) => result.storeId === id && result.resultStatus === 'SUCCESS'),
@@ -56,12 +57,16 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ storeId }),
   });
-  assert.equal((await analyze(successId)).status, 204);
+  const success = await analyze(successId);
+  assert.equal(success.status, 200);
+  assert.deepEqual(await success.json(), { html: '<p>掲示板</p>' });
   assert.equal((await analyze(successId)).status, 204);
   assert.deepEqual(savedResults, [{
     storeId: successId, resultStatus: 'SUCCESS',
   }]);
-  assert.equal((await analyze(failedId)).status, 422);
+  const failed = await analyze(failedId);
+  assert.equal(failed.status, 422);
+  assert.deepEqual(await failed.json(), { html: '<h1>Not Found</h1>' });
   assert.equal((await analyze('invalid')).status, 400);
   assert.deepEqual(savedResults.slice(1), [{
     storeId: failedId, resultStatus: 'ERROR',

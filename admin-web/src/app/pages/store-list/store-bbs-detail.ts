@@ -14,6 +14,7 @@ interface StoreBbsDetail {
   message: string;
   runFailed: boolean;
   loadFailed: boolean;
+  html: string;
 }
 
 const loading: StoreBbsDetail = {
@@ -21,6 +22,7 @@ const loading: StoreBbsDetail = {
   message: '店舗情報を読み込んでいます。',
   runFailed: false,
   loadFailed: false,
+  html: '',
 };
 
 @Component({
@@ -70,10 +72,13 @@ export class StoreBbsDetailComponent {
     });
     this.running.set(true);
 
-    return this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
-      map(() => false),
-      catchError(() => of(true)),
-      switchMap((runFailed) => this.loadStore(storeId, runFailed)),
+    return this.http.post<{ html: string } | null>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
+      map((response) => ({ runFailed: false, html: response?.html ?? '' })),
+      catchError((error) => of({
+        runFailed: true,
+        html: typeof error.error?.html === 'string' ? error.error.html : '',
+      })),
+      switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
       finalize(() => {
         this.running.set(false);
         dialogRef.close();
@@ -81,16 +86,17 @@ export class StoreBbsDetailComponent {
     );
   }
 
-  private loadStore(storeId: string | null, runFailed = false) {
+  private loadStore(storeId: string | null, runFailed = false, html = '') {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         store: stores.find((store) => store.id === storeId),
         message: '店舗が見つかりません。',
         runFailed,
         loadFailed: false,
+        html,
       })),
       catchError(() => of({
-        store: undefined, message: '店舗情報を取得できませんでした。', runFailed, loadFailed: true,
+        store: undefined, message: '店舗情報を取得できませんでした。', runFailed, loadFailed: true, html,
       })),
     );
   }

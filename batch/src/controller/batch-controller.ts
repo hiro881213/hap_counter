@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
-import { checkBbsUrl } from '../service/check-bbs-url.ts';
+import { BbsHttpError, checkBbsUrl } from '../service/check-bbs-url.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -18,7 +18,7 @@ export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestUrl = fetchPublicUrl,
-  runAnalysis: (storeId: string) => Promise<void> = analyzeBbs,
+  runAnalysis: (storeId: string) => Promise<string | undefined> = analyzeBbs,
 ): Promise<void> {
   let field: 'storeId' | 'url';
   let run: (input: string) => Promise<unknown>;
@@ -61,10 +61,20 @@ export async function handleBatchRequest(
   }
 
   try {
-    await run(value);
-    response.writeHead(204).end();
-  } catch {
-    response.writeHead(422).end();
+    const result = await run(value);
+    if (typeof result === 'string') {
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify({ html: result }));
+    } else {
+      response.writeHead(204).end();
+    }
+  } catch (error) {
+    if (error instanceof BbsHttpError && error.html !== undefined) {
+      response.writeHead(422, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify({ html: error.html }));
+    } else {
+      response.writeHead(422).end();
+    }
   }
 }
 

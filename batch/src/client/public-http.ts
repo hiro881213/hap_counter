@@ -1,6 +1,7 @@
 import { lookup } from 'node:dns/promises';
 import { addAbortListener } from 'node:events';
 import { request as httpRequest } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { isHttpUrl } from '../shared/http-url.ts';
@@ -44,7 +45,29 @@ async function resolveAddresses(hostname: string, signal: AbortSignal) {
   }
 }
 
-async function requestStatus(url: URL, signal: AbortSignal) {
+const redirectStatuses = [301, 302, 303, 307, 308];
+const maxHtmlBytes = 5 * 1024 * 1024;
+
+async function readHtml(response: IncomingMessage): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of response) {
+    size += chunk.length;
+    if (size > maxHtmlBytes) throw new Error('掲示板のHTMLが5 MiBを超えました。');
+    chunks.push(chunk);
+  }
+  const bytes = Buffer.concat(chunks, size);
+  const charset = response.headers['content-type']?.match(/charset\s*=\s*["']?([\w-]+)/i)?.[1]
+    ?? bytes.subarray(0, 1024).toString('latin1').match(/<meta\b[^>]*charset\s*=\s*["']?([\w-]+)/i)?.[1];
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return new TextDecoder().decode(bytes);
+  }
+}
+
+async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) {
   if (!isHttpUrl(url) || url.port) {
     throw new Error('公開 HTTP(S) URL を指定してください。');
   }
@@ -57,7 +80,7 @@ async function requestStatus(url: URL, signal: AbortSignal) {
   }
 
   const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
-  return new Promise<{ status: number; location?: string }>((resolve, reject) => {
+  return new Promise<{ status: number; location?: string; html?: string }>((resolve, reject) => {
     const outgoing = request(url, {
       agent: false,
       headers: { 'User-Agent': 'hap-counter-bbs-check/1.0' },
@@ -73,20 +96,26 @@ async function requestStatus(url: URL, signal: AbortSignal) {
         }
       },
     }, (response) => {
-      resolve({ status: response.statusCode ?? 502, location: response.headers.location });
-      response.destroy();
+      const status = response.statusCode ?? 502;
+      const location = response.headers.location;
+      if (includeHtml && !(location && redirectStatuses.includes(status))) {
+        readHtml(response).then((html) => resolve({ status, html }), reject);
+      } else {
+        resolve({ status, location });
+        response.destroy();
+      }
     });
     outgoing.once('error', reject);
     outgoing.end();
   });
 }
 
-export async function fetchPublicUrl(initialUrl: URL, { signal }: { signal: AbortSignal }) {
+export async function fetchPublicUrl(initialUrl: URL, { signal, includeHtml = false }: { signal: AbortSignal; includeHtml?: boolean }) {
   let url = initialUrl;
   for (let redirects = 0; redirects <= 5; redirects++) {
-    const { status, location } = await requestStatus(url, signal);
-    if (!location || ![301, 302, 303, 307, 308].includes(status)) {
-      return { status };
+    const { status, location, html } = await requestPage(url, signal, includeHtml);
+    if (!location || !redirectStatuses.includes(status)) {
+      return { status, html };
     }
     url = new URL(location, url);
   }

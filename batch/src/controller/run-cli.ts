@@ -1,7 +1,7 @@
 export async function runCli(
   usage: string,
   fallbackError: string,
-  run: (argument: string) => Promise<void>,
+  run: (argument: string) => Promise<unknown>,
   accepts: (argument: string) => boolean = () => true,
 ): Promise<void> {
   const [argument, ...extra] = process.argv.slice(2);

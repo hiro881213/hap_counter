@@ -116,7 +116,7 @@ describe('AdminAppComponent', () => {
     expect(manualRunButton?.disabled).toBe(false);
     const notes = status?.nextElementSibling;
     expect(notes).toBeInstanceOf(HTMLTextAreaElement);
-    expect(notes?.getAttribute('aria-label')).toBe('メモ');
+    expect(notes?.getAttribute('aria-label')).toBe('BBSのHTML');
     expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
     expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
     const tooltip = await TestbedHarnessEnvironment.loader(fixture)
@@ -151,25 +151,26 @@ describe('AdminAppComponent', () => {
 
   it.each([
     {
-      scenario: 'success', responseStatus: 204, refreshStatus: 200,
+      scenario: 'success', responseStatus: 200, refreshStatus: 200,
+      html: '<script>alert("BBS")</script><p>掲示板</p>',
       bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
       label: '成功', timestamp: '26/12/02 09:00:00', alert: null,
     },
     {
-      scenario: 'skip', responseStatus: 204, refreshStatus: 200,
+      scenario: 'skip', responseStatus: 204, refreshStatus: 200, html: '',
       ...previousBbsExecution, label: '成功', alert: null,
     },
     {
-      scenario: 'analysis failure', responseStatus: 422, refreshStatus: 200,
+      scenario: 'analysis failure', responseStatus: 422, refreshStatus: 200, html: '<h1>Not Found</h1>',
       bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
       label: '失敗', timestamp: '26/12/02 09:00:00', alert: 'BBS解析を完了できませんでした。',
     },
     {
-      scenario: 'refresh failure', responseStatus: 204, refreshStatus: 500,
+      scenario: 'refresh failure', responseStatus: 200, refreshStatus: 500, html: '<p>掲示板</p>',
       ...previousBbsExecution, label: '成功', alert: '最新のBBS解析結果を取得できませんでした。',
     },
   ])('handles manual BBS execution with $scenario', async ({
-    responseStatus, refreshStatus, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
+    responseStatus, refreshStatus, html, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
   }) => {
     const store = {
       id: 'store-a',
@@ -200,7 +201,14 @@ describe('AdminAppComponent', () => {
     button.click();
     http.expectNone('/batch-api/analyze-bbs');
     http.expectNone(happingBarsUrl);
-    run.flush(null, { status: responseStatus, statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content' });
+    if (responseStatus === 200) {
+      run.flush({ html });
+    } else {
+      run.flush(html ? { html } : null, {
+        status: responseStatus,
+        statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
+      });
+    }
     const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
     expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
     expect(button.disabled).toBe(true);
@@ -216,6 +224,8 @@ describe('AdminAppComponent', () => {
     expect(button.disabled).toBe(false);
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+    expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe(html);
+    expect(page.querySelector('script')).toBeNull();
     expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
 
     await router.navigateByUrl('/stores/store-b/bbs-analysis');
@@ -226,6 +236,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
 
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
+    expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe('');
     expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
     expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
   });

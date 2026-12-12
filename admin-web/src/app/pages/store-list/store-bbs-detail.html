@@ -47,7 +47,7 @@
             </button>
           </div>
         </div>
-        <textarea class="analysis-notes" rows="12" aria-label="メモ"></textarea>
+        <textarea class="analysis-notes" rows="12" aria-label="BBSのHTML" [value]="detail.html" readonly></textarea>
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>
