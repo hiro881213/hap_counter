@@ -1,3 +1,4 @@
+import type { components } from '../../../../../api-types/schema';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -9,10 +10,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { EMPTY, catchError, switchMap, tap } from 'rxjs';
 import { happingBarsUrl } from './store-record';
 
-interface AuthorOptions {
-  selected: string[];
-  candidates: string[];
-}
+type AuthorOptions = components['schemas']['BbsAuthorOptions'];
 
 @Component({
   selector: 'app-excluded-authors',
@@ -124,18 +122,21 @@ export class ExcludedAuthorsComponent {
     if (!this.canSave()) return;
     this.error.set('');
     this.state.set('saving');
-    this.http.patch<void>(this.url(), this.changes()).pipe(
-      switchMap(() => {
-        this.state.set('refreshing');
-        this.saveCompleted.emit();
-        return this.fetchOptions();
-      }),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      error: () => {
-        this.state.set('ready');
-        this.error.set('除外投稿者名を保存できませんでした。もう一度お試しください。');
-      },
-    });
+    this.http
+      .patch<void>(this.url(), this.changes())
+      .pipe(
+        switchMap(() => {
+          this.state.set('refreshing');
+          this.saveCompleted.emit();
+          return this.fetchOptions();
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        error: () => {
+          this.state.set('ready');
+          this.error.set('除外投稿者名を保存できませんでした。もう一度お試しください。');
+        },
+      });
   }
 }

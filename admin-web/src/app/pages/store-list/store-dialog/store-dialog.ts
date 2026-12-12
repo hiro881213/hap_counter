@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,32 +9,33 @@ import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { Subscription } from 'rxjs';
+import type { components } from '../../../../../../api-types/schema';
+import { formValues, nameValidator } from '../../../shared/editor-form';
 import type { StoreLocations } from '../store-locations';
 
-export interface StoreDetails {
-  readonly name: string;
-  readonly identifier?: string | null;
-  readonly locationId?: string | null;
-  readonly hpHomeUrl?: string | null;
-  readonly hpBbsUrl?: string | null;
-}
+export type StoreDetails = Pick<
+  components['schemas']['HappingBarInfo'],
+  'name' | 'identifier' | 'locationId' | 'hpHomeUrl' | 'hpBbsUrl'
+>;
 
 export interface StoreDialogData {
   readonly locations: StoreLocations | null;
   readonly store?: StoreDetails;
 }
 
-export interface StoreDialogResult {
-  readonly name: string;
-  readonly identifier?: string;
-  readonly locationId?: string;
-  readonly hpHomeUrl?: string;
-  readonly hpBbsUrl?: string;
-}
+export type StoreDialogResult = components['schemas']['SaveHappingBarRequest'];
 
 @Component({
   selector: 'app-store-dialog',
-  imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatMenuModule, MatTooltipModule],
+  imports: [
+    ReactiveFormsModule,
+    MatButtonModule,
+    MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
+    MatMenuModule,
+    MatTooltipModule,
+  ],
   templateUrl: './store-dialog.html',
   styleUrl: './store-dialog.scss',
 })
@@ -43,26 +45,32 @@ export class StoreDialogComponent {
   private readonly destroyRef = inject(DestroyRef);
   private bbsCheck?: Subscription;
   protected readonly bbsStatus = signal<'idle' | 'checking' | 'success' | 'error'>('idle');
-  protected readonly bbsStatusLabel = computed(() => ({
-    idle: '疎通確認',
-    checking: '疎通確認中',
-    success: '疎通確認成功',
-    error: '疎通確認失敗',
-  })[this.bbsStatus()]);
+  protected readonly bbsStatusLabel = computed(
+    () =>
+      ({
+        idle: '疎通確認',
+        checking: '疎通確認中',
+        success: '疎通確認成功',
+        error: '疎通確認失敗',
+      })[this.bbsStatus()],
+  );
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
   private readonly creating = this.data.store === undefined;
   private readonly initialIdentifier = this.data.store?.identifier ?? '';
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
-  protected readonly name = signal(this.data.store?.name ?? '');
-  protected readonly identifier = signal(this.initialIdentifier);
   protected readonly identifierMaxLength = 32;
-  protected readonly hpHomeUrl = signal(this.initialHomeUrl);
-  protected readonly hpBbsUrl = signal(this.initialBbsUrl);
-  private readonly trimmedBbsUrl = computed(() => this.hpBbsUrl().trim());
-  protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
   protected readonly urlMaxLength = 64;
+  protected readonly form = inject(NonNullableFormBuilder).group({
+    name: [this.data.store?.name ?? '', nameValidator('store')],
+    identifier: [this.initialIdentifier, Validators.pattern(/^[A-Za-z0-9_-]{1,32}$/)],
+    hpHomeUrl: [this.initialHomeUrl, Validators.maxLength(this.urlMaxLength)],
+    hpBbsUrl: [this.initialBbsUrl, Validators.maxLength(this.urlMaxLength)],
+  });
+  private readonly values = formValues(this.form);
+  private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl.trim());
+  protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -74,32 +82,27 @@ export class StoreDialogComponent {
   });
   protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
-    const name = this.name().trim();
-    if (!name || Array.from(name).length > 64) return null;
+    const { name, identifier, hpHomeUrl } = this.values();
     const district = this.selectedDistrict();
-    if (this.creating && !district) return null;
-
-    const identifier = this.identifier();
-    if (identifier && (identifier.length > this.identifierMaxLength || /[^A-Za-z0-9_-]/.test(identifier))) return null;
-
-    const hpHomeUrl = this.hpHomeUrl().trim();
+    if (this.form.invalid || (this.creating && !district)) return null;
+    const homeUrl = hpHomeUrl.trim();
     const hpBbsUrl = this.trimmedBbsUrl();
-    if (hpHomeUrl.length > this.urlMaxLength || hpBbsUrl.length > this.urlMaxLength) return null;
     if (hpBbsUrl && hpBbsUrl !== this.initialBbsUrl && this.bbsStatus() !== 'success') return null;
 
     return {
-      name,
+      name: name.trim(),
       ...(identifier !== this.initialIdentifier ? { identifier } : {}),
       locationId: district?.id,
-      hpHomeUrl: hpHomeUrl === this.initialHomeUrl ? undefined : hpHomeUrl,
+      hpHomeUrl: homeUrl === this.initialHomeUrl ? undefined : homeUrl,
       hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
     };
   });
 
-  protected updateBbsUrl(value: string): void {
-    this.bbsCheck?.unsubscribe();
-    this.hpBbsUrl.set(value);
-    this.bbsStatus.set('idle');
+  constructor() {
+    this.form.controls.hpBbsUrl.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.bbsCheck?.unsubscribe();
+      this.bbsStatus.set('idle');
+    });
   }
 
   protected checkBbsUrl(): void {
@@ -108,7 +111,8 @@ export class StoreDialogComponent {
     const url = this.trimmedBbsUrl();
 
     this.bbsStatus.set('checking');
-    this.bbsCheck = this.http.post<void>('/batch-api/check-bbs-url', { url }, { timeout: 12_000 })
+    this.bbsCheck = this.http
+      .post<void>('/batch-api/check-bbs-url', { url }, { timeout: 12_000 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.bbsStatus.set('success'),
@@ -116,8 +120,7 @@ export class StoreDialogComponent {
       });
   }
 
-  protected save(event: Event): void {
-    event.preventDefault();
+  protected save(): void {
     const request = this.saveRequest();
     if (request) this.dialogRef.close(request);
   }

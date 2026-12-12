@@ -19,6 +19,7 @@ services:
     working_dir: /app
     volumes:
       - ./public:/app
+      - ./api-types:/api-types:ro
       - node-modules:/app/node_modules
       - angular-cache:/app/.angular/cache
     environment:
@@ -31,6 +32,7 @@ services:
     working_dir: /app
     volumes:
       - ./batch:/app:ro
+      - ./api-types:/api-types:ro
       - batch-node-modules:/app/node_modules
     env_file:
       - path: .env.local
@@ -39,7 +41,6 @@ services:
         required: false
     environment:
       BATCH_HOST: 0.0.0.0
-      API_TARGET: http://backend:8080
     command: ["sh", "-c", "npm ci && npm start"]
   admin-web:
     depends_on:
@@ -48,6 +49,7 @@ services:
     working_dir: /app
     volumes:
       - ./admin-web:/app
+      - ./api-types:/api-types:ro
       - admin-node-modules:/app/node_modules
       - admin-angular-cache:/app/.angular/cache
     environment:

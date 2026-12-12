@@ -1,59 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import { Kysely, PostgresDialect, sql } from 'kysely';
-import pg from 'pg';
-import { bbsAnalyticsStoreIdentifier, type BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import { sql } from 'kysely';
+import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import { getDatabase } from './database.ts';
 
-interface Database {
-  happing_bar_info: {
-    id: string;
-    identifier: string;
-  };
-  bbs_analytics_result: {
-    id: string;
-    bar_id: string;
-    last_executed_at: Date | null;
-    result_status: BbsAnalyticsResultStatus | 'PENDING';
-    created_at: Date;
-  };
-}
+export async function saveBbsAnalyticsResult(
+  storeId: string,
+  status: BbsAnalyticsResultStatus,
+  identifier: string,
+): Promise<void> {
+  const db = getDatabase();
 
-function openDatabase(): Kysely<Database> {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) {
-    throw new Error('DATABASE_URL が設定されていません。');
-  }
-
-  return new Kysely<Database>({
-    dialect: new PostgresDialect({
-      pool: new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 }),
-    }),
-  });
-}
-
-export async function hasRecentBbsAnalyticsSuccess(storeId: string): Promise<boolean> {
-  await using db = openDatabase();
-  const now = sql<Date>`statement_timestamp()`;
-  const result = await db.selectFrom('bbs_analytics_result')
-    .select('id')
-    .where('bar_id', '=', storeId)
-    .where('result_status', '=', 'SUCCESS')
-    .where('last_executed_at', '>=', sql<Date>`${now} - interval '3 minutes'`)
-    .where('last_executed_at', '<=', now)
-    .limit(1)
-    .executeTakeFirst();
-  return result !== undefined;
-}
-
-export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyticsResultStatus): Promise<void> {
-  await using db = openDatabase();
-
-  await db.transaction().execute(async (transaction) => {
+  await db.transaction().execute(async transaction => {
     await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
     // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
-    const store = await transaction.selectFrom('happing_bar_info')
+    const store = await transaction
+      .selectFrom('happing_bar_info')
       .select('id')
       .where('id', '=', storeId)
-      .where('identifier', '=', bbsAnalyticsStoreIdentifier)
+      .where('identifier', '=', identifier)
       .forNoKeyUpdate()
       .executeTakeFirst();
     if (!store) {
@@ -62,7 +26,8 @@ export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyti
 
     const resultId = randomUUID();
     const executedAt = sql<Date>`statement_timestamp()`;
-    await transaction.insertInto('bbs_analytics_result')
+    await transaction
+      .insertInto('bbs_analytics_result')
       .values({
         id: resultId,
         bar_id: storeId,
@@ -73,7 +38,8 @@ export async function saveBbsAnalyticsResult(storeId: string, status: BbsAnalyti
       .execute();
 
     if (status === 'SUCCESS') {
-      await transaction.deleteFrom('bbs_analytics_result')
+      await transaction
+        .deleteFrom('bbs_analytics_result')
         .where('bar_id', '=', storeId)
         .where('id', '!=', resultId)
         .execute();

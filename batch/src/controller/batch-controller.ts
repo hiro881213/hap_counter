@@ -1,3 +1,4 @@
+import { closeDatabase } from '../repository/database.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchPublicUrl } from '../client/public-http.ts';
@@ -19,7 +20,8 @@ function writeAnalysisResponse(response: ServerResponse, status: number, html?: 
     response.writeHead(status).end();
     return;
   }
-  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  response
+    .writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
     .end(JSON.stringify({ html }));
 }
 
@@ -60,7 +62,7 @@ export async function handleBatchRequest(
     return;
   }
 
-  const fields = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  const fields = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
   const value = fields[field];
   if (typeof value !== 'string' || (field === 'storeId' && !storeIdPattern.test(value))) {
     response.writeHead(400).end();
@@ -88,6 +90,11 @@ export async function handleBatchRequest(
 }
 
 if (import.meta.main) {
-  createServer((request, response) => handleBatchRequest(request, response))
-    .listen(8090, process.env.BATCH_HOST ?? '127.0.0.1');
+  const server = createServer((request, response) => handleBatchRequest(request, response)).listen(
+    8090,
+    process.env.BATCH_HOST ?? '127.0.0.1',
+  );
+  const shutdown = () => server.close(() => void closeDatabase());
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
 }

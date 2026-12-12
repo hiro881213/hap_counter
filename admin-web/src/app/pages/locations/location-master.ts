@@ -8,7 +8,13 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
-import { loadLocations, locationsUrl, type CreateLocationRequest, type LocationInfo, type UpdateLocationRequest } from '../../shared/location-catalog';
+import {
+  loadLocations,
+  locationsUrl,
+  type CreateLocationRequest,
+  type LocationInfo,
+  type UpdateLocationRequest,
+} from '../../shared/location-catalog';
 
 @Component({
   selector: 'app-location-master',
@@ -22,7 +28,7 @@ export class LocationMasterComponent {
   private readonly dialog = inject(MatDialog);
   protected readonly list = createAdminListState(() => loadLocations(this.http));
   private readonly hierarchy = computed(() => buildLocationHierarchy(this.list.records() ?? []));
-  private readonly regions = computed(() => this.list.records() === null ? null : this.hierarchy().regions);
+  private readonly regions = computed(() => (this.list.records() === null ? null : this.hierarchy().regions));
   private readonly prefectures = computed(() => this.hierarchy().prefectures);
   protected readonly expandedLocationIds = signal<ReadonlySet<string>>(new Set());
   protected readonly visibleRows = computed(() =>
@@ -30,7 +36,7 @@ export class LocationMasterComponent {
   );
 
   protected toggleLocation(identifierId: string): void {
-    this.expandedLocationIds.update((expandedIds) => {
+    this.expandedLocationIds.update(expandedIds => {
       const next = new Set(expandedIds);
       if (next.has(identifierId)) {
         next.delete(identifierId);
@@ -42,39 +48,44 @@ export class LocationMasterComponent {
   }
 
   protected openLocationDialog(location?: LocationInfo): void {
-    this.dialog.open<AddLocationDialogComponent, AddLocationDialogData, CreateLocationRequest>(AddLocationDialogComponent, {
-      data: { location, regions: this.regions, prefectures: this.prefectures, loadFailed: this.list.loadFailed },
-      panelClass: 'admin-record-editor',
-      exitAnimationDuration: 0,
-      width: '35rem',
-      maxWidth: 'calc(100vw - 2rem)',
-      height: location ? undefined : '35rem',
-      maxHeight: 'calc(100dvh - 2rem)',
-    }).afterClosed().subscribe((request) => {
-      if (!request) return;
-      if (location) this.updateLocation(location.identifierId, request);
-      else this.saveLocation(request);
-    });
+    this.dialog
+      .open<AddLocationDialogComponent, AddLocationDialogData, CreateLocationRequest>(AddLocationDialogComponent, {
+        data: { location, regions: this.regions, prefectures: this.prefectures, loadFailed: this.list.loadFailed },
+        panelClass: 'admin-record-editor',
+        exitAnimationDuration: 0,
+        width: '35rem',
+        maxWidth: 'calc(100vw - 2rem)',
+        height: location ? undefined : '35rem',
+        maxHeight: 'calc(100dvh - 2rem)',
+      })
+      .afterClosed()
+      .subscribe(request => {
+        if (!request) return;
+        if (location) this.updateLocation(location.identifierId, request);
+        else this.saveLocation(request);
+      });
   }
 
   protected openDeleteDialog(location: LocationInfo): void {
-    confirmDelete(this.dialog, { title: '場所を削除', name: location.name }).subscribe((confirmed) => {
+    confirmDelete(this.dialog, { title: '場所を削除', name: location.name }).subscribe(confirmed => {
       if (confirmed) this.deleteLocation(location.identifierId);
     });
   }
 
   private deleteLocation(identifierId: string): void {
     const request = this.http.delete<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`);
-    this.list.update(request, (status) => status === 409
-      ? '下位分類がある場所や、店舗に紐づいている場所は削除できません。'
-      : '場所を削除できませんでした。もう一度お試しください。');
+    this.list.update(request, status =>
+      status === 409
+        ? '下位分類がある場所や、店舗に紐づいている場所は削除できません。'
+        : '場所を削除できませんでした。もう一度お試しください。',
+    );
   }
 
   private updateLocation(identifierId: string, location: UpdateLocationRequest): void {
     const { name, identifier } = location;
     this.list.update(
       this.http.patch<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`, { name, identifier }),
-      (status) => {
+      status => {
         if (status === 409) return 'この識別子はすでに登録されています。';
         if (status === 404) return '編集対象の場所が見つかりません。';
         return '場所を保存できませんでした。もう一度お試しください。';
@@ -83,7 +94,7 @@ export class LocationMasterComponent {
   }
 
   private saveLocation(location: CreateLocationRequest): void {
-    this.list.update(this.http.post(locationsUrl, location), (status) => {
+    this.list.update(this.http.post(locationsUrl, location), status => {
       if (status === 409) return 'この識別子はすでに登録されています。';
       if (status === 404 && location.middleCategoryId) {
         return '選択した地方と都道府県の組み合わせが見つかりません。選び直してください。';

@@ -11,10 +11,21 @@ import type { LocationInfo } from '../../../shared/location-catalog';
   template: `
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
       <mat-label>{{ label() }}</mat-label>
-      <input matInput #field type="text" autocomplete="off" [value]="selected()?.name ?? query()"
-        [disabled]="options().length === 0" [matAutocomplete]="suggestions" (input)="search(field.value)" />
-      <mat-autocomplete #suggestions="matAutocomplete" [displayWith]="displayName"
-        (optionSelected)="select($event.option.value)">
+      <input
+        matInput
+        #field
+        type="text"
+        autocomplete="off"
+        [value]="selected()?.name ?? query()"
+        [disabled]="options().length === 0"
+        [matAutocomplete]="suggestions"
+        (input)="search(field.value)"
+      />
+      <mat-autocomplete
+        #suggestions="matAutocomplete"
+        [displayWith]="displayName"
+        (optionSelected)="select($event.option.value)"
+      >
         @for (option of filteredOptions(); track option.identifierId) {
           <mat-option [value]="option">{{ option.name }}</mat-option>
         }
@@ -37,7 +48,7 @@ export class LocationCategorySelectComponent {
   readonly selectedChange = output<LocationInfo | null>();
   protected readonly filteredOptions = computed(() => {
     const query = this.query().trim().toLowerCase();
-    return this.options().filter((option) => option.name.toLowerCase().includes(query));
+    return this.options().filter(option => option.name.toLowerCase().includes(query));
   });
   protected readonly displayName = (option: LocationInfo | null): string => option?.name ?? '';
 

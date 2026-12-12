@@ -1,11 +1,5 @@
-import type { StoreDetails } from './store-dialog/store-dialog';
+import type { components } from '../../../../../api-types/schema';
 
-export interface HappingBar extends StoreDetails {
-  readonly id: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly bbsAnalyticsStatus?: 'SUCCESS' | 'ERROR' | 'PENDING';
-  readonly bbsAnalyticsLastExecutedAt?: string | null;
-}
+export type HappingBar = Readonly<components['schemas']['HappingBarInfo']>;
 
 export const happingBarsUrl = '/api/admin/happing-bars';

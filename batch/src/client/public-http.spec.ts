@@ -19,41 +19,51 @@ test('管理画面用の疎通確認は標準ポート以外への接続を拒�
   );
 });
 
-test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は最終応答を読み取る', async (t) => {
+test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は最終応答を読み取る', async t => {
   const { default: https } = await import('node:https');
   const { EventEmitter } = await import('node:events');
   const { syncBuiltinESMExports } = await import('node:module');
-  const request = t.mock.method(https, 'request', (
-    url: URL,
-    options: { headers: Record<string, string> },
-    onResponse: (response: Readable & { statusCode: number; headers: Record<string, string> }) => void,
-  ) => {
-    assert.equal(options.headers['User-Agent'], 'hap-counter-bbs-check/1.0');
-    const outgoing = new EventEmitter();
-    return Object.assign(outgoing, {
-      end() {
-        if (url.pathname === '/large') {
-          onResponse(Object.assign(Readable.from([Buffer.alloc(5 * 1024 * 1024), Buffer.from('x')]), {
-            statusCode: 200,
-            headers: {},
-          }));
-          return;
-        }
-        if (url.pathname === '/final') {
-          const chunks = [Buffer.from('<p>'), Buffer.from([0x8c, 0x66, 0x8e, 0xa6, 0x94, 0xc2]), Buffer.from('</p>')];
-          onResponse(Object.assign(Readable.from(chunks), {
-            statusCode: 200,
-            headers: { 'content-type': 'text/html; charset=Shift_JIS' },
-          }));
-          return;
-        }
-        onResponse(Object.assign(Readable.from([Buffer.from('redirect')]), {
-          statusCode: 302,
-          headers: { location: url.pathname === '/' ? 'http://127.0.0.1/' : '/final' },
-        }));
-      },
-    });
-  });
+  const request = t.mock.method(
+    https,
+    'request',
+    (
+      url: URL,
+      options: { headers: Record<string, string> },
+      onResponse: (response: Readable & { statusCode: number; headers: Record<string, string> }) => void,
+    ) => {
+      assert.equal(options.headers['User-Agent'], 'hap-counter-bbs-check/1.0');
+      const outgoing = new EventEmitter();
+      return Object.assign(outgoing, {
+        end() {
+          if (url.pathname === '/large') {
+            onResponse(
+              Object.assign(Readable.from([Buffer.alloc(5 * 1024 * 1024), Buffer.from('x')]), {
+                statusCode: 200,
+                headers: {},
+              }),
+            );
+            return;
+          }
+          if (url.pathname === '/final') {
+            const chunks = [Buffer.from('<p>'), Buffer.from([0x8c, 0x66, 0x8e, 0xa6, 0x94, 0xc2]), Buffer.from('</p>')];
+            onResponse(
+              Object.assign(Readable.from(chunks), {
+                statusCode: 200,
+                headers: { 'content-type': 'text/html; charset=Shift_JIS' },
+              }),
+            );
+            return;
+          }
+          onResponse(
+            Object.assign(Readable.from([Buffer.from('redirect')]), {
+              statusCode: 302,
+              headers: { location: url.pathname === '/' ? 'http://127.0.0.1/' : '/final' },
+            }),
+          );
+        },
+      });
+    },
+  );
   syncBuiltinESMExports();
   try {
     await assert.rejects(

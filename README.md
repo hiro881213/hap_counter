@@ -79,7 +79,26 @@ SELECT to_char(created_at AT TIME ZONE 'Asia/Tokyo', 'YY/MM/DD HH24:MI:SS') AS c
 FROM location_master;
 ```
 
+## TypeScript の共通チェック
+
+ルートで `npm ci` を実行すると、管理画面・公開画面・バッチに共通の開発ツールが入ります。各アプリの依存関係は各ディレクトリで `npm ci` を実行してインストールします。
+
+| ルートで実行するコマンド | 用途 |
+| --- | --- |
+| `npm run lint` | ESLint で TypeScript を静的解析 |
+| `npm run format:check` | Prettier で整形が必要なファイルを確認 |
+| `npm run format` | TypeScript と ESLint 設定を整形 |
+| `npm --prefix batch run typecheck` | Node.js で直接実行するバッチとテストの型を検査 |
+
+## 稼働確認
+
+`GET /actuator/health` は正常時に HTTP 200 と `{"status":"UP"}` を返します。Actuator の公開対象は health のみで、個別の構成情報は返しません。
+
 ## OpenAPI
+
+定義を変更したら、ルートで `npm run api:generate` を実行し、生成した `api-types/schema.d.ts` もコミットします。`npm run api:check` で生成漏れを確認できます。公開画面・管理画面・バッチはこのファイルを型として参照します。
+
+管理 API は入力を正規化してから Bean Validation で検査します。店舗名・地域名・投稿者名には Unicode コードポイントを数える `@CodePointLength` を使うため、生成モデルへの一律の `@Size` 付与は無効にしています。
 
 API 契約は `backend/src/main/resources/static/openapi.yaml` で管理します。Maven がビルド時に Spring MVC の API インターフェースを生成し、Kotlin のコントローラーが実装します。
 

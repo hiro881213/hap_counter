@@ -11,7 +11,7 @@ describe('AdminHomeComponent', () => {
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h1')?.textContent).toBe('管理ホーム');
-    const links = Array.from(page.querySelectorAll('nav a'), (link) => link.getAttribute('href'));
+    const links = Array.from(page.querySelectorAll('nav a'), link => link.getAttribute('href'));
     expect(links).toEqual(['/stores', '/locations']);
   });
 });

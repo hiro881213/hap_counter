@@ -8,6 +8,7 @@ import com.example.hapcounter.api.model.LocationInfo
 import com.example.hapcounter.api.model.UpdateLocationRequest
 import com.example.hapcounter.model.Location
 import com.example.hapcounter.service.LocationService
+import jakarta.validation.Validator
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -17,20 +18,22 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
-internal class AdminLocationController(private val service: LocationService) : AdminLocationsApi {
-    private val identifierPattern = Regex("[A-Za-z]{1,32}")
+internal class AdminLocationController(
+    private val service: LocationService,
+    private val validator: Validator,
+) : AdminLocationsApi {
 
     override fun listLocations(): ResponseEntity<List<LocationInfo>> =
         ResponseEntity.ok(service.list().map(::locationInfo))
 
     override fun createLocation(request: CreateLocationRequest): ResponseEntity<LocationInfo> = insertLocation(
-        request.majorCategoryId, request.middleCategoryId, request.name.orEmpty(), request.identifier.orEmpty(),
+        request.majorCategoryId, request.middleCategoryId, validatedInput(request.name, request.identifier),
     )
 
     override fun createLocationPrefecture(request: CreateLocationPrefectureRequest): ResponseEntity<LocationInfo> {
         val majorCategoryId = request.majorCategoryId
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required")
-        return insertLocation(majorCategoryId, null, request.name.orEmpty(), request.identifier.orEmpty())
+        return insertLocation(majorCategoryId, null, validatedInput(request.name, request.identifier))
     }
 
     override fun createLocationDistrict(request: CreateLocationDistrictRequest): ResponseEntity<LocationInfo> {
@@ -38,13 +41,11 @@ internal class AdminLocationController(private val service: LocationService) : A
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required")
         val middleCategoryId = request.middleCategoryId
             ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Prefecture ID is required")
-        return insertLocation(majorCategoryId, middleCategoryId, request.name.orEmpty(), request.identifier.orEmpty())
+        return insertLocation(majorCategoryId, middleCategoryId, validatedInput(request.name, request.identifier))
     }
 
     override fun updateLocation(identifierId: UUID, request: UpdateLocationRequest): ResponseEntity<Void> {
-        val name = request.name.orEmpty()
-        val identifier = request.identifier.orEmpty()
-        validateLocationFields(name, identifier)
+        val (name, identifier) = validatedInput(request.name, request.identifier)
         service.update(identifierId, name, identifier)
         return ResponseEntity.noContent().build()
     }
@@ -54,27 +55,19 @@ internal class AdminLocationController(private val service: LocationService) : A
         return ResponseEntity.noContent().build()
     }
 
+    private fun validatedInput(name: String?, identifier: String?) =
+        validator.checked(LocationInput(name.orEmpty(), identifier.orEmpty()))
+
     private fun insertLocation(
         parentMajorCategoryId: UUID?,
         parentMiddleCategoryId: UUID?,
-        name: String,
-        identifier: String,
+        input: LocationInput,
     ): ResponseEntity<LocationInfo> {
         if (parentMajorCategoryId == null && parentMiddleCategoryId != null) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required when a prefecture ID is supplied")
         }
-        validateLocationFields(name, identifier)
-        val created = service.create(parentMajorCategoryId, parentMiddleCategoryId, name, identifier)
+        val created = service.create(parentMajorCategoryId, parentMiddleCategoryId, input.name, input.identifier)
         return ResponseEntity.status(HttpStatus.CREATED).body(locationInfo(created))
-    }
-
-    private fun validateLocationFields(name: String, identifier: String) {
-        if (name.isBlank() || name.codePointCount(0, name.length) > 64 || '\u0000' in name) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Location name must contain 1 to 64 characters")
-        }
-        if (!identifierPattern.matches(identifier)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifier must contain 1 to 32 ASCII letters")
-        }
     }
 
     private fun locationInfo(model: Location): LocationInfo = LocationInfo()

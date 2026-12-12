@@ -9,7 +9,7 @@ export interface StoreLocations {
 
 export function buildStoreLocations(locations: readonly LocationInfo[]): StoreLocations {
   const { roots } = buildLocationHierarchy(locations);
-  const regions = roots.filter((node) => node.level === 'region');
+  const regions = roots.filter(node => node.level === 'region');
   const districtPaths = new Map<string, readonly string[]>();
   for (const region of regions) {
     for (const prefecture of region.children) {
@@ -22,5 +22,5 @@ export function buildStoreLocations(locations: readonly LocationInfo[]): StoreLo
       }
     }
   }
-  return { regions, districtPaths, hasDistrict: locations.some((location) => locationLevel(location) === 'district') };
+  return { regions, districtPaths, hasDistrict: locations.some(location => locationLevel(location) === 'district') };
 }

@@ -20,7 +20,8 @@ describe('AdminAppComponent', () => {
   });
 
   function loadAuthors(id: string) {
-    TestBed.inject(HttpTestingController).expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
+    TestBed.inject(HttpTestingController)
+      .expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
       .flush({ selected: [], candidates: [] });
   }
 
@@ -49,7 +50,7 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 
-  it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async (entry) => {
+  it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
@@ -100,39 +101,40 @@ describe('AdminAppComponent', () => {
     ['ERROR', '失敗', '2026-12-02T00:00:00Z', '26/12/02 09:00:00'],
     ['PENDING', '未実行', null, '-'],
     [undefined, '未実行', undefined, '-'],
-  ])('shows the tooltip and execution time for BBS analysis status %s', async (
-    bbsAnalyticsStatus, label, bbsAnalyticsLastExecutedAt, timestamp,
-  ) => {
-    const fixture = TestBed.createComponent(AdminAppComponent);
-    fixture.detectChanges();
-    const page: HTMLElement = fixture.nativeElement;
+  ])(
+    'shows the tooltip and execution time for BBS analysis status %s',
+    async (bbsAnalyticsStatus, label, bbsAnalyticsLastExecutedAt, timestamp) => {
+      const fixture = TestBed.createComponent(AdminAppComponent);
+      fixture.detectChanges();
+      const page: HTMLElement = fixture.nativeElement;
 
-    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
-    fixture.detectChanges();
-    TestBed.inject(HttpTestingController).expectOne('/api/admin/happing-bars')
-      .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
-    fixture.detectChanges();
-    loadAuthors('store-a');
+      await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController)
+        .expectOne('/api/admin/happing-bars')
+        .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
+      fixture.detectChanges();
+      loadAuthors('store-a');
 
-    const status = page.querySelector('.store-name + .analysis-status');
-    expect(status?.textContent).toContain('直近のBBS解析');
-    const executionTime = status?.querySelector('.analysis-timestamp');
-    expect(executionTime?.textContent?.trim()).toBe(timestamp);
-    const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
-    expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
-    expect(manualRunButton?.disabled).toBe(false);
-    const notes = page.querySelector<HTMLTextAreaElement>('.analysis-notes');
-    expect(notes).toBeInstanceOf(HTMLTextAreaElement);
-    expect(notes?.labels[0]?.textContent).toBe('BBSのHTML');
-    expect(notes?.readOnly).toBe(true);
-    expect(notes?.placeholder).toBe('表示できるHTMLがありません');
-    expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
-    expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
-    const tooltip = await TestbedHarnessEnvironment.loader(fixture)
-      .getHarness(MatTooltipHarness.with({ selector: '.analysis-status-icon' }));
-    await tooltip.show();
-    expect(await tooltip.getTooltipText()).toBe(label);
-  });
+      const status = page.querySelector('.store-name + .analysis-status');
+      expect(status?.textContent).toContain('直近のBBS解析');
+      const executionTime = status?.querySelector('.analysis-timestamp');
+      expect(executionTime?.textContent?.trim()).toBe(timestamp);
+      const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
+      expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
+      expect(manualRunButton?.disabled).toBe(false);
+      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      expect(page.querySelector('.cm-content')?.getAttribute('aria-label')).toBe('BBSのHTML');
+      expect(page.querySelector('.cm-content')?.getAttribute('aria-readonly')).toBe('true');
+      expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
+      expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
+      const tooltip = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+        MatTooltipHarness.with({ selector: '.analysis-status-icon' }),
+      );
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe(label);
+    },
+  );
 
   const previousBbsExecution = {
     bbsAnalyticsStatus: 'SUCCESS' as const,
@@ -199,106 +201,144 @@ describe('AdminAppComponent', () => {
 
   it.each([
     {
-      scenario: 'success with skipping disabled', responseStatus: 200, refreshStatus: 200, skipRecentSuccess: false,
+      scenario: 'success with skipping disabled',
+      responseStatus: 200,
+      refreshStatus: 200,
+      skipRecentSuccess: false,
       html: '<script>alert("BBS")</script><p>掲示板</p>',
-      bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
-      label: '成功', timestamp: '26/12/02 09:00:00', alert: null,
+      bbsAnalyticsStatus: 'SUCCESS',
+      bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
+      label: '成功',
+      timestamp: '26/12/02 09:00:00',
+      alert: null,
     },
     {
-      scenario: 'skip', responseStatus: 204, refreshStatus: 200, html: '',
-      ...previousBbsExecution, label: '成功', alert: null,
+      scenario: 'skip',
+      responseStatus: 204,
+      refreshStatus: 200,
+      html: '',
+      ...previousBbsExecution,
+      label: '成功',
+      alert: null,
     },
     {
-      scenario: 'analysis failure', responseStatus: 422, refreshStatus: 200, html: '<h1>Not Found</h1>',
-      bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
-      label: '失敗', timestamp: '26/12/02 09:00:00', alert: 'BBS解析を完了できませんでした。',
+      scenario: 'analysis failure',
+      responseStatus: 422,
+      refreshStatus: 200,
+      html: '<h1>Not Found</h1>',
+      bbsAnalyticsStatus: 'ERROR',
+      bbsAnalyticsLastExecutedAt: '2026-12-02T00:00:00Z',
+      label: '失敗',
+      timestamp: '26/12/02 09:00:00',
+      alert: 'BBS解析を完了できませんでした。',
     },
     {
-      scenario: 'refresh failure', responseStatus: 200, refreshStatus: 500, html: '<p>掲示板</p>',
-      ...previousBbsExecution, label: '成功', alert: '最新のBBS解析結果を取得できませんでした。',
+      scenario: 'refresh failure',
+      responseStatus: 200,
+      refreshStatus: 500,
+      html: '<p>掲示板</p>',
+      ...previousBbsExecution,
+      label: '成功',
+      alert: '最新のBBS解析結果を取得できませんでした。',
     },
-  ])('handles manual BBS execution with $scenario', async ({
-    responseStatus, refreshStatus, html, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt, label, timestamp, alert,
-    skipRecentSuccess = true,
-  }) => {
-    const store = {
-      id: 'store-a',
-      name: '店舗A',
-      bbsAnalyticsStatus: previousBbsExecution.bbsAnalyticsStatus,
-      bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
-    };
-    const { fixture, router, http, page, button } = await openBbsDetail([store]);
-    const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
-    expect(skipToggle.getAttribute('aria-checked')).toBe('true');
-    if (!skipRecentSuccess) {
-      skipToggle.click();
+  ])(
+    'handles manual BBS execution with $scenario',
+    async ({
+      responseStatus,
+      refreshStatus,
+      html,
+      bbsAnalyticsStatus,
+      bbsAnalyticsLastExecutedAt,
+      label,
+      timestamp,
+      alert,
+      skipRecentSuccess = true,
+    }) => {
+      const store = {
+        id: 'store-a',
+        name: '店舗A',
+        bbsAnalyticsStatus: previousBbsExecution.bbsAnalyticsStatus,
+        bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
+      };
+      const { fixture, router, http, page, button } = await openBbsDetail([store]);
+      const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
+      expect(skipToggle.getAttribute('aria-checked')).toBe('true');
+      if (!skipRecentSuccess) {
+        skipToggle.click();
+        fixture.detectChanges();
+        expect(skipToggle.getAttribute('aria-checked')).toBe('false');
+      }
+      expect(button.querySelector('svg')).not.toBeNull();
+      expect(document.querySelector(bbsProgressDialog)).toBeNull();
+
+      button.click();
       fixture.detectChanges();
-      expect(skipToggle.getAttribute('aria-checked')).toBe('false');
-    }
-    expect(button.querySelector('svg')).not.toBeNull();
-    expect(document.querySelector(bbsProgressDialog)).toBeNull();
+      const dialog = document.querySelector(bbsProgressDialog);
+      expect(dialog?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('BBS解析の進行状況');
+      const progressLabel = dialog?.querySelector('[role="progressbar"] + #bbs-analysis-progress-label');
+      expect(progressLabel?.querySelector('.analysis-progress-store')?.textContent).toBe(store.name);
+      expect(progressLabel?.lastElementChild?.textContent).toBe('BBS解析中');
+      const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-dark-backdrop');
+      expect(backdrop).not.toBeNull();
+      backdrop?.click();
+      expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
+      expect(button.disabled).toBe(true);
+      expect(skipToggle.disabled).toBe(true);
+      expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
+      const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
+      expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess });
+      button.click();
+      http.expectNone('/batch-api/analyze-bbs');
+      http.expectNone(happingBarsUrl);
+      if (responseStatus === 200) {
+        run.flush({ html });
+      } else {
+        run.flush(html ? { html } : null, {
+          status: responseStatus,
+          statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
+        });
+      }
+      const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
+      expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
+      expect(button.disabled).toBe(true);
+      if (refreshStatus === 200) {
+        refresh.flush([{ ...store, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
+      } else {
+        refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
+      }
+      fixture.detectChanges();
+      await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
+      expect(button.disabled).toBe(false);
+      expect(skipToggle.disabled).toBe(false);
+      expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
+      expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
+      if (html) {
+        await expect.poll(() => page.querySelector('app-bbs-html-viewer .cm-content')?.textContent).toContain('<');
+      } else {
+        await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      }
+      expect(page.querySelector('script')).toBeNull();
+      expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
 
-    button.click();
-    fixture.detectChanges();
-    const dialog = document.querySelector(bbsProgressDialog);
-    expect(dialog?.querySelector('[role="progressbar"]')?.getAttribute('aria-label'))
-      .toBe('BBS解析の進行状況');
-    const progressLabel = dialog?.querySelector('[role="progressbar"] + #bbs-analysis-progress-label');
-    expect(progressLabel?.querySelector('.analysis-progress-store')?.textContent).toBe(store.name);
-    expect(progressLabel?.lastElementChild?.textContent).toBe('BBS解析中');
-    const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-dark-backdrop');
-    expect(backdrop).not.toBeNull();
-    backdrop?.click();
-    expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
-    expect(button.disabled).toBe(true);
-    expect(skipToggle.disabled).toBe(true);
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
-    const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
-    expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess });
-    button.click();
-    http.expectNone('/batch-api/analyze-bbs');
-    http.expectNone(happingBarsUrl);
-    if (responseStatus === 200) {
-      run.flush({ html });
-    } else {
-      run.flush(html ? { html } : null, {
-        status: responseStatus,
-        statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
-      });
-    }
-    const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
-    expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
-    expect(button.disabled).toBe(true);
-    if (refreshStatus === 200) {
-      refresh.flush([
-        { ...store, bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt },
+      await router.navigateByUrl('/stores/store-b/bbs-analysis');
+      fixture.detectChanges();
+      http.expectOne(happingBarsUrl).flush([
+        {
+          id: 'store-b',
+          name: '店舗B',
+          bbsAnalyticsStatus: 'ERROR',
+          bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z',
+        },
       ]);
-    } else {
-      refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
-    }
-    fixture.detectChanges();
-    await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
-    expect(button.disabled).toBe(false);
-    expect(skipToggle.disabled).toBe(false);
-    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
-    expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe(html);
-    expect(page.querySelector('script')).toBeNull();
-    expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
+      fixture.detectChanges();
+      loadAuthors('store-b');
 
-    await router.navigateByUrl('/stores/store-b/bbs-analysis');
-    fixture.detectChanges();
-    http.expectOne(happingBarsUrl).flush([
-      { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
-    ]);
-    fixture.detectChanges();
-    loadAuthors('store-b');
-
-    expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
-    expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe('');
-    expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
-    expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
-  });
+      expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
+      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
+      expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
+    },
+  );
 
   it('closes the BBS progress dialog when switching stores during analysis', async () => {
     const stores = [

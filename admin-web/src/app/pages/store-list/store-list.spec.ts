@@ -48,8 +48,14 @@ describe('StoreListComponent', () => {
   it('displays store identifiers after location breadcrumbs and shows the saved dates', () => {
     const { page, fixture, http, addButton } = mount();
     http.expectOne(storesUrl).flush([
-      { id: 'store-a', name: '確認店舗', locationId: district.identifierId, identifier: 'RED_DRAGON',
-        createdAt: fixtureTimestamp, updatedAt: '2026-01-16T06:07:08Z' },
+      {
+        id: 'store-a',
+        name: '確認店舗',
+        locationId: district.identifierId,
+        identifier: 'RED_DRAGON',
+        createdAt: fixtureTimestamp,
+        updatedAt: '2026-01-16T06:07:08Z',
+      },
       { id: 'store-b', name: '識別子なし', identifier: null },
     ]);
     http.expectOne(locationsUrl).flush([region, prefecture, district]);
@@ -58,14 +64,23 @@ describe('StoreListComponent', () => {
     expect(addButton.disabled).toBe(false);
     expect(page.querySelector('h1')?.textContent).toBe('店舗一覧');
     expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
-    expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
-      .toEqual(['関東', '東京都', '新宿']);
-    expect(Array.from(page.querySelectorAll('th'), (cell) => cell.textContent?.trim()).slice(0, 3))
-      .toEqual(['店舗名', '場所', '識別子']);
-    expect(Array.from(page.querySelectorAll('tbody tr'), (row) => row.children[2]?.textContent?.trim()))
-      .toEqual(['RED_DRAGON', '-']);
-    expect(Array.from(page.querySelectorAll('tbody tr:first-child .list-timestamp'), (cell) => cell.textContent?.trim()))
-      .toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
+    expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
+      '関東',
+      '東京都',
+      '新宿',
+    ]);
+    expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim()).slice(0, 3)).toEqual([
+      '店舗名',
+      '場所',
+      '識別子',
+    ]);
+    expect(Array.from(page.querySelectorAll('tbody tr'), row => row.children[2]?.textContent?.trim())).toEqual([
+      'RED_DRAGON',
+      '-',
+    ]);
+    expect(
+      Array.from(page.querySelectorAll('tbody tr:first-child .list-timestamp'), cell => cell.textContent?.trim()),
+    ).toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
   });
 
   it('posts the selected district, shows progress, and reloads after saving', () => {
@@ -114,14 +129,24 @@ describe('StoreListComponent', () => {
     expect(header.nextElementSibling?.getAttribute('aria-label')).toBe('BBS');
     expect(header.nextElementSibling?.textContent?.trim()).toBe('');
     const rows = page.querySelectorAll<HTMLTableRowElement>('tbody tr');
-    expect(Array.from(rows, (row) => Array.from(row.querySelectorAll('.store-link-cell'), (cell) =>
-      cell.querySelector('a')?.href ?? null,
-    ))).toEqual([[homeUrl, null], [null, bbsUrl], [homeUrl, bbsUrl], [null, null]]);
+    expect(
+      Array.from(rows, row =>
+        Array.from(row.querySelectorAll('.store-link-cell'), cell => cell.querySelector('a')?.href ?? null),
+      ),
+    ).toEqual([
+      [homeUrl, null],
+      [null, bbsUrl],
+      [homeUrl, bbsUrl],
+      [null, null],
+    ]);
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-    for (const [label, url] of [['店舗AのHPを新しいタブで開く', homeUrl], ['店舗BのBBSを新しいタブで開く', bbsUrl]]) {
+    for (const [label, url] of [
+      ['店舗AのHPを新しいタブで開く', homeUrl],
+      ['店舗BのBBSを新しいタブで開く', bbsUrl],
+    ]) {
       const selector = `a[aria-label="${label}"]`;
       const link = page.querySelector<HTMLAnchorElement>(selector)!;
       expect(link.target).toBe('_blank');
@@ -141,15 +166,26 @@ describe('StoreListComponent', () => {
 
   it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
     const { page, fixture, http } = mount();
-    const store = { id: 'store-a', name: '既存店舗', locationId: null,
-      hpHomeUrl: 'https://example.com', hpBbsUrl: 'https://example.com/bbs',
-      createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const store = {
+      id: 'store-a',
+      name: '既存店舗',
+      locationId: null,
+      hpHomeUrl: 'https://example.com',
+      hpBbsUrl: 'https://example.com/bbs',
+      createdAt: fixtureTimestamp,
+      updatedAt: fixtureTimestamp,
+    };
     const places = [region, prefecture, district];
     http.expectOne(storesUrl).flush([store]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
 
-    const body = { name: store.name, locationId: district.identifierId, hpHomeUrl: 'https://example.org', hpBbsUrl: '' };
+    const body = {
+      name: store.name,
+      locationId: district.identifierId,
+      hpHomeUrl: 'https://example.org',
+      hpBbsUrl: '',
+    };
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(body),
     } as unknown as ReturnType<MatDialog['open']>);
@@ -170,8 +206,11 @@ describe('StoreListComponent', () => {
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
 
-    expect(Array.from(page.querySelectorAll('.store-place-name'), (cell) => cell.textContent?.trim()))
-      .toEqual(['関東', '東京都', '新宿']);
+    expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
+      '関東',
+      '東京都',
+      '新宿',
+    ]);
     open.mockReturnValueOnce({ afterClosed: () => of(undefined) } as unknown as ReturnType<MatDialog['open']>);
     page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を更新"]')!.click();
     expect(open.mock.calls[1]?.[1]?.data).toMatchObject({ store: updated });
@@ -180,7 +219,10 @@ describe('StoreListComponent', () => {
   it('opens the delete confirmation from the trash button and reloads after deletion', () => {
     const { page, fixture, http } = mount();
     const store = {
-      id: 'store-a', name: '既存店舗', createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp,
+      id: 'store-a',
+      name: '既存店舗',
+      createdAt: fixtureTimestamp,
+      updatedAt: fixtureTimestamp,
     };
     http.expectOne(storesUrl).flush([store]);
     http.expectOne(locationsUrl).flush([]);
@@ -193,10 +235,12 @@ describe('StoreListComponent', () => {
     page.querySelector<HTMLButtonElement>('button[aria-label="既存店舗を削除"]')!.click();
     expect(navigate).not.toHaveBeenCalled();
 
-    expect(open).toHaveBeenCalledExactlyOnceWith(DeleteConfirmationDialogComponent,
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      DeleteConfirmationDialogComponent,
       expect.objectContaining({
         data: { title: '店舗を削除', name: store.name, description: 'この店舗のBBS解析結果も削除されます。' },
-      }));
+      }),
+    );
     http.expectOne({ method: 'DELETE', url: `${storesUrl}/${store.id}` }).flush(null);
     http.expectOne({ method: 'GET', url: storesUrl }).flush([]);
     http.expectOne(locationsUrl).flush([]);

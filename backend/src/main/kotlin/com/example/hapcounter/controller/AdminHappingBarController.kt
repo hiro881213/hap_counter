@@ -9,6 +9,7 @@ import com.example.hapcounter.api.model.SaveHappingBarRequest
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.service.HappingBarService
+import jakarta.validation.Validator
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -18,7 +19,10 @@ import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
-internal class AdminHappingBarController(private val service: HappingBarService) : AdminHappingBarsApi {
+internal class AdminHappingBarController(
+    private val service: HappingBarService,
+    private val validator: Validator,
+) : AdminHappingBarsApi {
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> =
         ResponseEntity.ok(service.list().map(::storeInfo))
 
@@ -60,40 +64,16 @@ internal class AdminHappingBarController(private val service: HappingBarService)
         homeUrl: String?,
         bbsUrl: String?,
         allowClearingIdentifier: Boolean = false,
-    ): HappingBarFields = HappingBarFields(
-        validatedName(name, 64, "Store name must contain 1 to 64 characters"),
-        if (allowClearingIdentifier && identifier == "") identifier else validatedIdentifier(identifier),
-        locationId,
-        validatedUrl(homeUrl),
-        validatedUrl(bbsUrl),
-    )
+    ): HappingBarFields {
+        if (!allowClearingIdentifier && identifier == "") throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        return validator.checked(
+            HappingBarFields(name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim()),
+        )
+    }
 
     private fun validatedAuthorNames(values: List<String?>?): Set<String> {
         if (values == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
-        return values.mapTo(linkedSetOf()) { validatedName(it, 32, "Invalid author name") }
-    }
-
-    private fun validatedName(value: String?, maxLength: Int, message: String): String {
-        val name = value?.trim().orEmpty()
-        if (name.isBlank() || name.codePointCount(0, name.length) > maxLength) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, message)
-        }
-        return name
-    }
-
-    private fun validatedIdentifier(value: String?): String? {
-        if (value != null && !storeIdentifierPattern.matches(value)) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store identifier must contain 1 to 32 ASCII letters, digits, underscores, or hyphens")
-        }
-        return value
-    }
-
-    private fun validatedUrl(value: String?): String? {
-        val url = value?.trim() ?: return null
-        if (url.length > 64) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Store URLs must contain at most 64 characters")
-        }
-        return url
+        return values.mapTo(linkedSetOf()) { validator.checked(AuthorInput(it?.trim().orEmpty())).name }
     }
 
     private fun storeInfo(model: HappingBar): HappingBarInfo = HappingBarInfo()
@@ -108,5 +88,3 @@ internal class AdminHappingBarController(private val service: HappingBarService)
         .bbsAnalyticsStatus(model.bbsAnalyticsStatus?.let { HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(it.name) })
         .bbsAnalyticsLastExecutedAt(model.bbsAnalyticsLastExecutedAt)
 }
-
-private val storeIdentifierPattern = Regex("[A-Za-z0-9_-]{1,32}")

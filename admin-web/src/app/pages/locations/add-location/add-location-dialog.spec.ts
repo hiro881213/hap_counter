@@ -13,7 +13,10 @@ function mount(regions: readonly LocationInfo[], prefectures: readonly LocationI
   const close = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      { provide: MAT_DIALOG_DATA, useValue: { regions: signal(regions), prefectures: signal(prefectures), loadFailed: signal(false) } },
+      {
+        provide: MAT_DIALOG_DATA,
+        useValue: { regions: signal(regions), prefectures: signal(prefectures), loadFailed: signal(false) },
+      },
       { provide: MatDialogRef, useValue: { close } },
     ],
   });

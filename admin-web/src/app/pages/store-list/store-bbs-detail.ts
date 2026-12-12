@@ -1,3 +1,4 @@
+import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
@@ -35,6 +36,7 @@ const loading: StoreBbsDetail = {
   selector: 'app-store-bbs-detail',
   imports: [
     AsyncPipe,
+    BbsHtmlViewerComponent,
     DatePipe,
     ExcludedAuthorsComponent,
     MatButtonModule,
@@ -55,16 +57,20 @@ export class StoreBbsDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
-    map((params) => params.get('id')),
-    switchMap((storeId) => this.actions.pipe(
-      startWith({ type: 'refresh', runFailed: false, html: '' } as const),
-      filter(() => !this.running()),
-      switchMap((action) => action.type === 'analyze'
-        ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
-        : this.loadStore(storeId, action.runFailed, action.html)),
-      scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
-      startWith(loading),
-    )),
+    map(params => params.get('id')),
+    switchMap(storeId =>
+      this.actions.pipe(
+        startWith({ type: 'refresh', runFailed: false, html: '' } as const),
+        filter(() => !this.running()),
+        switchMap(action =>
+          action.type === 'analyze'
+            ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
+            : this.loadStore(storeId, action.runFailed, action.html),
+        ),
+        scan((previous, next) => (next.loadFailed ? { ...next, store: previous.store } : next), loading),
+        startWith(loading),
+      ),
+    ),
   );
 
   protected refresh({ runFailed, html }: StoreBbsDetail): void {
@@ -85,20 +91,22 @@ export class StoreBbsDetailComponent {
     });
     this.running.set(true);
 
-    return this.http.post<{ html: string } | null>(
-      '/batch-api/analyze-bbs', { storeId, skipRecentSuccess }, { timeout: 35_000 },
-    ).pipe(
-      map((response) => ({ runFailed: false, html: response?.html ?? '' })),
-      catchError((error) => of({
-        runFailed: true,
-        html: typeof error.error?.html === 'string' ? error.error.html : '',
-      })),
-      switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
-      finalize(() => {
-        this.running.set(false);
-        dialogRef.close();
-      }),
-    );
+    return this.http
+      .post<{ html: string } | null>('/batch-api/analyze-bbs', { storeId, skipRecentSuccess }, { timeout: 35_000 })
+      .pipe(
+        map(response => ({ runFailed: false, html: response?.html ?? '' })),
+        catchError(error =>
+          of({
+            runFailed: true,
+            html: typeof error.error?.html === 'string' ? error.error.html : '',
+          }),
+        ),
+        switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
+        finalize(() => {
+          this.running.set(false);
+          dialogRef.close();
+        }),
+      );
   }
 
   private loadStore(storeId: string | null, runFailed: boolean, html: string) {
@@ -106,16 +114,18 @@ export class StoreBbsDetailComponent {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         ...analysisResult,
-        store: stores.find((store) => store.id === storeId),
+        store: stores.find(store => store.id === storeId),
         message: '店舗が見つかりません。',
         loadFailed: false,
       })),
-      catchError(() => of({
-        ...analysisResult,
-        store: undefined,
-        message: '店舗情報を取得できませんでした。',
-        loadFailed: true,
-      })),
+      catchError(() =>
+        of({
+          ...analysisResult,
+          store: undefined,
+          message: '店舗情報を取得できませんでした。',
+          loadFailed: true,
+        }),
+      ),
     );
   }
 }

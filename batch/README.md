@@ -40,7 +40,11 @@ Docker Compose では管理画面のプロキシ経由で接続します。
 
 `npm --prefix batch run analyze-bbs -- <店舗ID>` で実行します。バッチの実行環境には、バックエンドと同じデータベースを指す `DATABASE_URL` を設定します。Docker Compose では `.env.local` または `.env` から読み込みます。
 
-既定では同じ店舗で3分以内に解析が成功していればスキップします。直近の成功にかかわらず実行するには、CLI の店舗IDの後に `--skip-recent-success=false` を指定します。バッチ API の `POST /batch-api/analyze-bbs` では JSON の `storeId` と一緒に `"skipRecentSuccess": false` を送ります。
+店舗情報と実行履歴を Kysely でまとめて取得します。バッチ API はプロセス内で `pg.Pool` を共有し、終了時に破棄します。CLI は実行ごとに接続を閉じます。
+
+既定では成功・失敗を問わず、同じ店舗の直近の実行から3分未満ならスキップします。実行履歴がない場合と3分以上経過した場合は実行します。フラグ名は従来のままです。待たずに再実行するには、CLI の店舗IDの後に `--skip-recent-success=false` を指定します。バッチ API の `POST /batch-api/analyze-bbs` では JSON の `storeId` と一緒に `"skipRecentSuccess": false` を送ります。
+
+店舗別の解析処理は `src/analyzer/analyzer-registry.ts` に登録します。現在は `RED_DRAGON_HONTEN` の HTTP(S) URL が対象です。未対応の識別子は処理しません。取得した HTML は `cheerio/slim` 経由で htmlparser2 に渡し、空白やコメントだけの場合は失敗とします。管理画面には解析前の HTML を返します。投稿の抽出・保存はまだ行いません。
 
 解析処理の終了時に `bbs_analytics_result` に結果と実行日時を保存します。成功時は同じ店舗の古い結果を削除し、失敗時は既存の結果を残してエラーを追加します。
 

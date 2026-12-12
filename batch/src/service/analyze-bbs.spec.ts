@@ -2,102 +2,104 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyzeBbs } from './analyze-bbs.ts';
 
-const storeId = '550e8400-e29b-41d4-a716-446655440000';
-const noRecentSuccess = { hasRecentSuccess: async () => false };
+const id = '550e8400-e29b-41d4-a716-446655440000';
+const identifier = 'RED_DRAGON_HONTEN';
 const hpBbsUrl = 'https://example.org/bbs';
+const store = { id, identifier, hpBbsUrl, recentlyExecuted: false };
 
-test('指定店舗が RED_DRAGON_HONTEN の場合にその店舗の掲示板へアクセスする', async (t) => {
-  const request = t.mock.fn(async (url: RequestInfo | URL) => {
-    assert.equal(new URL(String(url)).pathname, '/api/admin/happing-bars');
-    return Response.json([
-      { id: 'other', identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/other' },
-      { id: storeId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl },
-    ]);
-  });
-  const accessBbs = t.mock.fn(async (_url: string) => '<p>掲示板</p>');
-
+test('指定店舗だけを取得し、解析後もHTMLの原文を返す', async t => {
+  const html = '<P class="post">掲示板 &amp; 投稿</P>';
+  const findStore = t.mock.fn(async () => store);
+  const accessBbs = t.mock.fn(async () => html);
   const saveResult = t.mock.fn(async () => {
     assert.equal(accessBbs.mock.callCount(), 1);
   });
-
-  const html = await analyzeBbs(storeId.toUpperCase(), { ...noRecentSuccess, request, accessBbs, saveResult });
-
-  assert.equal(html, '<p>掲示板</p>');
-
-  assert.deepEqual(accessBbs.mock.calls.map(({ arguments: args }) => args), [[hpBbsUrl]]);
-  assert.equal(request.mock.callCount(), 1);
-  assert.deepEqual(saveResult.mock.calls.map(({ arguments: args }) => args), [[storeId, 'SUCCESS']]);
+  assert.equal(await analyzeBbs(id.toUpperCase(), { findStore, accessBbs, saveResult }), html);
+  assert.deepEqual(
+    findStore.mock.calls.map(c => c.arguments),
+    [[id]],
+  );
+  assert.deepEqual(
+    accessBbs.mock.calls.map(c => c.arguments),
+    [[hpBbsUrl]],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
 });
 
-test('対象外の識別子なら掲示板へアクセスしない', async (t) => {
-  const accessBbs = t.mock.fn(async () => '<p>掲示板</p>');
+test('対象外の識別子・存在しない店舗はアクセスも保存もしない', async t => {
+  const accessBbs = t.mock.fn(async () => '');
   const saveResult = t.mock.fn(async () => {});
   for (const identifier of ['RED_DRAGON', 'red_dragon_honten', 'OTHER', null]) {
-    const fetchStores = t.mock.fn(async () => Response.json([{ id: storeId, identifier, hpBbsUrl }]));
-    await analyzeBbs(storeId, { ...noRecentSuccess, request: fetchStores, accessBbs, saveResult });
-    assert.equal(fetchStores.mock.callCount(), 1);
+    await analyzeBbs(id, { findStore: async () => ({ ...store, identifier }), accessBbs, saveResult });
   }
+  await assert.rejects(analyzeBbs(id, { findStore: async () => undefined, accessBbs, saveResult }), /見つかりません/);
   assert.equal(accessBbs.mock.callCount(), 0);
   assert.equal(saveResult.mock.callCount(), 0);
 });
 
-test('店舗が存在しない場合は結果を保存しない', async (t) => {
-  const accessBbs = t.mock.fn(async () => '<p>掲示板</p>');
-  const request = t.mock.fn(async () => Response.json([]));
-  const saveResult = t.mock.fn(async () => {});
-
-  await assert.rejects(analyzeBbs(storeId, { ...noRecentSuccess, request, accessBbs, saveResult }), /見つかりません/);
-  assert.equal(request.mock.callCount(), 1);
-  assert.equal(accessBbs.mock.callCount(), 0);
-  assert.equal(saveResult.mock.callCount(), 0);
-});
-
-test('掲示板へのアクセス失敗とURL未設定は ERROR を保存して失敗を返す', async (t) => {
-  for (const url of [hpBbsUrl, undefined]) {
-    const request = async () => Response.json([{ id: storeId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: url }]);
+test('URL未設定・非対応URL・通信失敗・空の掲示板は ERROR を1件保存する', async t => {
+  for (const [url, error] of [
+    [undefined, /設定されていません/],
+    ['file:///tmp/bbs', /対応していない/],
+    [hpBbsUrl, /HTTP 404/],
+    [hpBbsUrl + '/empty', /HTMLが空/],
+  ] as const) {
+    const accessBbs = t.mock.fn(async () => {
+      if (url === hpBbsUrl) throw new Error('HTTP 404');
+      return ' <!-- empty --> ';
+    });
     const saveResult = t.mock.fn(async () => {});
-    const accessBbs = t.mock.fn(async () => { throw new Error('HTTP 404'); });
-
-    await assert.rejects(analyzeBbs(storeId, { ...noRecentSuccess, request, accessBbs, saveResult }), url ? /HTTP 404/ : /設定されていません/);
-    assert.deepEqual(saveResult.mock.calls.map(({ arguments: args }) => args), [[storeId, 'ERROR']]);
-    assert.equal(accessBbs.mock.callCount(), url ? 1 : 0);
+    await assert.rejects(
+      analyzeBbs(id, { findStore: async () => ({ ...store, hpBbsUrl: url }), accessBbs, saveResult }),
+      error,
+    );
+    assert.equal(accessBbs.mock.callCount(), url?.startsWith('https:') ? 1 : 0);
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, 'ERROR', identifier]],
+    );
   }
 });
 
-test('SUCCESS の保存が失敗しても ERROR を保存しない', async (t) => {
-  const request = async () => Response.json([{ id: storeId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl }]);
-  const saveResult = t.mock.fn(async () => { throw new Error('DB error'); });
-
-  await assert.rejects(analyzeBbs(storeId, { ...noRecentSuccess, request, accessBbs: async () => '<p>掲示板</p>', saveResult }), /保存できませんでした.*DB error/);
-  assert.deepEqual(saveResult.mock.calls.map(({ arguments: args }) => args), [[storeId, 'SUCCESS']]);
+test('SUCCESS の保存が失敗しても ERROR を保存しない', async t => {
+  const saveResult = t.mock.fn(async () => {
+    throw new Error('DB error');
+  });
+  await assert.rejects(
+    analyzeBbs(id, { findStore: async () => store, accessBbs: async () => '<p>掲示板</p>', saveResult }),
+    /保存できませんでした.*DB error/,
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
 });
 
-test('指定店舗が直近に成功していれば店舗取得・掲示板アクセス・結果保存を省略する', async (t) => {
-  const request = t.mock.fn(async () => Response.json([]));
+test('店舗取得後、3分未満なら解析処理の選択前にスキップし、false なら実行する', async t => {
   const accessBbs = t.mock.fn(async () => '<p>掲示板</p>');
   const saveResult = t.mock.fn(async () => {});
-  const hasRecentSuccess = t.mock.fn(async (id: string) => id === storeId);
-
-  await analyzeBbs(storeId.toUpperCase(), { request, accessBbs, saveResult, hasRecentSuccess });
-
-  assert.deepEqual(hasRecentSuccess.mock.calls.map(({ arguments: args }) => args), [[storeId]]);
-  assert.equal(request.mock.callCount(), 0);
-  assert.equal(accessBbs.mock.callCount(), 0);
+  const recent = { ...store, recentlyExecuted: true };
+  await analyzeBbs(id, { findStore: async () => ({ ...recent, hpBbsUrl: null }), accessBbs, saveResult });
   assert.equal(saveResult.mock.callCount(), 0);
+  await analyzeBbs(id, { findStore: async () => recent, accessBbs, saveResult, skipRecentSuccess: false });
+  assert.equal(accessBbs.mock.callCount(), 1);
+  assert.equal(saveResult.mock.callCount(), 1);
 });
 
-test('スキップを無効にすると直近の成功を照会せず解析結果を保存する', async (t) => {
-  const hasRecentSuccess = t.mock.fn(async () => true);
-  const saveResult = t.mock.fn(async () => {});
-  const html = await analyzeBbs(storeId, {
-    skipRecentSuccess: false,
-    request: async () => Response.json([{ id: storeId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl }]),
-    accessBbs: async () => '<p>掲示板</p>',
-    saveResult,
-    hasRecentSuccess,
-  });
-
-  assert.equal(hasRecentSuccess.mock.callCount(), 0);
-  assert.equal(html, '<p>掲示板</p>');
-  assert.deepEqual(saveResult.mock.calls.map(({ arguments: args }) => args), [[storeId, 'SUCCESS']]);
+test('解析と履歴保存の両方が失敗した場合に両方の原因を残す', async () => {
+  await assert.rejects(
+    analyzeBbs(id, {
+      findStore: async () => store,
+      accessBbs: async () => {
+        throw new Error('HTTP 503');
+      },
+      saveResult: async () => {
+        throw new Error('DB error');
+      },
+    }),
+    /HTTP 503.*DB error/,
+  );
 });
