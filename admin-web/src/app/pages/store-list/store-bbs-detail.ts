@@ -8,6 +8,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
+import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
 interface StoreBbsDetail {
@@ -31,6 +32,7 @@ const loading: StoreBbsDetail = {
   imports: [
     AsyncPipe,
     DatePipe,
+    ExcludedAuthorsComponent,
     MatButtonModule,
     MatDialogModule,
     MatProgressSpinnerModule,

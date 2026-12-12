@@ -47,6 +47,7 @@ class AdminApiTest {
     private val stores = "/api/admin/happing-bars"
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
+    private lateinit var dataSource: PGSimpleDataSource
     private lateinit var database: AdminDatabase
     private lateinit var context: AnnotationConfigWebApplicationContext
     private lateinit var mvc: MockMvc
@@ -57,7 +58,7 @@ class AdminApiTest {
         require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
             "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
         }
-        val dataSource = PGSimpleDataSource().apply {
+        dataSource = PGSimpleDataSource().apply {
             setURL(url)
             user = System.getenv("HAP_COUNTER_TEST_DB_USER")
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
@@ -93,6 +94,71 @@ class AdminApiTest {
     @Test
     fun `startup connectivity check succeeds against PostgreSQL`() {
         NeonDatabaseConfiguration().verifyNeonConnection(database).run(DefaultApplicationArguments())
+    }
+
+    @Test
+    fun `store author exclusions persist independently of other stores`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        val url = "$stores/$first/excluded-authors"
+        fun options(id: String) = JsonPath.parse(mvc.perform(get("$stores/$id/excluded-authors"))
+            .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream())
+        fun change(name: String, excluded: Boolean) =
+            mvc.perform(jsonRequest(patch(url), "name" to name, "excluded" to excluded))
+
+        dataSource.connection.use { connection ->
+            connection.prepareStatement("""
+                INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, visit_date, bar_id)
+                VALUES (gen_random_uuid(), 1, '常連', '', '', CURRENT_DATE, ?)
+            """.trimIndent()).use {
+                it.setObject(1, UUID.fromString(first))
+                it.executeUpdate()
+            }
+        }
+        repeat(2) { change(" 店長 ", true).andExpect(status().isNoContent) }
+        change("常連", true).andExpect(status().isNoContent)
+        change("　", true).andExpect(status().isBadRequest)
+        change("あ".repeat(33), true).andExpect(status().isBadRequest)
+        assertEquals(setOf("店長", "常連"), options(first).read<List<String>>("$.selected").toSet())
+        assertEquals(listOf("常連"), options(first).read<List<String>>("$.candidates"))
+        assertTrue(options(second).read<List<String>>("$.selected").isEmpty())
+        assertTrue(options(second).read<List<String>>("$.candidates").isEmpty())
+        change("常連", false).andExpect(status().isNoContent)
+        assertEquals(listOf("店長"), options(first).read<List<String>>("$.selected"))
+        mvc.perform(get("$stores/${UUID.randomUUID()}/excluded-authors")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `excluded BBS authors are unique within each store and removed with it`() {
+        val first = UUID.fromString(createStore("店舗A").read<String>("$.id"))
+        val second = UUID.fromString(createStore("店舗B").read<String>("$.id"))
+        dataSource.connection.use { connection ->
+            val insert = "INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES (?, ?)"
+            connection.prepareStatement(insert).use { statement ->
+                fun exclude(store: UUID, name: String) {
+                    statement.setObject(1, store)
+                    statement.setString(2, name)
+                    statement.executeUpdate()
+                }
+                exclude(first, "店長")
+                exclude(first, "公式")
+                exclude(second, "店長")
+                assertEquals("23505", assertThrows(SQLException::class.java) { exclude(first, "店長") }.sqlState)
+                assertEquals("23514", assertThrows(SQLException::class.java) { exclude(first, "　 ") }.sqlState)
+                assertEquals("23503", assertThrows(SQLException::class.java) { exclude(UUID.randomUUID(), "店長") }.sqlState)
+            }
+            connection.prepareStatement("DELETE FROM happing_bar_info WHERE id = ?").use {
+                it.setObject(1, first)
+                it.executeUpdate()
+            }
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT bar_id FROM bbs_excluded_author").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(second, rows.getObject(1))
+                    assertTrue(!rows.next())
+                }
+            }
+        }
     }
 
     @Test

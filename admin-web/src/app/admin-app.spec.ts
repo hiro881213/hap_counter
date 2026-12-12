@@ -19,6 +19,11 @@ describe('AdminAppComponent', () => {
     });
   });
 
+  function loadAuthors(id: string) {
+    TestBed.inject(HttpTestingController).expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
+      .flush({ selected: [], candidates: [] });
+  }
+
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('navigates from home to the store list and omits the current page from the menu', async () => {
@@ -69,6 +74,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne('/api/admin/happing-bars').flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     expect(router.url).toBe('/stores/store-b/bbs-analysis');
     const backLink = page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗一覧に戻る"]')!;
@@ -106,6 +112,7 @@ describe('AdminAppComponent', () => {
     TestBed.inject(HttpTestingController).expectOne('/api/admin/happing-bars')
       .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
     fixture.detectChanges();
+    loadAuthors('store-a');
 
     const status = page.querySelector('.store-name + .analysis-status');
     expect(status?.textContent).toContain('直近のBBS解析');
@@ -146,6 +153,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-a');
 
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     return { fixture, router, http, page, button };
@@ -246,6 +254,7 @@ describe('AdminAppComponent', () => {
       { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-01T00:00:00Z' },
     ]);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
     expect(page.querySelector<HTMLTextAreaElement>('.analysis-notes')?.value).toBe('');
@@ -270,6 +279,7 @@ describe('AdminAppComponent', () => {
     expect(run.cancelled).toBe(true);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
+    loadAuthors('store-b');
 
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');

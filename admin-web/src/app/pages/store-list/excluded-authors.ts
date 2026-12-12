@@ -1,0 +1,124 @@
+import { HttpClient } from '@angular/common/http';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatAutocompleteModule, MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { MatChipsModule } from '@angular/material/chips';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { happingBarsUrl } from './store-record';
+
+interface AuthorOptions {
+  selected: string[];
+  candidates: string[];
+}
+
+@Component({
+  selector: 'app-excluded-authors',
+  imports: [MatAutocompleteModule, MatChipsModule, MatFormFieldModule],
+  template: `
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>除外投稿者名</mat-label>
+      <mat-chip-grid #grid aria-label="除外投稿者名" [disabled]="!loaded()">
+        @for (name of selected(); track name) {
+          <mat-chip-row (removed)="change(name, false, field)">
+            {{ name }}
+            <button type="button" matChipRemove [attr.aria-label]="name + 'の除外を解除'">×</button>
+          </mat-chip-row>
+        }
+      </mat-chip-grid>
+      <input #field #trigger="matAutocompleteTrigger" [matChipInputFor]="grid"
+        [matChipInputSeparatorKeyCodes]="[]" [matAutocomplete]="options"
+        placeholder="投稿者名を入力" [readOnly]="saving()" [matAutocompleteDisabled]="saving()"
+        (input)="query.set(field.value)" (keydown)="enter($event, trigger, field)" />
+      <mat-autocomplete #options="matAutocomplete" (optionSelected)="change($event.option.value, true, field)">
+        @for (name of matches(); track name) {
+          <mat-option [value]="name">{{ name }}</mat-option>
+        }
+      </mat-autocomplete>
+      <mat-hint aria-live="polite">
+        {{ saving() ? '保存中…' : '候補を選択、または32文字以内で入力してEnterで追加（自動保存）' }}
+      </mat-hint>
+    </mat-form-field>
+    @if (error()) {
+      <p role="alert">{{ error() }}
+        @if (!loaded()) { <button type="button" (click)="load()">再読み込み</button> }
+      </p>
+    }
+  `,
+  styles: `
+    :host { display: block; margin-block-start: 1.5rem; }
+    mat-form-field { width: 100%; }
+    mat-hint { color: #475569; }
+    [role="alert"] { color: #b91c1c; font-size: var(--font-size-control); }
+    button[matChipRemove] { font-size: 1.125rem; }
+  `,
+})
+export class ExcludedAuthorsComponent {
+  readonly storeId = input.required<string>();
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly url = computed(() => `${happingBarsUrl}/${this.storeId()}/excluded-authors`);
+  private readonly candidates = signal<string[]>([]);
+  protected readonly selected = signal<string[]>([]);
+  protected readonly query = signal('');
+  protected readonly loaded = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly error = signal('');
+  protected readonly matches = computed(() => {
+    const query = this.query().trim().toLowerCase();
+    const selected = new Set(this.selected());
+    return this.candidates().filter(name => !selected.has(name) && name.toLowerCase().includes(query));
+  });
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.error.set('');
+    this.http.get<AuthorOptions>(this.url()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ selected, candidates }) => {
+        this.selected.set(selected);
+        this.candidates.set(candidates);
+        this.loaded.set(true);
+      },
+      error: () => this.error.set('除外投稿者名を取得できませんでした。'),
+    });
+  }
+
+  protected enter(event: KeyboardEvent, trigger: MatAutocompleteTrigger, field: HTMLInputElement): void {
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229 || event.defaultPrevented || trigger.activeOption) return;
+    event.preventDefault();
+    trigger.closePanel();
+    this.change(field.value.trim(), true, field);
+  }
+
+  protected change(name: string, excluded: boolean, field: HTMLInputElement): void {
+    if (!this.loaded() || this.saving()) return;
+    if (!name || [...name].length > 32) {
+      this.error.set('投稿者名は1〜32文字で入力してください。');
+      return;
+    }
+    if (excluded && this.selected().includes(name)) {
+      this.error.set('すでに選択されています。');
+      return;
+    }
+    this.error.set('');
+    this.saving.set(true);
+    this.http.patch<void>(this.url(), { name, excluded }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.selected.update(names => excluded ? [...names, name] : names.filter(value => value !== name));
+        if (excluded) {
+          field.value = '';
+          this.query.set('');
+        } else if (!this.candidates().includes(name)) {
+          this.candidates.update(names => [...names, name]);
+        }
+      },
+      error: () => {
+        this.saving.set(false);
+        this.error.set('除外投稿者名を保存できませんでした。もう一度お試しください。');
+      },
+    });
+  }
+}

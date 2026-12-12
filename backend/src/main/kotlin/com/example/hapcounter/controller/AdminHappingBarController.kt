@@ -1,6 +1,8 @@
 package com.example.hapcounter.controller
 
 import com.example.hapcounter.api.AdminHappingBarsApi
+import com.example.hapcounter.api.model.AuthorExclusionRequest
+import com.example.hapcounter.api.model.BbsAuthorOptions
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
@@ -19,6 +21,20 @@ import org.springframework.web.server.ResponseStatusException
 internal class AdminHappingBarController(private val service: HappingBarService) : AdminHappingBarsApi {
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> =
         ResponseEntity.ok(service.list().map(::storeInfo))
+
+    override fun getExcludedAuthors(id: UUID): ResponseEntity<BbsAuthorOptions> {
+        val (selected, candidates) = service.authorOptions(id)
+        return ResponseEntity.ok(BbsAuthorOptions().selected(selected).candidates(candidates))
+    }
+
+    override fun setAuthorExclusion(id: UUID, request: AuthorExclusionRequest): ResponseEntity<Void> {
+        val name = request.name?.trim().orEmpty()
+        if (name.isBlank() || name.codePointCount(0, name.length) > 32 || request.excluded == null) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid author exclusion")
+        }
+        service.setAuthorExclusion(id, name, request.excluded)
+        return ResponseEntity.noContent().build()
+    }
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl)
