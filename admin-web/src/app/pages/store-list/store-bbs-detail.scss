@@ -146,6 +146,21 @@
 }
 
 .skip-recent-success {
+  @include mat.slide-toggle-overrides((
+    track-width: 46px,
+    track-height: 28px,
+    selected-handle-size: 20px,
+    unselected-handle-size: 14px,
+    with-icon-handle-size: 20px,
+    pressed-handle-size: 24px,
+    selected-handle-horizontal-margin: 0 22px,
+    selected-with-icon-handle-horizontal-margin: 0 22px,
+    selected-pressed-handle-horizontal-margin: 0 20px,
+    unselected-handle-horizontal-margin: 0 7px,
+    selected-icon-size: 14px,
+    unselected-icon-size: 14px,
+  ));
+
   grid-column: 3;
   justify-self: end;
 }
