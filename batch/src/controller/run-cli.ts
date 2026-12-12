@@ -1,10 +1,11 @@
 export async function runCli(
   usage: string,
   fallbackError: string,
-  run: (argument: string) => Promise<void>,
+  run: (argument: string) => Promise<unknown>,
   accepts: (argument: string) => boolean = () => true,
+  args = process.argv.slice(2),
 ): Promise<void> {
-  const [argument, ...extra] = process.argv.slice(2);
+  const [argument, ...extra] = args;
   if (argument === undefined || extra.length > 0 || !accepts(argument)) {
     console.error(usage);
     process.exitCode = 1;

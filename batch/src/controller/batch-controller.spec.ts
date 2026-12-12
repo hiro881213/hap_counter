@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { BbsHttpError } from '../service/check-bbs-url.ts';
 import { handleBatchRequest } from './batch-controller.ts';
 
 test('疎通確認APIは対象URLを処理し、解析APIは結果を保存してから応答する', async (t) => {
@@ -14,11 +15,12 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     { id: successId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/bbs/' },
     { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
   ];
-  const runAnalysis = (storeId: string) => analyzeBbs(storeId, {
+  const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean }) => analyzeBbs(storeId, {
+    ...options,
     request: async () => Response.json(stores),
     accessBbs: async (url) => {
-      if (url === stores[1].hpBbsUrl) throw new Error('BBS failed');
-      return 200;
+      if (url === stores[1].hpBbsUrl) throw new BbsHttpError(404, '<h1>Not Found</h1>');
+      return '<p>掲示板</p>';
     },
     saveResult: async (id, resultStatus) => { savedResults.push({ storeId: id, resultStatus }); },
     hasRecentSuccess: async (id) => savedResults.some((result) => result.storeId === id && result.resultStatus === 'SUCCESS'),
@@ -51,19 +53,29 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.equal((await fetch(new URL('/batch-api/unknown', endpoint))).status, 404);
   assert.deepEqual(checkedUrls, ['https://example.org/bbs/', 'https://example.org/missing/']);
 
-  const analyze = (storeId: string) => fetch(new URL('/batch-api/analyze-bbs', endpoint), {
+  const analyze = (storeId: string, skipRecentSuccess?: unknown) => fetch(new URL('/batch-api/analyze-bbs', endpoint), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ storeId }),
+    body: JSON.stringify({ storeId, skipRecentSuccess }),
   });
+  const success = await analyze(successId);
+  assert.equal(success.status, 200);
+  assert.deepEqual(await success.json(), { html: '<p>掲示板</p>' });
   assert.equal((await analyze(successId)).status, 204);
-  assert.equal((await analyze(successId)).status, 204);
+  assert.equal((await analyze(successId, true)).status, 204);
+  assert.equal((await analyze(successId, 'false')).status, 400);
   assert.deepEqual(savedResults, [{
     storeId: successId, resultStatus: 'SUCCESS',
   }]);
-  assert.equal((await analyze(failedId)).status, 422);
+  const rerun = await analyze(successId, false);
+  assert.equal(rerun.status, 200);
+  assert.deepEqual(await rerun.json(), { html: '<p>掲示板</p>' });
+  assert.deepEqual(savedResults[1], { storeId: successId, resultStatus: 'SUCCESS' });
+  const failed = await analyze(failedId);
+  assert.equal(failed.status, 422);
+  assert.deepEqual(await failed.json(), { html: '<h1>Not Found</h1>' });
   assert.equal((await analyze('invalid')).status, 400);
-  assert.deepEqual(savedResults.slice(1), [{
+  assert.deepEqual(savedResults.slice(2), [{
     storeId: failedId, resultStatus: 'ERROR',
   }]);
 });

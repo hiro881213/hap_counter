@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
-import { checkBbsUrl } from '../service/check-bbs-url.ts';
+import { BbsHttpError, checkBbsUrl } from '../service/check-bbs-url.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -14,22 +14,28 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   return JSON.parse(body);
 }
 
+function writeAnalysisResponse(response: ServerResponse, status: number, html?: string): void {
+  if (html === undefined) {
+    response.writeHead(status).end();
+    return;
+  }
+  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+    .end(JSON.stringify({ html }));
+}
+
 export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestUrl = fetchPublicUrl,
-  runAnalysis: (storeId: string) => Promise<void> = analyzeBbs,
+  runAnalysis: (storeId: string, options: { skipRecentSuccess?: boolean }) => Promise<string | undefined> = analyzeBbs,
 ): Promise<void> {
   let field: 'storeId' | 'url';
-  let run: (input: string) => Promise<unknown>;
   switch (request.url) {
     case '/batch-api/analyze-bbs':
       field = 'storeId';
-      run = runAnalysis;
       break;
     case '/batch-api/check-bbs-url':
       field = 'url';
-      run = (url) => checkBbsUrl(url, requestUrl);
       break;
     default:
       response.writeHead(404).end();
@@ -54,17 +60,30 @@ export async function handleBatchRequest(
     return;
   }
 
-  const value = input && typeof input === 'object' ? (input as Record<string, unknown>)[field] : undefined;
+  const fields = input && typeof input === 'object' ? input as Record<string, unknown> : {};
+  const value = fields[field];
   if (typeof value !== 'string' || (field === 'storeId' && !storeIdPattern.test(value))) {
     response.writeHead(400).end();
     return;
   }
 
   try {
-    await run(value);
-    response.writeHead(204).end();
-  } catch {
-    response.writeHead(422).end();
+    if (field === 'url') {
+      await checkBbsUrl(value, requestUrl);
+      response.writeHead(204).end();
+      return;
+    }
+
+    const { skipRecentSuccess } = fields;
+    if (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') {
+      response.writeHead(400).end();
+      return;
+    }
+    const html = await runAnalysis(value, { skipRecentSuccess });
+    writeAnalysisResponse(response, html === undefined ? 204 : 200, html);
+  } catch (error) {
+    const html = field === 'storeId' && error instanceof BbsHttpError ? error.html : undefined;
+    writeAnalysisResponse(response, 422, html);
   }
 }
 

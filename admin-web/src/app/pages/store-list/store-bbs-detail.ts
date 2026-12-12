@@ -4,6 +4,7 @@ import { Component, inject, signal, type TemplateRef, viewChild } from '@angular
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subject, catchError, exhaustMap, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
@@ -14,6 +15,7 @@ interface StoreBbsDetail {
   message: string;
   runFailed: boolean;
   loadFailed: boolean;
+  html: string;
 }
 
 const loading: StoreBbsDetail = {
@@ -21,6 +23,7 @@ const loading: StoreBbsDetail = {
   message: '店舗情報を読み込んでいます。',
   runFailed: false,
   loadFailed: false,
+  html: '',
 };
 
 @Component({
@@ -31,6 +34,7 @@ const loading: StoreBbsDetail = {
     MatButtonModule,
     MatDialogModule,
     MatProgressSpinnerModule,
+    MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
   ],
@@ -40,7 +44,7 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly running = signal(false);
-  private readonly manualRun = new Subject<string>();
+  private readonly manualRun = new Subject<{ storeName: string; skipRecentSuccess: boolean }>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
@@ -48,19 +52,19 @@ export class StoreBbsDetailComponent {
     map((params) => params.get('id')),
     switchMap((storeId) => this.manualRun.pipe(
       startWith(null),
-      exhaustMap((storeName) => storeName === null
+      exhaustMap((run) => run === null
         ? this.loadStore(storeId)
-        : this.executeAnalysis(storeId, storeName)),
+        : this.executeAnalysis(storeId, run.storeName, run.skipRecentSuccess)),
       scan((previous, next) => next.loadFailed ? { ...next, store: previous.store } : next, loading),
       startWith(loading),
     )),
   );
 
-  protected runManually(storeName: string): void {
-    this.manualRun.next(storeName);
+  protected runManually(storeName: string, skipRecentSuccess: boolean): void {
+    this.manualRun.next({ storeName, skipRecentSuccess });
   }
 
-  private executeAnalysis(storeId: string | null, storeName: string) {
+  private executeAnalysis(storeId: string | null, storeName: string, skipRecentSuccess: boolean) {
     const dialogRef = this.dialog.open(this.progressDialog(), {
       ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
@@ -70,10 +74,15 @@ export class StoreBbsDetailComponent {
     });
     this.running.set(true);
 
-    return this.http.post<void>('/batch-api/analyze-bbs', { storeId }, { timeout: 35_000 }).pipe(
-      map(() => false),
-      catchError(() => of(true)),
-      switchMap((runFailed) => this.loadStore(storeId, runFailed)),
+    return this.http.post<{ html: string } | null>(
+      '/batch-api/analyze-bbs', { storeId, skipRecentSuccess }, { timeout: 35_000 },
+    ).pipe(
+      map((response) => ({ runFailed: false, html: response?.html ?? '' })),
+      catchError((error) => of({
+        runFailed: true,
+        html: typeof error.error?.html === 'string' ? error.error.html : '',
+      })),
+      switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
       finalize(() => {
         this.running.set(false);
         dialogRef.close();
@@ -81,16 +90,20 @@ export class StoreBbsDetailComponent {
     );
   }
 
-  private loadStore(storeId: string | null, runFailed = false) {
+  private loadStore(storeId: string | null, runFailed = false, html = '') {
+    const analysisResult = { runFailed, html };
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
+        ...analysisResult,
         store: stores.find((store) => store.id === storeId),
         message: '店舗が見つかりません。',
-        runFailed,
         loadFailed: false,
       })),
       catchError(() => of({
-        store: undefined, message: '店舗情報を取得できませんでした。', runFailed, loadFailed: true,
+        ...analysisResult,
+        store: undefined,
+        message: '店舗情報を取得できませんでした。',
+        loadFailed: true,
       })),
     );
   }

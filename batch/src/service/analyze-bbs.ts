@@ -1,24 +1,25 @@
 import { fetchStores } from '../client/happing-bar-api.ts';
-import { fetchPublicUrl } from '../client/public-http.ts';
 import { bbsAnalyticsStoreIdentifier } from '../model/bbs-analytics.ts';
 import { hasRecentBbsAnalyticsSuccess, saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
-import { checkBbsUrl } from './check-bbs-url.ts';
+import { fetchBbsHtml } from './check-bbs-url.ts';
 
-interface AnalyzeBbsDependencies {
+interface AnalyzeBbsOptions {
+  skipRecentSuccess?: boolean;
   request?: typeof fetch;
-  accessBbs?: (url: string) => Promise<number>;
+  accessBbs?: (url: string) => Promise<string>;
   saveResult?: typeof saveBbsAnalyticsResult;
   hasRecentSuccess?: typeof hasRecentBbsAnalyticsSuccess;
 }
 
 export async function analyzeBbs(storeId: string, {
+  skipRecentSuccess = true,
   request = fetch,
-  accessBbs = (url: string) => checkBbsUrl(url, fetchPublicUrl),
+  accessBbs = fetchBbsHtml,
   saveResult = saveBbsAnalyticsResult,
   hasRecentSuccess = hasRecentBbsAnalyticsSuccess,
-}: AnalyzeBbsDependencies = {}): Promise<void> {
+}: AnalyzeBbsOptions = {}): Promise<string | undefined> {
   const normalizedStoreId = storeId.toLowerCase();
-  if (await hasRecentSuccess(normalizedStoreId)) {
+  if (skipRecentSuccess && await hasRecentSuccess(normalizedStoreId)) {
     return;
   }
   const stores = await fetchStores(request);
@@ -29,12 +30,13 @@ export async function analyzeBbs(storeId: string, {
   if (store.identifier !== bbsAnalyticsStoreIdentifier) {
     return;
   }
+  let html: string | undefined;
   let accessError: Error | undefined;
   try {
     if (!store.hpBbsUrl?.trim()) {
       throw new Error('店舗の掲示板URLが設定されていません。');
     }
-    await accessBbs(store.hpBbsUrl);
+    html = await accessBbs(store.hpBbsUrl);
   } catch (error) {
     accessError = error instanceof Error ? error : new Error(String(error));
   }
@@ -49,4 +51,5 @@ export async function analyzeBbs(storeId: string, {
   if (accessError) {
     throw accessError;
   }
+  return html;
 }
