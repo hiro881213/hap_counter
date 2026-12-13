@@ -130,9 +130,9 @@ describe('AdminAppComponent', () => {
     const post = page.querySelector('.post')!;
     expect(post.textContent).toContain('No.9999999999999999');
     expect(post.textContent).toContain('2026/12/02 00:00:00');
-    expect(post.textContent).toContain('予定');
-    expect(post.textContent).toContain('常連');
-    expect(post.querySelector('.post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
+    expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
+    expect(post.querySelector('strong')?.textContent).toBe('常連');
+    expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
   });
 
