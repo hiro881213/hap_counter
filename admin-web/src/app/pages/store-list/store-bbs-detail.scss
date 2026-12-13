@@ -20,7 +20,59 @@
 }
 
 main {
-  max-inline-size: 45rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  max-inline-size: 91.5rem;
+  padding-block-start: clamp(0.75rem, 2.5vw, 1.5rem);
+
+  > header,
+  > .store-name,
+  > p {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 48rem) {
+    grid-template-columns: minmax(0, 1fr);
+
+    .post-list {
+      margin-block-start: 1.5rem;
+    }
+  }
+}
+
+.post-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-start: 1.375rem;
+
+  button {
+    flex: none;
+  }
+}
+
+.post-date {
+  inline-size: 14rem;
+  min-inline-size: 0;
+
+  input {
+    cursor: pointer;
+  }
+}
+
+.post-list p,
+.analysis-status {
+  border-radius: 0.75rem;
+  background: #f4f7fb;
+  font-size: var(--font-size-control);
+}
+
+.post-list p {
+  margin: 1.375rem 0 0;
+  padding: 1.5rem 1rem;
+  color: #475569;
+  text-align: center;
 }
 
 .page-header {
@@ -30,11 +82,12 @@ main {
 }
 
 .page-header h1 {
-  font-size: var(--font-size-control);
+  font-size: var(--font-size-body);
   font-weight: 600;
 }
 
-.store-summary {
+.store-summary,
+.post-list {
   box-sizing: border-box;
   padding: clamp(1.25rem, 4vw, 2rem);
   border: 1px solid #e1e7ef;
@@ -44,9 +97,18 @@ main {
 }
 
 .store-name {
-  margin: 0;
-  color: var(--list-heading-color, #1e3a5f);
+  margin: 0 0 1.25rem;
   font-size: var(--font-size-page-title);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--font-size-section-title);
+}
+
+.store-name,
+h3 {
+  color: var(--list-heading-color, #1e3a5f);
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -63,10 +125,7 @@ main {
   gap: 0.75rem 1rem;
   margin-block-start: 1.375rem;
   padding: 0.875rem 1rem;
-  border-radius: 0.75rem;
-  background: #f4f7fb;
   color: var(--analysis-status-text-color);
-  font-size: var(--font-size-control);
   font-weight: var(--analysis-status-text-weight);
   line-height: var(--analysis-status-text-line-height);
 }
@@ -142,6 +201,7 @@ main {
   text-align: center;
 }
 
+.post-filter button,
 .manual-run-button {
   @include mat.button-overrides((
     filled-container-color: #0369a1,
@@ -150,7 +210,9 @@ main {
     filled-container-height: 2.5rem,
     filled-label-text-weight: 650,
   ));
+}
 
+.manual-run-button {
   min-inline-size: 10.5rem;
 
   svg {

@@ -2,6 +2,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  computed,
   effect,
   inject,
   input,
@@ -19,7 +20,66 @@ import * as htmlPlugin from 'prettier/plugins/html';
 import { format } from 'prettier/standalone';
 
 // Avoid blocking the UI while formatting large responses.
-const formatLimit = 256 * 1024;
+const prettierLimit = 256 * 1024;
+const formatLimit = 2 * 1024 * 1024;
+const htmlSupport = html();
+const maxIndent = 32;
+const preserveWhitespace = /^<(?:pre|textarea|script|style)\b/i;
+
+// Keep unmatched tags and text intact when Prettier rejects legacy BBS markup.
+function indentHtml(source: string): string {
+  const lines: string[] = [];
+  let start = 0;
+  let depth = 0;
+  function flush(end: number, indent = depth) {
+    const text = source.slice(start, end).trim();
+    if (text) lines.push('  '.repeat(Math.min(indent, maxIndent)) + text);
+    start = end;
+  }
+
+  htmlSupport.language.parser.parse(source).iterate({
+    enter(node) {
+      if (node.name === 'Element') {
+        flush(node.from);
+        if (preserveWhitespace.test(source.slice(node.from, node.from + 10))) {
+          flush(node.to);
+          return false;
+        }
+        depth++;
+      } else if (node.name === 'OpenTag' || node.name === 'SelfClosingTag') {
+        flush(node.to, depth - 1);
+      } else if (node.name === 'CloseTag') {
+        flush(node.from);
+        flush(node.to, depth - 1);
+      }
+      return true;
+    },
+    leave(node) {
+      if (node.name === 'Element') {
+        flush(node.to);
+        depth--;
+      }
+    },
+  });
+  flush(source.length);
+  return lines.join('\n');
+}
+
+async function formatHtml(source: string): Promise<string> {
+  if (source.length > prettierLimit) return indentHtml(source);
+  try {
+    return await format(source, {
+      parser: 'html',
+      plugins: [htmlPlugin],
+      tabWidth: 2,
+      printWidth: 90,
+      htmlWhitespaceSensitivity: 'ignore',
+      embeddedLanguageFormatting: 'off',
+    });
+  } catch {
+    return indentHtml(source);
+  }
+}
 
 @Component({
   selector: 'app-bbs-html-viewer',
@@ -32,7 +92,13 @@ const formatLimit = 256 * 1024;
           {{ raw() ? '整形して表示' : '原文を表示' }}
         </button>
       } @else if (source()) {
-        <small role="status">{{ formatted.isLoading() ? '整形中…' : '整形できないため原文を表示しています' }}</small>
+        <small role="status">{{
+          formatted.isLoading()
+            ? '整形中…'
+            : tooLarge()
+              ? 'HTMLが大きいため原文を表示しています'
+              : '整形できないため原文を表示しています'
+        }}</small>
       }
     </div>
     <div #editor class="editor"></div>
@@ -70,17 +136,10 @@ export class BbsHtmlViewerComponent {
   readonly source = input.required<string>();
   private readonly editor = viewChild.required<ElementRef<HTMLElement>>('editor');
   protected readonly raw = linkedSignal({ source: this.source, computation: () => false });
+  protected readonly tooLarge = computed(() => this.source().length > formatLimit);
   protected readonly formatted = resource({
-    params: () => (this.source() && this.source().length <= formatLimit ? this.source() : undefined),
-    loader: ({ params }) =>
-      format(params, {
-        parser: 'html',
-        plugins: [htmlPlugin],
-        tabWidth: 2,
-        printWidth: 90,
-        htmlWhitespaceSensitivity: 'ignore',
-        embeddedLanguageFormatting: 'off',
-      }),
+    params: () => (this.tooLarge() ? undefined : this.source() || undefined),
+    loader: ({ params }) => formatHtml(params),
   });
 
   constructor() {
@@ -104,7 +163,7 @@ export class BbsHtmlViewerComponent {
           EditorView.editable.of(false),
           EditorView.contentAttributes.of({ 'aria-label': 'BBSのHTML', 'aria-readonly': 'true', tabindex: '0' }),
           keymap.of([{ key: 'Mod-a', run: selectAll }]),
-          html(),
+          htmlSupport,
           lineNumbers(),
           placeholder('表示できるHTMLがありません'),
           foldGutter(),

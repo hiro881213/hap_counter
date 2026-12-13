@@ -1,7 +1,9 @@
 import { Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
-import { isActive, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { isActive, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 const matchPage = { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' } as const;
 
@@ -13,6 +15,12 @@ const matchPage = { paths: 'exact', queryParams: 'ignored', fragment: 'ignored',
 })
 export class AdminAppComponent {
   private readonly router = inject(Router);
+  protected readonly hideHeader = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.routerState.snapshot.root.firstChild?.data['hideHeader'] === true),
+    ),
+  );
   protected readonly homeActive = isActive('/', this.router, matchPage);
   protected readonly storesActive = isActive('/stores', this.router, matchPage);
   protected readonly locationsActive = isActive('/locations', this.router, matchPage);

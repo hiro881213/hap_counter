@@ -3,12 +3,28 @@ import { AsyncPipe, DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, catchError, filter, finalize, map, of, scan, startWith, switchMap } from 'rxjs';
+import {
+  Subject,
+  catchError,
+  distinctUntilChanged,
+  filter,
+  finalize,
+  map,
+  of,
+  scan,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
@@ -40,17 +56,23 @@ const loading: StoreBbsDetail = {
     DatePipe,
     ExcludedAuthorsComponent,
     MatButtonModule,
+    MatDatepickerModule,
     MatDialogModule,
+    MatFormFieldModule,
+    MatInputModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
   ],
+  providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
+  protected readonly postDate = signal(new Date());
+  protected readonly displayedDate = signal<Date | null>(null);
   protected readonly running = signal(false);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
@@ -58,6 +80,11 @@ export class StoreBbsDetailComponent {
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map(params => params.get('id')),
+    distinctUntilChanged(),
+    tap(() => {
+      this.postDate.set(new Date());
+      this.displayedDate.set(null);
+    }),
     switchMap(storeId =>
       this.actions.pipe(
         startWith({ type: 'refresh', runFailed: false, html: '' } as const),
