@@ -75,7 +75,7 @@
           </mat-form-field>
           <button mat-flat-button type="button" (click)="showPosts()">表示</button>
         </div>
-        @if (posts() | async; as list) {
+        @if (detail.posts | async; as list) {
           @if (list.failed) {
             <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
           } @else {

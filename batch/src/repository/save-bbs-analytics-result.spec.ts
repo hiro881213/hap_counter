@@ -133,7 +133,10 @@ test(
           </div>
           <div class="art"><div class="art-info"><b>次の人</b></div></div>`;
         const accessBbs = t.mock.fn(async (_url: string) => html);
-        assert.equal(await analyzeBbs(storeId, { accessBbs }), html);
+        // 同じ投稿番号で内容が変わっても、先に登録した内容を残す。
+        const originalHtml = html.replace('行きます', '最初の本文');
+        accessBbs.mock.mockImplementationOnce(async () => originalHtml);
+        assert.equal(await analyzeBbs(storeId, { accessBbs }), originalHtml);
         assert.equal(await analyzeBbs(storeId, { accessBbs }), undefined);
         assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), html);
         const posts = await client.query(
@@ -145,7 +148,7 @@ test(
             bbs_internal_no: '9999999999999999',
             author_name: '常連',
             title: '今日 & 明日',
-            content: 'こんにちは\n行きます',
+            content: 'こんにちは\n最初の本文',
           },
         ]);
         assert.deepEqual(

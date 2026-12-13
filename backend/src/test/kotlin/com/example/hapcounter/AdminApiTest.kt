@@ -123,6 +123,10 @@ class AdminApiTest {
         assertEquals("常連", posts.read<String>("$[0].authorName"))
         assertEquals("予定", posts.read<String>("$[0].title"))
         assertEquals("行きます", posts.read<String>("$[0].content"))
+        val empty = mvc.perform(get("$stores/$id/posts?date=2026-12-04"))
+            .andExpect(status().isOk).andReturn().response
+        assertEquals("[]", empty.contentAsString)
+        mvc.perform(get("$stores/$id/posts?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/posts?date=2026-12-02")).andExpect(status().isNotFound)
     }
 

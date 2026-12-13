@@ -1,14 +1,12 @@
 package com.example.hapcounter.repository
 
 import com.example.hapcounter.model.BbsAnalyticsStatus
+import com.example.hapcounter.model.BbsPost
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
-import com.example.hapcounter.model.BbsPost
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
-import org.jetbrains.exposed.v1.core.greaterEq
-import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -16,7 +14,9 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
@@ -75,7 +75,7 @@ internal class HappingBarRepository {
 
     fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
         val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
-        select(columns)
+        select(internalNo, author, title, content, createdAt)
             .where { (storeId eq id) and (createdAt greaterEq start) and (createdAt less start.plusDays(1)) }
             .orderBy(createdAt to SortOrder.DESC, internalNo to SortOrder.DESC)
             .map { BbsPost(it[internalNo].toPlainString(), it[author], it[title], it[content], it[createdAt]) }

@@ -83,15 +83,13 @@ export class StoreBbsDetailComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
-  private readonly route = inject(ActivatedRoute);
   private readonly reloadPosts = new Subject<void>();
-  protected readonly posts = signal<ReturnType<typeof this.loadPosts> | null>(null);
 
-  private loadPosts(storeId: string | null) {
+  private loadPosts(storeId: string | null, initialDate: Date) {
     return this.reloadPosts.pipe(
       startWith(undefined),
       switchMap(() => {
-        const date = formatDate(this.displayedDate() ?? todayInJapan(), 'yyyy-MM-dd', 'en-US');
+        const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
         return this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date } }).pipe(
           map(items => ({ items, failed: false })),
           catchError(() => of({ items: [], failed: true })),
@@ -106,16 +104,15 @@ export class StoreBbsDetailComponent {
     this.reloadPosts.next();
   }
 
-  protected readonly result = this.route.paramMap.pipe(
+  protected readonly result = inject(ActivatedRoute).paramMap.pipe(
     map(params => params.get('id')),
     distinctUntilChanged(),
-    tap(storeId => {
-      this.posts.set(this.loadPosts(storeId));
-      this.postDate.set(todayInJapan());
+    switchMap(storeId => {
+      const initialDate = todayInJapan();
+      this.postDate.set(initialDate);
       this.displayedDate.set(null);
-    }),
-    switchMap(storeId =>
-      this.actions.pipe(
+      const posts = this.loadPosts(storeId, initialDate);
+      return this.actions.pipe(
         startWith({ type: 'refresh', runFailed: false, html: '' } as const),
         filter(() => !this.running()),
         switchMap(action =>
@@ -125,8 +122,9 @@ export class StoreBbsDetailComponent {
         ),
         scan((previous, next) => (next.loadFailed ? { ...next, store: previous.store } : next), loading),
         startWith(loading),
-      ),
-    ),
+        map(detail => ({ ...detail, posts })),
+      );
+    }),
   );
 
   protected refresh({ runFailed, html }: StoreBbsDetail): void {

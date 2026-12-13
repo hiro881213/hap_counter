@@ -1,9 +1,10 @@
+import type { BbsPost } from '../model/bbs-post.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   supports: (url: URL) => boolean;
-  parse: typeof parseRedDragonHonten;
+  parse: (html: string, excludedAuthors: readonly string[]) => BbsPost | undefined;
 }
 
 const analyzers = new Map<string, readonly BbsAnalyzer[]>([

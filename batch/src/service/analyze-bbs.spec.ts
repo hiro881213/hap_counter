@@ -154,10 +154,12 @@ test('先頭の投稿保存が完了してから成功または失敗の履歴�
 
 test('除外名に部分一致する投稿が続いても、最初の対象投稿だけを保存する', async t => {
   const html = ['店長＠イベント', '本日スタッフ担当', '副店長', '山田', '佐藤']
-    .map((author, index) => `<div class="art">
+    .map(
+      (author, index) => `<div class="art">
       <div class="art-info"><b>${author}</b><span class="num">${index + 1}</span></div>
       <strong>予定</strong><p><span style="color:#123456">行きます</span></p>
-    </div>`)
+    </div>`,
+    )
     .join('');
   const savePost = t.mock.fn(async () => {});
   await analyzeBbs(id, {
