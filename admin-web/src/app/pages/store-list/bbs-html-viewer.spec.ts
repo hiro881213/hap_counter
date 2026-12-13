@@ -46,12 +46,27 @@ it('閉じタグが余っても整形し、スクリプトをDOMに挿入しな�
 });
 
 it('大きなHTMLも簡易整形し、別のHTMLに変わったら整形を再開する', async () => {
-  const source = '<p>' + 'a'.repeat(256 * 1024) + '</p>';
+  const content = 'a'.repeat(256 * 1024);
+  const source = `<p>${content}</p>`;
   const { page, editor, fixture } = await mount(source);
-  expect(editor().state.doc.toString()).toMatch(/^<p>\n  a+\n<\/p>$/);
+  expect(editor().state.doc.toString()).toBe(`<p>\n  ${content}\n</p>`);
   fixture.componentRef.setInput('source', '<div><p>投稿</p><p>返信</p></div>');
   fixture.detectChanges();
   await fixture.whenStable();
   expect(page.querySelector('button')?.textContent).toContain('原文を表示');
   expect(editor().state.doc.toString()).toContain('  <p>返信</p>');
+});
+
+it('簡易整形で閉じタグが省略された段落と整形済みテキストを区別する', async () => {
+  const source = '</span><pre>  a\n  b</pre><div><p>投稿<p>返信';
+  const { editor } = await mount(source);
+  expect(editor().state.doc.toString()).toBe('</span>\n<pre>  a\n  b</pre>\n<div>\n  <p>\n    投稿\n  <p>\n    返信');
+});
+
+it('整形上限を超えたときは理由と原文を表示する', async () => {
+  const source = 'a'.repeat(2 * 1024 * 1024 + 1);
+  const { page, editor } = await mount(source);
+  expect(page.querySelector('[role="status"]')?.textContent).toContain('HTMLが大きい');
+  expect(page.querySelector('button')).toBeNull();
+  expect(editor().state.doc.toString()).toBe(source);
 });

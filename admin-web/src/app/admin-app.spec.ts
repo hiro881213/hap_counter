@@ -106,35 +106,43 @@ describe('AdminAppComponent', () => {
   });
 
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
-    const fixture = TestBed.createComponent(AdminAppComponent);
-    fixture.detectChanges();
-    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
-    fixture.detectChanges();
-    TestBed.inject(HttpTestingController)
-      .expectOne(happingBarsUrl)
-      .flush([{ id: 'store-a', name: '店舗A' }]);
-    fixture.detectChanges();
-    loadAuthors('store-a');
-
-    const page: HTMLElement = fixture.nativeElement;
-    const input = page.querySelector<HTMLInputElement>('.post-list h3 + .post-filter input')!;
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B' },
+    ];
+    const { fixture, router, http, page, button } = await openBbsDetail(stores);
+    const input = () => page.querySelector<HTMLInputElement>('.post-list input')!;
     const today = new Date();
-    expect(input.value).toBe(today.toLocaleDateString('ja-JP'));
+    expect(input().value).toBe(today.toLocaleDateString('ja-JP'));
     const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerToggleHarness);
     await toggle.openCalendar();
     const calendar = await toggle.getCalendar();
     const day = today.getDate() === 1 ? 2 : 1;
     await calendar.selectCell({ text: `${day}日` });
     today.setDate(day);
-    expect(input.value).toBe(today.toLocaleDateString('ja-JP'));
+    expect(input().value).toBe(today.toLocaleDateString('ja-JP'));
     await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
     const show = page.querySelector<HTMLButtonElement>('.post-filter mat-form-field + button')!;
     expect(show.textContent?.trim()).toBe('表示');
+    expect(page.querySelector('.post-list p')?.textContent?.trim()).toBe('表示できる投稿がありません。');
     show.click();
     fixture.detectChanges();
-    expect(page.querySelector('.post-list p')?.textContent).toContain(
-      today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }),
-    );
+    const selectedDate = today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
+
+    button.click();
+    http.expectOne('/batch-api/analyze-bbs').flush(null);
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    loadAuthors('store-b');
+    expect(input().value).toBe(new Date().toLocaleDateString('ja-JP'));
+    expect(page.querySelector('.post-list p')?.textContent?.trim()).toBe('表示できる投稿がありません。');
   });
 
   it.each([
