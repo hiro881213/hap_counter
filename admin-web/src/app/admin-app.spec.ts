@@ -2,6 +2,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDatepickerToggleHarness } from '@angular/material/datepicker/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -78,6 +79,7 @@ describe('AdminAppComponent', () => {
     loadAuthors('store-b');
 
     expect(router.url).toBe('/stores/store-b/bbs-analysis');
+    expect(page.querySelector('.navigation-trigger')).toBeNull();
     const backLink = page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗一覧に戻る"]')!;
     expect(backLink.querySelector('svg')).not.toBeNull();
     expect(backLink.textContent?.trim()).toBe('');
@@ -100,6 +102,39 @@ describe('AdminAppComponent', () => {
 
     expect(router.url).toBe('/stores');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗一覧');
+    expect(page.querySelector('.navigation-trigger')).not.toBeNull();
+  });
+
+  it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+    TestBed.inject(HttpTestingController)
+      .expectOne(happingBarsUrl)
+      .flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    loadAuthors('store-a');
+
+    const page: HTMLElement = fixture.nativeElement;
+    const input = page.querySelector<HTMLInputElement>('.post-list h3 + .post-filter input')!;
+    const today = new Date();
+    expect(input.value).toBe(today.toLocaleDateString('ja-JP'));
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerToggleHarness);
+    await toggle.openCalendar();
+    const calendar = await toggle.getCalendar();
+    const day = today.getDate() === 1 ? 2 : 1;
+    await calendar.selectCell({ text: `${day}日` });
+    today.setDate(day);
+    expect(input.value).toBe(today.toLocaleDateString('ja-JP'));
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    const show = page.querySelector<HTMLButtonElement>('.post-filter mat-form-field + button')!;
+    expect(show.textContent?.trim()).toBe('表示');
+    show.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list p')?.textContent).toContain(
+      today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' }),
+    );
   });
 
   it.each([

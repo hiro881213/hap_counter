@@ -65,7 +65,23 @@
       </section>
       <section class="post-list" aria-labelledby="post-list-title">
         <h3 id="post-list-title">投稿内容リスト</h3>
-        <p>表示できる投稿がありません。</p>
+        <div class="post-filter">
+          <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>投稿日</mat-label>
+            <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
+              (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
+            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日を選択" />
+            <mat-datepicker #picker />
+          </mat-form-field>
+          <button mat-flat-button type="button" (click)="displayedDate.set(postDate())">表示</button>
+        </div>
+        <p aria-live="polite">
+          @if (displayedDate(); as date) {
+            {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+          } @else {
+            表示できる投稿がありません。
+          }
+        </p>
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>
