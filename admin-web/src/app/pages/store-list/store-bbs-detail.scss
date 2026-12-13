@@ -1,5 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../shared/admin-page';
+@use '../../shared/admin-list/row-actions';
+@use 'store-actions';
 
 @include admin-page.layout;
 
@@ -327,7 +329,6 @@ h3 {
   display: grid;
   grid-template-columns: clamp(2rem, 5vw, 2.5rem) minmax(0, 1fr);
   gap: 0.875rem;
-  color: #203956;
   overflow-wrap: anywhere;
 
   & + & {
@@ -335,6 +336,7 @@ h3 {
   }
 
   strong {
+    color: #203956;
     font-size: var(--font-size-control);
   }
 }
@@ -346,12 +348,29 @@ h3 {
   background: #edf6ff;
 }
 
+.post-message {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+
+@include row-actions.buttons('.post');
+
+.post-delete {
+  flex: none;
+
+  &:disabled {
+    cursor: default;
+    color: #64748b;
+  }
+}
+
 .post-bubble {
   position: relative;
-  width: fit-content;
-  max-width: min(100%, 32rem);
+  min-width: 0;
+  max-width: 32rem;
   box-sizing: border-box;
-  margin-block: 0.25rem 0.375rem;
   padding: 0.625rem 1rem;
   border-radius: 1.125rem;
   background: white;
@@ -381,6 +400,7 @@ h3 {
 
 .post-meta {
   display: flex;
+  align-items: baseline;
   flex-wrap: wrap;
   gap: 0.125rem 0.75rem;
   font-size: 0.75rem;

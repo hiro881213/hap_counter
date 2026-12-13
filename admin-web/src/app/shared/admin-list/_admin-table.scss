@@ -1,3 +1,5 @@
+@use 'row-actions';
+
 :host {
   --list-heading-color: #761d31;
   --list-action-border: #e8cbd3;
@@ -61,38 +63,7 @@ tbody tr:hover {
   padding-inline: 0.5rem;
 }
 
-.list-row-action {
-  display: grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: 0.625rem;
-  background: var(--list-action-hover);
-  color: var(--list-action-color);
-  cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-
-  &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
-    outline-offset: 2px;
-  }
-}
-
-tbody tr:hover .list-row-action,
-.list-row-action:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) {
-  .list-row-action {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
+@include row-actions.buttons('tbody tr');
 
 .list-timestamp-column {
   inline-size: 9rem;

@@ -30,9 +30,14 @@ internal class AdminHappingBarController(
 
     override fun listBbsPosts(id: UUID, date: LocalDate): ResponseEntity<List<BbsPostInfo>> =
         ResponseEntity.ok(service.posts(id, date).map {
-            BbsPostInfo().internalNo(it.internalNo).authorName(it.authorName)
-                .title(it.title).content(it.content).createdAt(it.createdAt)
+            BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
+                .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
         })
+
+    override fun deleteBbsPost(id: UUID, postId: UUID): ResponseEntity<Void> {
+        service.deletePost(id, postId)
+        return ResponseEntity.noContent().build()
+    }
 
     override fun getExcludedAuthors(id: UUID): ResponseEntity<BbsAuthorOptions> {
         val (selected, candidates) = service.authorOptions(id)

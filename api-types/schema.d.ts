@@ -77,6 +77,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/posts/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteBbsPost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/happing-bars/{id}/excluded-authors": {
         parameters: {
             query?: never;
@@ -271,12 +287,16 @@ export interface components {
             hpBbsUrl?: string;
         };
         BbsPostInfo: {
+            /** Format: uuid */
+            id: string;
             internalNo: string;
             authorName: string;
             title: string;
             content: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: date-time */
+            postedAt?: string;
         };
         HappingBarInfo: {
             /** Format: uuid */
@@ -467,7 +487,7 @@ export interface operations {
     listBbsPosts: {
         parameters: {
             query: {
-                /** @description Registration date in Japan */
+                /** @description Posting date in Japan (registration date if posting time is unknown) */
                 date: string;
             };
             header?: never;
@@ -478,7 +498,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Posts in descending registration order */
+            /** @description Posts in descending posting order, using registration time for undated posts */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -488,6 +508,34 @@ export interface operations {
                 };
             };
             /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteBbsPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Post and related visits deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Post not found for this store */
             404: {
                 headers: {
                     [name: string]: unknown;

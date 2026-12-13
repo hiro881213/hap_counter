@@ -1,0 +1,11 @@
+:host {
+  --list-action-color: #1d5a97;
+  --list-action-hover: #eef6ff;
+  --list-action-focus: #1d5a97;
+}
+
+button[appListDelete] {
+  border: 1px solid currentColor;
+  background: #fff0f2;
+  color: #b91c1c;
+}

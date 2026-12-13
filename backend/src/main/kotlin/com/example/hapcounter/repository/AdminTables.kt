@@ -56,6 +56,7 @@ internal object ExcludedAuthors : Table("bbs_excluded_author") {
 }
 
 internal object BbsPosts : Table("single_bbs_info") {
+    val postId = javaUUID("bbs_id")
     val internalNo = decimal("bbs_internal_no", 16, 0)
     val title = varchar("title", 126)
     val content = varchar("content", 300)

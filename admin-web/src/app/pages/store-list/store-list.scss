@@ -1,12 +1,10 @@
 @use '../../shared/admin-list/admin-table';
+@use 'store-actions';
 
 :host {
   --list-table-width: 71.5rem;
   --list-heading-color: #1e3a5f;
   --list-action-border: #c7daef;
-  --list-action-color: #1d5a97;
-  --list-action-hover: #eef6ff;
-  --list-action-focus: #1d5a97;
   --list-line: #dbe5f1;
   --list-muted: #475569;
   --list-track-color: #d9eafd;
@@ -99,10 +97,4 @@
 
 .store-place-separator {
   color: var(--list-muted);
-}
-
-button[appListDelete] {
-  border: 1px solid currentColor;
-  background: #fff0f2;
-  color: #b91c1c;
 }

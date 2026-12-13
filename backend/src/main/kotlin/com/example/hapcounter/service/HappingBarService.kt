@@ -28,6 +28,12 @@ internal class HappingBarService(
         stores.posts(id, date)
     }
 
+    fun deletePost(id: UUID, postId: UUID) {
+        database.transaction {
+            if (!stores.deletePost(id, postId)) throw AdminNotFound()
+        }
+    }
+
     fun authorOptions(id: UUID) = withStore(id) {
         val candidates = stores.postAuthors(id).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         stores.excludedAuthors(id) to candidates

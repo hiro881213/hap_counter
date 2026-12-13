@@ -122,9 +122,21 @@ class AdminApiTest {
             .andExpect(status().isOk).andReturn().response
         val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
         assertEquals(listOf("9999999999999999", "1"), posts.read<List<String>>("$[*].internalNo"))
+        assertEquals(
+            OffsetDateTime.parse("2026-12-02T14:59:59Z").toInstant(),
+            OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
+        )
+        assertTrue(posts.read<Map<String, Any?>>("$[1]")["postedAt"] == null)
         assertEquals("常連", posts.read<String>("$[0].authorName"))
         assertEquals("予定", posts.read<String>("$[0].title"))
         assertEquals("行きます", posts.read<String>("$[0].content"))
+        val postId = posts.read<String>("$[0].id")
+        mvc.perform(delete("$stores/$other/posts/$postId")).andExpect(status().isNotFound)
+        mvc.perform(delete("$stores/$id/posts/$postId")).andExpect(status().isNoContent)
+        mvc.perform(delete("$stores/$id/posts/$postId")).andExpect(status().isNotFound)
+        val remaining = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
+            .andExpect(status().isOk).andReturn().response
+        assertEquals(listOf("1"), JsonPath.parse(remaining.contentAsString).read<List<String>>("$[*].internalNo"))
         val empty = mvc.perform(get("$stores/$id/posts?date=2026-12-04"))
             .andExpect(status().isOk).andReturn().response
         assertEquals("[]", empty.contentAsString)
