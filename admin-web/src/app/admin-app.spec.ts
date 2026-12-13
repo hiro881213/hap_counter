@@ -20,7 +20,12 @@ describe('AdminAppComponent', () => {
     });
   });
 
-  function loadAuthors(id: string) {
+  function postsRequest(id = 'store-a') {
+    return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/posts`);
+  }
+
+  function loadDetailData(id: string) {
+    postsRequest(id).flush([]);
     TestBed.inject(HttpTestingController)
       .expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
       .flush({ selected: [], candidates: [] });
@@ -76,7 +81,8 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne('/api/admin/happing-bars').flush(stores);
     fixture.detectChanges();
-    loadAuthors('store-b');
+    loadDetailData('store-b');
+    fixture.detectChanges();
 
     expect(router.url).toBe('/stores/store-b/bbs-analysis');
     expect(page.querySelector('.navigation-trigger')).toBeNull();
@@ -105,14 +111,55 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.navigation-trigger')).not.toBeNull();
   });
 
-  it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
+  it('手動解析後に登録した投稿を日本時間で表示し、本文をHTMLとして解釈しない', async () => {
+    const stores = [{ id: 'store-a', name: '店舗A' }];
+    const { fixture, http, page, button } = await openBbsDetail(stores);
+    button.click();
+    http.expectOne('/batch-api/analyze-bbs').flush({ html: '' });
+    http.expectOne(happingBarsUrl).flush(stores);
+    postsRequest().flush([
+      {
+        internalNo: '9999999999999999',
+        title: '予定',
+        authorName: '常連',
+        content: 'こんにちは\n<b>行きます</b>',
+        createdAt: '2026-12-01T15:00:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+    const post = page.querySelector('.post')!;
+    expect(post.textContent).toContain('No.9999999999999999');
+    expect(post.textContent).toContain('2026/12/02 00:00:00');
+    expect(post.textContent).toContain('予定');
+    expect(post.textContent).toContain('常連');
+    expect(post.querySelector('.post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
+    expect(post.querySelector('b')).toBeNull();
+  });
+
+  it('投稿の取得失敗と0件を区別し、表示ボタンで再試行できる', async () => {
+    const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
+    show.click();
+    postsRequest().flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('投稿を取得できませんでした');
+    show.click();
+    postsRequest().flush([]);
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
+    expect(page.querySelector('.post-list [role="status"]')?.textContent).toContain('表示できる投稿がありません');
+  });
+
+  it('投稿内容リストのカレンダーで登録日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
     ];
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
     const input = () => page.querySelector<HTMLInputElement>('.post-list input')!;
-    const today = new Date();
+    const japanDate = new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
+    const [year, month, date] = japanDate.split('/').map(Number);
+    const today = new Date(year, month - 1, date);
     expect(input().value).toBe(today.toLocaleDateString('ja-JP'));
     const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerToggleHarness);
     await toggle.openCalendar();
@@ -128,10 +175,17 @@ describe('AdminAppComponent', () => {
     show.click();
     fixture.detectChanges();
     const selectedDate = today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    const request = postsRequest();
+    expect(request.request.params.get('date')).toBe(selectedDate.replaceAll('/', '-'));
+    request.flush([]);
+    fixture.detectChanges();
     expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
 
     button.click();
     http.expectOne('/batch-api/analyze-bbs').flush(null);
+    const reloaded = postsRequest();
+    expect(reloaded.request.params.get('date')).toBe(request.request.params.get('date'));
+    reloaded.flush([]);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
     expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
@@ -140,8 +194,9 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
-    loadAuthors('store-b');
-    expect(input().value).toBe(new Date().toLocaleDateString('ja-JP'));
+    loadDetailData('store-b');
+    fixture.detectChanges();
+    expect(input().value).toBe(japanDate);
     expect(page.querySelector('.post-list p')?.textContent?.trim()).toBe('表示できる投稿がありません。');
   });
 
@@ -163,7 +218,7 @@ describe('AdminAppComponent', () => {
         .expectOne('/api/admin/happing-bars')
         .flush([{ id: 'store-a', name: '店舗A', bbsAnalyticsStatus, bbsAnalyticsLastExecutedAt }]);
       fixture.detectChanges();
-      loadAuthors('store-a');
+      loadDetailData('store-a');
 
       const status = page.querySelector('.store-summary .analysis-status');
       expect(status?.textContent).toContain('直近のBBS解析');
@@ -204,7 +259,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
-    loadAuthors('store-a');
+    loadDetailData('store-a');
 
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
     return { fixture, router, http, page, button };
@@ -234,6 +289,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(refresh.cancelled).toBe(true);
     http.expectOne('/batch-api/analyze-bbs').flush({ html: '<p>更新</p>' });
+    postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A' }]);
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
@@ -347,6 +403,7 @@ describe('AdminAppComponent', () => {
           statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
         });
       }
+      postsRequest().flush([]);
       const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
       expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
       expect(button.disabled).toBe(true);
@@ -380,7 +437,8 @@ describe('AdminAppComponent', () => {
         },
       ]);
       fixture.detectChanges();
-      loadAuthors('store-b');
+      loadDetailData('store-b');
+      fixture.detectChanges();
 
       expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
       await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
@@ -406,7 +464,8 @@ describe('AdminAppComponent', () => {
     expect(run.cancelled).toBe(true);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
-    loadAuthors('store-b');
+    loadDetailData('store-b');
+    fixture.detectChanges();
 
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');

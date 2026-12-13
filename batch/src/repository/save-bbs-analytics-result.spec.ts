@@ -119,10 +119,38 @@ test(
       });
 
       await t.test('店舗取得から解析・保存まで実行し、直後はスキップし、強制実行で再取得する', async t => {
-        const accessBbs = t.mock.fn(async (_url: string) => '<p>投稿</p>');
-        assert.equal(await analyzeBbs(storeId, { accessBbs }), '<p>投稿</p>');
+        await client.query("INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES ($1, '店長'), ($2, '常連')", [
+          storeId,
+          otherId,
+        ]);
+        const html = `
+          <div class="art"><div class="art-info"><b>本日店長＠イベント</b></div></div>
+          <div class="art">
+            <strong> 今日 &amp; 明日 </strong>
+            <div class="art-info"><b> 常連 </b><span class="num">9999999999999999</span></div>
+            <p><span style="background-color:red">対象外</span>
+               <span style="font-size:14px; color: #abc;">こんにちは<br>行きます</span></p>
+          </div>
+          <div class="art"><div class="art-info"><b>次の人</b></div></div>`;
+        const accessBbs = t.mock.fn(async (_url: string) => html);
+        // 同じ投稿番号で内容が変わっても、先に登録した内容を残す。
+        const originalHtml = html.replace('行きます', '最初の本文');
+        accessBbs.mock.mockImplementationOnce(async () => originalHtml);
+        assert.equal(await analyzeBbs(storeId, { accessBbs }), originalHtml);
         assert.equal(await analyzeBbs(storeId, { accessBbs }), undefined);
-        assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), '<p>投稿</p>');
+        assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), html);
+        const posts = await client.query(
+          'SELECT bar_id, bbs_internal_no, author_name, title, content FROM single_bbs_info',
+        );
+        assert.deepEqual(posts.rows, [
+          {
+            bar_id: storeId,
+            bbs_internal_no: '9999999999999999',
+            author_name: '常連',
+            title: '今日 & 明日',
+            content: 'こんにちは\n最初の本文',
+          },
+        ]);
         assert.deepEqual(
           accessBbs.mock.calls.map(call => call.arguments),
           [['https://example.org/bbs'], ['https://example.org/bbs']],

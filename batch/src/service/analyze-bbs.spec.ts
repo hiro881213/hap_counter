@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyzeBbs } from './analyze-bbs.ts';
+import { analyzeBbs as runAnalysis } from './analyze-bbs.ts';
+
+const analyzeBbs = (id: string, options: Parameters<typeof runAnalysis>[1]) =>
+  runAnalysis(id, { findExcluded: async () => [], ...options });
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const identifier = 'RED_DRAGON_HONTEN';
@@ -101,5 +104,73 @@ test('解析と履歴保存の両方が失敗した場合に両方の原因を�
       },
     }),
     /HTTP 503.*DB error/,
+  );
+});
+
+test('除外対象だけなら投稿を保存せず、元のHTMLを返す', async t => {
+  const html = '<div class="art"><div class="art-info"><b>夜の店長</b></div></div>';
+  const savePost = t.mock.fn(async () => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => store,
+    accessBbs: async () => html,
+    findExcluded: async () => ['店長'],
+    savePost,
+    saveResult: async () => {},
+  });
+  assert.equal(result, html);
+  assert.equal(savePost.mock.callCount(), 0);
+});
+
+test('先頭の投稿保存が完了してから成功または失敗の履歴を記録する', async () => {
+  const html = `<div class="art"><strong>予定</strong>
+    <div class="art-info"><b>山田</b><span class="num">No. 123</span></div>
+    <p><span style="color:#123456">行きます</span></p></div>`;
+  for (const fail of [false, true]) {
+    const steps: string[] = [];
+    const result = analyzeBbs(id, {
+      findStore: async () => store,
+      accessBbs: async () => html,
+      findExcluded: async storeId => {
+        assert.equal(storeId, id);
+        steps.push('exclude');
+        return [];
+      },
+      savePost: async (storeId, post) => {
+        assert.equal(storeId, id);
+        assert.equal(post.internalNo, '123');
+        await Promise.resolve();
+        steps.push('post');
+        if (fail) throw new Error('投稿保存失敗');
+      },
+      saveResult: async (_, status) => {
+        steps.push(status);
+      },
+    });
+    if (fail) await assert.rejects(result, /投稿保存失敗/);
+    else assert.equal(await result, html);
+    assert.deepEqual(steps, ['exclude', 'post', fail ? 'ERROR' : 'SUCCESS']);
+  }
+});
+
+test('除外名に部分一致する投稿が続いても、最初の対象投稿だけを保存する', async t => {
+  const html = ['店長＠イベント', '本日スタッフ担当', '副店長', '山田', '佐藤']
+    .map(
+      (author, index) => `<div class="art">
+      <div class="art-info"><b>${author}</b><span class="num">${index + 1}</span></div>
+      <strong>予定</strong><p><span style="color:#123456">行きます</span></p>
+    </div>`,
+    )
+    .join('');
+  const savePost = t.mock.fn(async () => {});
+  await analyzeBbs(id, {
+    findStore: async () => store,
+    accessBbs: async () => html,
+    findExcluded: async () => ['店長', 'スタッフ'],
+    savePost,
+    saveResult: async () => {},
+  });
+  assert.deepEqual(
+    savePost.mock.calls.map(call => call.arguments),
+    [[id, { internalNo: '4', authorName: '山田', title: '予定', content: '行きます' }]],
   );
 });

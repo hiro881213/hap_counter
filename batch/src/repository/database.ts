@@ -8,6 +8,18 @@ interface Database {
     identifier: string | null;
     hp_bbs_url: string | null;
   };
+  bbs_excluded_author: {
+    bar_id: string;
+    author_name: string;
+  };
+  single_bbs_info: {
+    bbs_id: string;
+    bar_id: string;
+    bbs_internal_no: string;
+    author_name: string;
+    title: string;
+    content: string;
+  };
   bbs_analytics_result: {
     id: string;
     bar_id: string;
