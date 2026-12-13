@@ -170,7 +170,7 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
     saveResult: async () => {},
   });
   assert.deepEqual(
-    savePost.mock.calls.map(call => call.arguments),
-    [[id, { internalNo: '4', authorName: '山田', title: '予定', content: '行きます' }]],
+    savePost.mock.calls.map(call => call.arguments.slice(0, 2)),
+    [[id, { internalNo: '4', authorName: '山田', authorType: 'OTHER', postedAt: null, title: '予定', content: '行きます' }]],
   );
 });

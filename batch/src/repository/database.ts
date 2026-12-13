@@ -1,4 +1,5 @@
 import { Kysely, PostgresDialect } from 'kysely';
+import type { BbsPost } from '../model/bbs-post.ts';
 import pg from 'pg';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
 
@@ -19,6 +20,9 @@ interface Database {
     author_name: string;
     title: string;
     content: string;
+    author_type: BbsPost['authorType'];
+    posted_at: Date | null;
+    created_at: Date;
   };
   bbs_analytics_result: {
     id: string;

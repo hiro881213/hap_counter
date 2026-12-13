@@ -105,8 +105,10 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 sql.executeUpdate("""
                     INSERT INTO single_bbs_info
-                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at)
-                    SELECT gen_random_uuid(), bar, n, '常連', '予定', '行きます', ts::timestamptz
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at)
+                    SELECT gen_random_uuid(), bar, n, '常連', '予定', '行きます',
+                           CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
+                           CASE WHEN n <> 1 THEN ts::timestamptz END
                     FROM (VALUES
                         ('$id'::uuid, 1, '2026-12-01 15:00:00+00'),
                         ('$id'::uuid, 9999999999999999, '2026-12-02 14:59:59+00'),

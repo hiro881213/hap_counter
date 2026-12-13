@@ -24,6 +24,7 @@ export async function analyzeBbs(
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
 ): Promise<string | undefined> {
+  const executedAt = new Date();
   const store = await findStore(storeId.toLowerCase());
   if (!store) throw new Error('指定された店舗IDの店舗が見つかりません。');
   if (skipRecentExecution && store.recentlyExecuted) return;
@@ -39,7 +40,7 @@ export async function analyzeBbs(
     html = await accessBbs(url);
     const excludedAuthors = await findExcluded(id);
     const post = analyzer.parse(html, excludedAuthors);
-    if (post) await savePost(id, post);
+    if (post) await savePost(id, post, executedAt);
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }

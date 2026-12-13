@@ -60,6 +60,7 @@ internal object BbsPosts : Table("single_bbs_info") {
     val title = varchar("title", 126)
     val content = varchar("content", 300)
     val createdAt = timestampWithTimeZone("created_at")
+    val postedAt = timestampWithTimeZone("posted_at").nullable()
     val storeId = javaUUID("bar_id")
     val author = varchar("author_name", 32)
 }
