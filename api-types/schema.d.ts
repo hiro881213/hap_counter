@@ -59,6 +59,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get: operations["listBbsPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/happing-bars/{id}/excluded-authors": {
         parameters: {
             query?: never;
@@ -252,6 +270,14 @@ export interface components {
             /** @description Omit to keep the current URL. Send an empty string to clear it. */
             hpBbsUrl?: string;
         };
+        BbsPostInfo: {
+            internalNo: string;
+            authorName: string;
+            title: string;
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         HappingBarInfo: {
             /** Format: uuid */
             id: string;
@@ -428,6 +454,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listBbsPosts: {
+        parameters: {
+            query: {
+                /** @description Registration date in Japan */
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posts in descending registration order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BbsPostInfo"][];
+                };
             };
             /** @description Happing bar not found */
             404: {

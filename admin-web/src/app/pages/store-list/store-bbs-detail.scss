@@ -315,3 +315,37 @@ h3 {
     outline-offset: 2px;
   }
 }
+
+.post {
+  margin-block-start: 1rem;
+  padding: 1rem;
+  border-radius: 0.75rem;
+  background: #f4f7fb;
+  color: #334155;
+  overflow-wrap: anywhere;
+
+  h4 {
+    margin: 0.5rem 0 0.25rem;
+    color: #1e3a5f;
+  }
+
+  strong {
+    font-size: var(--font-size-control);
+    color: #0369a1;
+  }
+}
+
+.post-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: var(--font-size-control);
+  color: #475569;
+}
+
+.post-content {
+  margin-block-start: 0.75rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}

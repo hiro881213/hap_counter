@@ -91,6 +91,32 @@ paths:
           description: Happing bar and its BBS analysis results deleted
         '404':
           description: Happing bar not found
+  /api/admin/happing-bars/{id}/posts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [AdminHappingBars]
+      operationId: listBbsPosts
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Registration date in Japan
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Posts in descending registration order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BbsPostInfo'
+        '404':
+          description: Happing bar not found
   /api/admin/happing-bars/{id}/excluded-authors:
     parameters:
       - name: id
@@ -411,6 +437,21 @@ components:
           type: string
           maxLength: 64
           description: Omit to keep the current URL. Send an empty string to clear it.
+    BbsPostInfo:
+      type: object
+      required: [internalNo, authorName, title, content, createdAt]
+      properties:
+        internalNo:
+          type: string
+        authorName:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
     HappingBarInfo:
       type: object
       required: [id, name, createdAt, updatedAt]

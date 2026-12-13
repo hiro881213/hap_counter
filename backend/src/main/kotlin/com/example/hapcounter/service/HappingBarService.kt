@@ -5,6 +5,7 @@ import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.HappingBarRepository
 import com.example.hapcounter.repository.LocationRepository
+import java.time.LocalDate
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Service
@@ -17,6 +18,11 @@ internal class HappingBarService(
     private val locations: LocationRepository,
 ) {
     fun list(): List<HappingBar> = database.transaction { stores.list() }
+
+    fun posts(id: UUID, date: LocalDate) = database.transaction {
+        if (!stores.exists(id)) throw AdminNotFound()
+        stores.posts(id, date)
+    }
 
     fun authorOptions(id: UUID) = database.transaction {
         if (!stores.exists(id)) throw AdminNotFound()

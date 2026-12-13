@@ -3,7 +3,12 @@ package com.example.hapcounter.repository
 import com.example.hapcounter.model.BbsAnalyticsStatus
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
+import com.example.hapcounter.model.BbsPost
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.UUID
+import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -67,6 +72,14 @@ internal class HappingBarRepository {
 
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
+
+    fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
+        val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
+        select(columns)
+            .where { (storeId eq id) and (createdAt greaterEq start) and (createdAt less start.plusDays(1)) }
+            .orderBy(createdAt to SortOrder.DESC, internalNo to SortOrder.DESC)
+            .map { BbsPost(it[internalNo].toPlainString(), it[author], it[title], it[content], it[createdAt]) }
+    }
 
     fun postAuthors(id: UUID) = BbsPosts.select(BbsPosts.author).withDistinct()
         .where { BbsPosts.storeId eq id }.orderBy(BbsPosts.author).map { it[BbsPosts.author] }

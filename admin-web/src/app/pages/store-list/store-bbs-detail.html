@@ -67,21 +67,41 @@
         <h3 id="post-list-title">投稿内容リスト</h3>
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>投稿日</mat-label>
+            <mat-label>登録日</mat-label>
             <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
               (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
-            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日を選択" />
+            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="登録日を選択" />
             <mat-datepicker #picker />
           </mat-form-field>
-          <button mat-flat-button type="button" (click)="displayedDate.set(postDate())">表示</button>
+          <button mat-flat-button type="button" (click)="showPosts()">表示</button>
         </div>
-        <p aria-live="polite">
-          @if (displayedDate(); as date) {
-            {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+        @if (posts() | async; as list) {
+          @if (list.failed) {
+            <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
           } @else {
-            表示できる投稿がありません。
+            @for (post of list.items; track post.internalNo) {
+              <article class="post">
+                <div class="post-meta">
+                  <span>No.{{ post.internalNo }}</span>
+                  <time [attr.datetime]="post.createdAt">{{ post.createdAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
+                </div>
+                <h4>{{ post.title }}</h4>
+                <strong>{{ post.authorName }}</strong>
+                <div class="post-content">{{ post.content }}</div>
+              </article>
+            } @empty {
+              <p role="status">
+                @if (displayedDate(); as date) {
+                  {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+                } @else {
+                  表示できる投稿がありません。
+                }
+              </p>
+            }
           }
-        </p>
+        } @else {
+          <p role="status">投稿を読み込んでいます。</p>
+        }
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>

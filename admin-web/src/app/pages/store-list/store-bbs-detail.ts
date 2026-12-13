@@ -1,5 +1,5 @@
 import { BbsHtmlViewerComponent } from './bbs-html-viewer';
-import { AsyncPipe, DatePipe } from '@angular/common';
+import { AsyncPipe, DatePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -26,7 +26,7 @@ import {
   tap,
 } from 'rxjs';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { happingBarsUrl, type HappingBar } from './store-record';
+import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
 
 type DetailAction =
   | { type: 'refresh'; runFailed: boolean; html: string }
@@ -38,6 +38,11 @@ interface StoreBbsDetail {
   runFailed: boolean;
   loadFailed: boolean;
   html: string;
+}
+
+function todayInJapan(): Date {
+  const date = formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '+0900');
+  return new Date(date + 'T00:00:00');
 }
 
 const loading: StoreBbsDetail = {
@@ -71,18 +76,42 @@ const loading: StoreBbsDetail = {
 })
 export class StoreBbsDetailComponent {
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  protected readonly postDate = signal(new Date());
+  protected readonly postDate = signal(todayInJapan());
   protected readonly displayedDate = signal<Date | null>(null);
   protected readonly running = signal(false);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
-  protected readonly result = inject(ActivatedRoute).paramMap.pipe(
+  private readonly route = inject(ActivatedRoute);
+  private readonly reloadPosts = new Subject<void>();
+  protected readonly posts = signal<ReturnType<typeof this.loadPosts> | null>(null);
+
+  private loadPosts(storeId: string | null) {
+    return this.reloadPosts.pipe(
+      startWith(undefined),
+      switchMap(() => {
+        const date = formatDate(this.displayedDate() ?? todayInJapan(), 'yyyy-MM-dd', 'en-US');
+        return this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date } }).pipe(
+          map(items => ({ items, failed: false })),
+          catchError(() => of({ items: [], failed: true })),
+          startWith(null),
+        );
+      }),
+    );
+  }
+
+  protected showPosts(): void {
+    this.displayedDate.set(this.postDate());
+    this.reloadPosts.next();
+  }
+
+  protected readonly result = this.route.paramMap.pipe(
     map(params => params.get('id')),
     distinctUntilChanged(),
-    tap(() => {
-      this.postDate.set(new Date());
+    tap(storeId => {
+      this.posts.set(this.loadPosts(storeId));
+      this.postDate.set(todayInJapan());
       this.displayedDate.set(null);
     }),
     switchMap(storeId =>
@@ -128,6 +157,7 @@ export class StoreBbsDetailComponent {
             html: typeof error.error?.html === 'string' ? error.error.html : '',
           }),
         ),
+        tap(() => this.reloadPosts.next()),
         switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
         finalize(() => {
           this.running.set(false);

@@ -3,6 +3,7 @@ package com.example.hapcounter.controller
 import com.example.hapcounter.api.AdminHappingBarsApi
 import com.example.hapcounter.api.model.AuthorExclusionRequest
 import com.example.hapcounter.api.model.BbsAuthorOptions
+import com.example.hapcounter.api.model.BbsPostInfo
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
@@ -10,6 +11,7 @@ import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.service.HappingBarService
 import jakarta.validation.Validator
+import java.time.LocalDate
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
@@ -25,6 +27,12 @@ internal class AdminHappingBarController(
 ) : AdminHappingBarsApi {
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> =
         ResponseEntity.ok(service.list().map(::storeInfo))
+
+    override fun listBbsPosts(id: UUID, date: LocalDate): ResponseEntity<List<BbsPostInfo>> =
+        ResponseEntity.ok(service.posts(id, date).map {
+            BbsPostInfo().internalNo(it.internalNo).authorName(it.authorName)
+                .title(it.title).content(it.content).createdAt(it.createdAt)
+        })
 
     override fun getExcludedAuthors(id: UUID): ResponseEntity<BbsAuthorOptions> {
         val (selected, candidates) = service.authorOptions(id)

@@ -20,7 +20,12 @@ describe('AdminAppComponent', () => {
     });
   });
 
+  function postsRequest(id = 'store-a') {
+    return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/posts`);
+  }
+
   function loadAuthors(id: string) {
+    postsRequest(id).flush([]);
     TestBed.inject(HttpTestingController)
       .expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
       .flush({ selected: [], candidates: [] });
@@ -77,6 +82,7 @@ describe('AdminAppComponent', () => {
     http.expectOne('/api/admin/happing-bars').flush(stores);
     fixture.detectChanges();
     loadAuthors('store-b');
+    fixture.detectChanges();
 
     expect(router.url).toBe('/stores/store-b/bbs-analysis');
     expect(page.querySelector('.navigation-trigger')).toBeNull();
@@ -105,7 +111,32 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.navigation-trigger')).not.toBeNull();
   });
 
-  it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
+  it('手動解析後に登録した投稿を日本時間で表示し、本文をHTMLとして解釈しない', async () => {
+    const stores = [{ id: 'store-a', name: '店舗A' }];
+    const { fixture, http, page, button } = await openBbsDetail(stores);
+    button.click();
+    http.expectOne('/batch-api/analyze-bbs').flush({ html: '' });
+    http.expectOne(happingBarsUrl).flush(stores);
+    postsRequest().flush([
+      {
+        internalNo: '9999999999999999',
+        title: '予定',
+        authorName: '常連',
+        content: 'こんにちは\n<b>行きます</b>',
+        createdAt: '2026-12-01T15:00:00Z',
+      },
+    ]);
+    fixture.detectChanges();
+    const post = page.querySelector('.post')!;
+    expect(post.textContent).toContain('No.9999999999999999');
+    expect(post.textContent).toContain('2026/12/02 00:00:00');
+    expect(post.textContent).toContain('予定');
+    expect(post.textContent).toContain('常連');
+    expect(post.querySelector('.post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
+    expect(post.querySelector('b')).toBeNull();
+  });
+
+  it('投稿内容リストのカレンダーで登録日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
@@ -128,10 +159,15 @@ describe('AdminAppComponent', () => {
     show.click();
     fixture.detectChanges();
     const selectedDate = today.toLocaleDateString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    const request = postsRequest();
+    expect(request.request.params.get('date')).toBe(selectedDate.replaceAll('/', '-'));
+    request.flush([]);
+    fixture.detectChanges();
     expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
 
     button.click();
     http.expectOne('/batch-api/analyze-bbs').flush(null);
+    postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
     expect(page.querySelector('.post-list p')?.textContent).toContain(selectedDate);
@@ -141,6 +177,7 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
     loadAuthors('store-b');
+    fixture.detectChanges();
     expect(input().value).toBe(new Date().toLocaleDateString('ja-JP'));
     expect(page.querySelector('.post-list p')?.textContent?.trim()).toBe('表示できる投稿がありません。');
   });
@@ -234,6 +271,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(refresh.cancelled).toBe(true);
     http.expectOne('/batch-api/analyze-bbs').flush({ html: '<p>更新</p>' });
+    postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A' }]);
     fixture.detectChanges();
     expect(button.disabled).toBe(false);
@@ -347,6 +385,7 @@ describe('AdminAppComponent', () => {
           statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
         });
       }
+      postsRequest().flush([]);
       const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
       expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
       expect(button.disabled).toBe(true);
@@ -381,6 +420,7 @@ describe('AdminAppComponent', () => {
       ]);
       fixture.detectChanges();
       loadAuthors('store-b');
+      fixture.detectChanges();
 
       expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
       await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
@@ -407,6 +447,7 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
     loadAuthors('store-b');
+    fixture.detectChanges();
 
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');

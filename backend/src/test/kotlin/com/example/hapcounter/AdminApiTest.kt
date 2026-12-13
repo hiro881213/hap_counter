@@ -98,6 +98,35 @@ class AdminApiTest {
     }
 
     @Test
+    fun `posts are filtered by store and Japan date and ordered newest first`() {
+        val id = UUID.fromString(createStore("店舗A").read<String>("$.id"))
+        val other = UUID.fromString(createStore("店舗B").read<String>("$.id"))
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at)
+                    SELECT gen_random_uuid(), bar, n, '常連', '予定', '行きます', ts::timestamptz
+                    FROM (VALUES
+                        ('$id'::uuid, 1, '2026-12-01 15:00:00+00'),
+                        ('$id'::uuid, 9999999999999999, '2026-12-02 14:59:59+00'),
+                        ('$id'::uuid, 3, '2026-12-02 15:00:00+00'),
+                        ('$other'::uuid, 4, '2026-12-02 01:00:00+00')
+                    ) AS posts(bar, n, ts)
+                """.trimIndent())
+            }
+        }
+        val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
+            .andExpect(status().isOk).andReturn().response
+        val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
+        assertEquals(listOf("9999999999999999", "1"), posts.read<List<String>>("$[*].internalNo"))
+        assertEquals("常連", posts.read<String>("$[0].authorName"))
+        assertEquals("予定", posts.read<String>("$[0].title"))
+        assertEquals("行きます", posts.read<String>("$[0].content"))
+        mvc.perform(get("$stores/${UUID.randomUUID()}/posts?date=2026-12-02")).andExpect(status().isNotFound)
+    }
+
+    @Test
     fun `post numbers are unique within each store`() {
         val first = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val second = UUID.fromString(createStore("店舗B").read<String>("$.id"))
