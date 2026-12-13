@@ -59,3 +59,5 @@ npm --prefix batch test
 テストでは外部サイトへの HTTP 通信を模擬します。API のテストはローカルのループバック接続を使用します。
 
 一時 PostgreSQL で履歴保存も検証する場合は、ローカルのテスト用 DB `hap_counter_test` を指す `HAP_COUNTER_BATCH_TEST_DATABASE_URL` を設定して同じコマンドを実行します。テストは専用スキーマにマイグレーションを適用し、終了時に削除します。
+
+`single_bbs_info.created_at` は店舗ごとの解析開始日時です。`posted_at` には時計画像（./cmn/time.png）直後の日時を日本時間として保存します。日時が取得できない場合は NULL です。`author_type` は投稿内の p 配下にある ./cmn/face/ の画像で判定します。otoko.gif を `MAN`、onana.gif を `WOMEN`、capple.gif を `CAPPLE` とし、判別できない場合は `OTHER` とします。

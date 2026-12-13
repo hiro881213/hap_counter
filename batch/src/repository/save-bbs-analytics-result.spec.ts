@@ -127,8 +127,8 @@ test(
           <div class="art"><div class="art-info"><b>本日店長＠イベント</b></div></div>
           <div class="art">
             <strong> 今日 &amp; 明日 </strong>
-            <div class="art-info"><b> 常連 </b><span class="num">9999999999999999</span></div>
-            <p><span style="background-color:red">対象外</span>
+            <div class="art-info"><b> 常連 </b> <img src="./cmn/time.png" alt="time.png" class="icon">2026/12/13(Sun) 20:04 <span class="num">9999999999999999</span></div>
+            <p><img src="./cmn/face/onana.gif"><span style="background-color:red">対象外</span>
                <span style="font-size:14px; color: #abc;">こんにちは<br>行きます</span></p>
           </div>
           <div class="art"><div class="art-info"><b>次の人</b></div></div>`;
@@ -136,17 +136,23 @@ test(
         // 同じ投稿番号で内容が変わっても、先に登録した内容を残す。
         const originalHtml = html.replace('行きます', '最初の本文');
         accessBbs.mock.mockImplementationOnce(async () => originalHtml);
+        const startedAt = new Date();
         assert.equal(await analyzeBbs(storeId, { accessBbs }), originalHtml);
         assert.equal(await analyzeBbs(storeId, { accessBbs }), undefined);
         assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), html);
         const posts = await client.query(
-          'SELECT bar_id, bbs_internal_no, author_name, title, content FROM single_bbs_info',
+          'SELECT bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, created_at FROM single_bbs_info',
         );
+        const createdAt = posts.rows[0].created_at;
+        assert.ok(createdAt >= startedAt && createdAt <= new Date());
         assert.deepEqual(posts.rows, [
           {
             bar_id: storeId,
             bbs_internal_no: '9999999999999999',
             author_name: '常連',
+            author_type: 'WOMEN',
+            posted_at: new Date('2026-12-13T20:04:00+09:00'),
+            created_at: createdAt,
             title: '今日 & 明日',
             content: 'こんにちは\n最初の本文',
           },

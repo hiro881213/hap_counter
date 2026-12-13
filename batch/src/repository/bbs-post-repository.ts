@@ -11,7 +11,7 @@ export async function findExcludedAuthors(storeId: string): Promise<string[]> {
   return rows.map(row => row.author_name.trim()).filter(Boolean);
 }
 
-export async function saveBbsPost(storeId: string, post: BbsPost): Promise<void> {
+export async function saveBbsPost(storeId: string, post: BbsPost, executedAt: Date): Promise<void> {
   await getDatabase()
     .insertInto('single_bbs_info')
     .values({
@@ -21,6 +21,9 @@ export async function saveBbsPost(storeId: string, post: BbsPost): Promise<void>
       author_name: post.authorName,
       title: post.title,
       content: post.content,
+      created_at: executedAt,
+      posted_at: post.postedAt,
+      author_type: post.authorType,
     })
     .onConflict(conflict => conflict.columns(['bar_id', 'bbs_internal_no']).doNothing())
     .execute();

@@ -104,11 +104,11 @@ paths:
         - name: date
           in: query
           required: true
-          description: Registration date in Japan
+          description: Posting date in Japan (registration date if posting time is unknown)
           schema: { type: string, format: date }
       responses:
         '200':
-          description: Posts in descending registration order
+          description: Posts in descending posting order, using registration time for undated posts
           content:
             application/json:
               schema:
@@ -117,6 +117,24 @@ paths:
                   $ref: '#/components/schemas/BbsPostInfo'
         '404':
           description: Happing bar not found
+  /api/admin/happing-bars/{id}/posts/{postId}:
+    delete:
+      tags: [AdminHappingBars]
+      operationId: deleteBbsPost
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: postId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Post and related visits deleted
+        '404':
+          description: Post not found for this store
   /api/admin/happing-bars/{id}/excluded-authors:
     parameters:
       - name: id
@@ -439,8 +457,11 @@ components:
           description: Omit to keep the current URL. Send an empty string to clear it.
     BbsPostInfo:
       type: object
-      required: [internalNo, authorName, title, content, createdAt]
+      required: [id, internalNo, authorName, title, content, createdAt]
       properties:
+        id:
+          type: string
+          format: uuid
         internalNo:
           type: string
         authorName:
@@ -451,6 +472,10 @@ components:
           type: string
         createdAt:
           type: string
+          format: date-time
+        postedAt:
+          type: string
+          nullable: true
           format: date-time
     HappingBarInfo:
       type: object

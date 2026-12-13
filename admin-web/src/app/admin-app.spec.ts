@@ -3,9 +3,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatDatepickerToggleHarness } from '@angular/material/datepicker/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
@@ -119,21 +121,78 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush(stores);
     postsRequest().flush([
       {
+        id: 'post-a',
         internalNo: '9999999999999999',
         title: '予定',
         authorName: '常連',
         content: 'こんにちは\n<b>行きます</b>',
-        createdAt: '2026-12-01T15:00:00Z',
+        createdAt: '2026-12-02T01:00:00Z',
+        postedAt: '2026-12-01T15:00:00Z',
+      },
+      {
+        id: 'post-b',
+        internalNo: '2',
+        title: '無題',
+        authorName: '投稿者',
+        content: 'こんにちは',
+        createdAt: '2026-12-02T01:00:00Z',
       },
     ]);
     fixture.detectChanges();
     const post = page.querySelector('.post')!;
-    expect(post.textContent).toContain('No.9999999999999999');
-    expect(post.textContent).toContain('2026/12/02 00:00:00');
-    expect(post.textContent).toContain('予定');
-    expect(post.textContent).toContain('常連');
-    expect(post.querySelector('.post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
+    const meta = post.querySelector('.post-meta')!;
+    expect(meta.querySelector('strong')?.textContent).toBe('常連');
+    expect(meta.querySelector('time')?.textContent).toBe('2026/12/02 00:00:00');
+    expect(meta.textContent).toContain('No.9999999999999999');
+    expect(page.querySelectorAll('.post-meta')[1].textContent).toContain('投稿日時不明');
+    expect(page.querySelector('.post-thread')?.textContent).not.toContain('10:00:00');
+    expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
+    expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
+  });
+
+  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は一覧を再取得する', async () => {
+    const { fixture, page, http } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
+    const request = postsRequest();
+    const post = { title: '予定', content: '本文', authorName: '常連', createdAt: '2026-12-01T15:00:00Z' };
+    const first = { ...post, id: 'post-a', internalNo: '1' };
+    request.flush([first, { ...post, id: 'post-b', internalNo: '2' }]);
+    fixture.detectChanges();
+    const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
+    const url = `${happingBarsUrl}/store-a/posts/post-b`;
+    async function respond(label: string) {
+      target.click();
+      await fixture.whenStable();
+      const dialog = document.querySelector('[role="dialog"]')!;
+      expect(dialog.textContent).toContain('No.2 常連');
+      expect(dialog.textContent).toContain('来店情報も削除');
+      http.expectNone(url);
+      const buttons = Array.from(dialog.querySelectorAll('button'));
+      const closed = firstValueFrom(TestBed.inject(MatDialog).afterAllClosed);
+      buttons.find(button => button.textContent.trim() === label)!.click();
+      await closed;
+      fixture.detectChanges();
+    }
+    await respond('キャンセル');
+    http.expectNone(url);
+    await respond('OK');
+    expect(target.disabled).toBe(true);
+    expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
+    http.expectOne({ method: 'DELETE', url }).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
+    expect(page.querySelectorAll('.post')).toHaveLength(2);
+    expect(target.disabled).toBe(false);
+    await respond('OK');
+    http.expectOne({ method: 'DELETE', url }).flush(null, { status: 204, statusText: 'No Content' });
+    const reload = postsRequest();
+    expect(reload.request.urlWithParams).toBe(request.request.urlWithParams);
+    reload.flush([first]);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.post')).toHaveLength(1);
+    expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
+    expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
   });
 
   it('投稿の取得失敗と0件を区別し、表示ボタンで再試行できる', async () => {
@@ -150,7 +209,7 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.post-list [role="status"]')?.textContent).toContain('表示できる投稿がありません');
   });
 
-  it('投稿内容リストのカレンダーで登録日を変更できる', async () => {
+  it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },

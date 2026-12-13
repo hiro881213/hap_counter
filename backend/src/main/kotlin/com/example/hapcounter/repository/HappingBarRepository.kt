@@ -7,6 +7,7 @@ import com.example.hapcounter.model.HappingBarFields
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
+import org.jetbrains.exposed.v1.core.Coalesce
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -75,11 +76,26 @@ internal class HappingBarRepository {
 
     fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
         val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
-        select(internalNo, author, title, content, createdAt)
-            .where { (storeId eq id) and (createdAt greaterEq start) and (createdAt less start.plusDays(1)) }
-            .orderBy(createdAt to SortOrder.DESC, internalNo to SortOrder.DESC)
-            .map { BbsPost(it[internalNo].toPlainString(), it[author], it[title], it[content], it[createdAt]) }
+        val sortTime = Coalesce(postedAt, createdAt)
+        select(postId, internalNo, author, title, content, createdAt, postedAt)
+            .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
+            .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
+            .map { row ->
+                BbsPost(
+                    id = row[postId],
+                    internalNo = row[internalNo].toPlainString(),
+                    authorName = row[author],
+                    title = row[title],
+                    content = row[content],
+                    createdAt = row[createdAt],
+                    postedAt = row[postedAt],
+                )
+            }
     }
+
+    fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {
+        (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId)
+    } != 0
 
     fun postAuthors(id: UUID) = BbsPosts.select(BbsPosts.author).withDistinct()
         .where { BbsPosts.storeId eq id }.orderBy(BbsPosts.author).map { it[BbsPosts.author] }

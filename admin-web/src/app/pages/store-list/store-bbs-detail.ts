@@ -1,7 +1,8 @@
 import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal, type TemplateRef, viewChild } from '@angular/core';
+import { Component, DestroyRef, inject, signal, type TemplateRef, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -25,6 +26,8 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
 
@@ -60,6 +63,7 @@ const loading: StoreBbsDetail = {
     BbsHtmlViewerComponent,
     DatePipe,
     ExcludedAuthorsComponent,
+    ListDeleteButtonComponent,
     MatButtonModule,
     MatDatepickerModule,
     MatDialogModule,
@@ -79,24 +83,54 @@ export class StoreBbsDetailComponent {
   protected readonly postDate = signal(todayInJapan());
   protected readonly displayedDate = signal<Date | null>(null);
   protected readonly running = signal(false);
+  protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
+  private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
 
+  private postsUrl(storeId: string | null): string {
+    return `${happingBarsUrl}/${storeId}/posts`;
+  }
+
   private loadPosts(storeId: string | null, initialDate: Date) {
     return this.reloadPosts.pipe(
       startWith(undefined),
       switchMap(() => {
+        if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        return this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date } }).pipe(
+        return this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } }).pipe(
           map(items => ({ items, failed: false })),
           catchError(() => of({ items: [], failed: true })),
           startWith(null),
         );
       }),
     );
+  }
+
+  protected deletePost(storeId: string, post: BbsPost): void {
+    confirmDelete(this.dialog, {
+      title: '投稿を削除',
+      name: `No.${post.internalNo} ${post.authorName} ／ ${post.title}`,
+      description: 'この投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
+    })
+      .pipe(
+        filter(confirmed => !!confirmed),
+        switchMap(() => {
+          this.deleteState.set('deleting');
+          return this.http.delete<void>(`${this.postsUrl(storeId)}/${post.id}`);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.deleteState.set('idle');
+          this.reloadPosts.next();
+        },
+        error: () => this.deleteState.set('failed'),
+      });
   }
 
   protected showPosts(): void {

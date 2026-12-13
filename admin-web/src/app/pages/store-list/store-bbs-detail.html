@@ -67,10 +67,10 @@
         <h3 id="post-list-title">投稿内容リスト</h3>
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>登録日</mat-label>
+            <mat-label>投稿日</mat-label>
             <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
               (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
-            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="登録日を選択" />
+            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日を選択" />
             <mat-datepicker #picker />
           </mat-form-field>
           <button mat-flat-button type="button" (click)="showPosts()">表示</button>
@@ -78,26 +78,48 @@
         @if (detail.posts | async; as list) {
           @if (list.failed) {
             <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
-          } @else {
-            @for (post of list.items; track post.internalNo) {
-              <article class="post">
-                <div class="post-meta">
-                  <span>No.{{ post.internalNo }}</span>
-                  <time [attr.datetime]="post.createdAt">{{ post.createdAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
-                </div>
-                <h4>{{ post.title }}</h4>
-                <strong>{{ post.authorName }}</strong>
-                <div class="post-content">{{ post.content }}</div>
-              </article>
-            } @empty {
-              <p role="status">
-                @if (displayedDate(); as date) {
-                  {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
-                } @else {
-                  表示できる投稿がありません。
-                }
-              </p>
+          } @else if (list.items.length) {
+            @if (deleteState() === 'failed') {
+              <p role="alert">投稿を削除できませんでした。「表示」で一覧を更新してから再度お試しください。</p>
             }
+            <div class="post-thread">
+              @for (post of list.items; track post.id) {
+                <article class="post">
+                  <svg class="post-avatar" aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">
+                    <circle cx="20" cy="15" r="7" />
+                    <path d="M6 38a14 14 0 0 1 28 0v2H6z" />
+                  </svg>
+                  <div>
+                    <div class="post-meta">
+                      <strong>{{ post.authorName }}</strong>
+                      @if (post.postedAt) {
+                        <time [attr.datetime]="post.postedAt">{{ post.postedAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
+                      } @else {
+                        <span>投稿日時不明</span>
+                      }
+                      <span>No.{{ post.internalNo }}</span>
+                    </div>
+                    <div class="post-message">
+                      <div class="post-bubble">
+                        <h4>{{ post.title }}</h4>
+                        <div class="post-content">{{ post.content }}</div>
+                      </div>
+                      <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                        [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                        [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <p role="status">
+              @if (displayedDate(); as date) {
+                {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+              } @else {
+                表示できる投稿がありません。
+              }
+            </p>
           }
         } @else {
           <p role="status">投稿を読み込んでいます。</p>

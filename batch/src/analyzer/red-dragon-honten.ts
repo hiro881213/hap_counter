@@ -23,7 +23,16 @@ export function parseRedDragonHonten(html: string, excludedAuthors: readonly str
       .first();
     if (!title.length || !body.length) throw new Error('掲示板のタイトルまたは本文が取得できません。');
     body.find('br').replaceWith('\n');
-    return { internalNo, authorName, title: title.text().trim(), content: body.text().trim() };
+    const timeNode = article.find('img[src="./cmn/time.png"]').first().get(0)?.nextSibling;
+    const face = article.find('p img[src^="./cmn/face/"]').first();
+    return {
+      internalNo,
+      authorName,
+      authorType: parseAuthorType(face.attr('src')),
+      postedAt: parsePostedAt(timeNode ? $(timeNode).text() : ''),
+      title: title.text().trim(),
+      content: body.text().trim(),
+    };
   }
 }
 
@@ -32,4 +41,33 @@ function parseInternalNo(text: string): string {
   const number = text.trim().match(/^(?:No\.?\s*)?(\d{1,16})$/i)?.[1];
   if (!number) throw new Error('掲示板内番号が不正です。');
   return number;
+}
+
+function parseAuthorType(src: string | undefined): BbsPost['authorType'] {
+  switch (src) {
+    case './cmn/face/capple.gif':
+      return 'CAPPLE';
+    case './cmn/face/otoko.gif':
+      return 'MAN';
+    case './cmn/face/onana.gif':
+      return 'WOMEN';
+    default:
+      return 'OTHER';
+  }
+}
+
+const japanOffsetMs = 9 * 60 * 60 * 1000;
+
+function parsePostedAt(text: string): Date | null {
+  const match = text.match(
+    /^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\([a-z]{3}\))?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/i,
+  );
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second = '00'] = match;
+  const local = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
+  // Date.UTC が補正した存在しない日付は採用しない。
+  if (local.getUTCMonth() !== +month - 1 || local.getUTCDate() !== +day || +hour > 23 || +minute > 59 || +second > 59) {
+    return null;
+  }
+  return new Date(local.getTime() - japanOffsetMs);
 }
