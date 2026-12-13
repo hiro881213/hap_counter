@@ -18,6 +18,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean }) =>
     analyzeBbs(storeId, {
       ...options,
+      findExcluded: async () => [],
       findStore: async id => {
         const store = stores.find(s => s.id === id);
         return store && { ...store, recentlyExecuted: savedResults.some(result => result.storeId === id) };

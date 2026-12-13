@@ -1,4 +1,5 @@
 import { resolveAnalyzer } from '../analyzer/analyzer-registry.ts';
+import { findExcludedAuthors, saveBbsPost } from '../repository/bbs-post-repository.ts';
 import { findAnalysisStore } from '../repository/store-repository.ts';
 import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
@@ -7,6 +8,8 @@ interface AnalyzeBbsOptions {
   skipRecentSuccess?: boolean;
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
+  findExcluded?: typeof findExcludedAuthors;
+  savePost?: typeof saveBbsPost;
   saveResult?: typeof saveBbsAnalyticsResult;
 }
 
@@ -16,6 +19,8 @@ export async function analyzeBbs(
     skipRecentSuccess: skipRecentExecution = true,
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
+    findExcluded = findExcludedAuthors,
+    savePost = saveBbsPost,
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
 ): Promise<string | undefined> {
@@ -31,7 +36,9 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
-    html = analyzer.parse(await accessBbs(url));
+    html = await accessBbs(url);
+    const post = analyzer.parse(html, await findExcluded(id));
+    if (post) await savePost(id, post);
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }

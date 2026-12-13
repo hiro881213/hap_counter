@@ -3,7 +3,7 @@ import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   supports: (url: URL) => boolean;
-  parse: (html: string) => string;
+  parse: typeof parseRedDragonHonten;
 }
 
 const analyzers = new Map<string, readonly BbsAnalyzer[]>([
