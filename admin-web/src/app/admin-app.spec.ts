@@ -82,7 +82,13 @@ describe('AdminAppComponent', () => {
     expect(backLink.querySelector('svg')).not.toBeNull();
     expect(backLink.textContent?.trim()).toBe('');
     expect(backLink.nextElementSibling?.textContent).toBe('店舗BBS解析詳細');
-    expect(page.querySelector('main h2')?.textContent).toBe('店舗B');
+    expect(page.querySelector('main > h2.store-name')?.textContent).toBe('店舗B');
+    const panels = page.querySelectorAll('main > section');
+    expect(Array.from(panels, panel => panel.querySelector('h3')?.textContent)).toEqual([
+      'BBS解析設定・実行',
+      '投稿内容リスト',
+    ]);
+    expect(panels[1].textContent).toContain('表示できる投稿がありません。');
     expect(page.querySelector('main')?.textContent).not.toContain(stores[1].hpBbsUrl);
 
     backLink.click();
@@ -116,7 +122,7 @@ describe('AdminAppComponent', () => {
       fixture.detectChanges();
       loadAuthors('store-a');
 
-      const status = page.querySelector('.store-name + .analysis-status');
+      const status = page.querySelector('.store-summary .analysis-status');
       expect(status?.textContent).toContain('直近のBBS解析');
       const executionTime = status?.querySelector('.analysis-timestamp');
       expect(executionTime?.textContent?.trim()).toBe(timestamp);

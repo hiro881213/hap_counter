@@ -13,8 +13,9 @@
       @let status = store.bbsAnalyticsStatus ?? 'PENDING';
       @let statusLabel = statusLabels[status];
       @let executedAt = store.bbsAnalyticsLastExecutedAt;
-      <section class="store-summary" aria-labelledby="store-name">
-        <h2 class="store-name" id="store-name">{{ store.name }}</h2>
+      <h2 class="store-name">{{ store.name }}</h2>
+      <section class="store-summary" aria-labelledby="analysis-title">
+        <h3 id="analysis-title">BBS解析設定・実行</h3>
         <div class="analysis-status">
           <span class="analysis-status-icon" role="img" tabindex="0"
             [attr.data-status]="status" [attr.aria-label]="statusLabel" [matTooltip]="statusLabel">
@@ -61,6 +62,10 @@
         } @error {
           <textarea class="analysis-notes" aria-label="BBSのHTML" rows="12" [value]="detail.html" readonly></textarea>
         }
+      </section>
+      <section class="post-list" aria-labelledby="post-list-title">
+        <h3 id="post-list-title">投稿内容リスト</h3>
+        <p>表示できる投稿がありません。</p>
       </section>
       @if (detail.runFailed && !running()) {
         <p role="alert">BBS解析を完了できませんでした。</p>
