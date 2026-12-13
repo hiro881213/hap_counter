@@ -127,8 +127,8 @@ test(
           <div class="art"><div class="art-info"><b>本日店長＠イベント</b></div></div>
           <div class="art">
             <strong> 今日 &amp; 明日 </strong>
-            <div class="art-info"><b> 常連 </b> [女性] 2026/12/01(火) 12:34:56 <span class="num">9999999999999999</span></div>
-            <p><span style="background-color:red">対象外</span>
+            <div class="art-info"><b> 常連 </b> <img src="./cmn/time.png" alt="time.png" class="icon">2026/12/13(Sun) 20:04 <span class="num">9999999999999999</span></div>
+            <p><img src="./cmn/face/onana.gif"><span style="background-color:red">対象外</span>
                <span style="font-size:14px; color: #abc;">こんにちは<br>行きます</span></p>
           </div>
           <div class="art"><div class="art-info"><b>次の人</b></div></div>`;
@@ -151,7 +151,7 @@ test(
             bbs_internal_no: '9999999999999999',
             author_name: '常連',
             author_type: 'WOMEN',
-            posted_at: new Date('2026-12-01T12:34:56+09:00'),
+            posted_at: new Date('2026-12-13T20:04:00+09:00'),
             created_at: createdAt,
             title: '今日 & 明日',
             content: 'こんにちは\n最初の本文',

@@ -33,14 +33,26 @@ test('投稿者名・番号・タイトル・本文が不正なときは別の�
   }
 });
 
-test('投稿情報に明記されたタイプと日時を読み、タイムゾーン省略時は日本時間を使う', () => {
-  for (const [label, type] of [['男性', 'MAN'], ['女性', 'WOMEN'], ['カップル', 'CAPPLE'], ['不明', 'OTHER']]) {
-    const html = article.replace('</b>', '</b>【' + label + '】2026/1/2(金) 3:04');
-    const post = parseRedDragonHonten(html, []);
-    assert.equal(post?.authorType, type);
-    assert.deepEqual(post?.postedAt, new Date('2026-01-01T18:04:00Z'));
+const clock = '<img src="./cmn/time.png" alt="time.png" class="icon">';
+
+test('時計アイコン直後の投稿日時だけを日本時間で読み取る', () => {
+  const html = article.replace('</b>', '</b>2026/01/01 00:00 ' + clock + ' 2026/12/13(Sun) 20:04');
+  assert.deepEqual(parseRedDragonHonten(html, [])?.postedAt, new Date('2026-12-13T11:04:00Z'));
+  for (const value of ['2026/02/30(Mon) 20:04', '2026/12/13(Sun) 24:00', '不明']) {
+    assert.equal(parseRedDragonHonten(html.replace('2026/12/13(Sun) 20:04', value), [])?.postedAt, null);
   }
-  const html = article.replace('投稿者', '男性').replace('</b>', '</b>2026/2/30 00:00');
-  assert.equal(parseRedDragonHonten(html, [])?.postedAt, null);
+});
+
+test('投稿内のp配下の顔画像で判定し、投稿者名や他の画像は無視する', () => {
+  const html = article.replace('</b>', '</b>【男性】<img src="./cmn/face/otoko.gif">');
   assert.equal(parseRedDragonHonten(html, [])?.authorType, 'OTHER');
+  for (const [file, type] of [
+    ['capple.gif', 'CAPPLE'],
+    ['otoko.gif', 'MAN'],
+    ['onana.gif', 'WOMEN'],
+    ['other.gif', 'OTHER'],
+  ]) {
+    const post = html.replace('</strong>\n  <p>', `</strong><p><img src="./cmn/face/${file}">`);
+    assert.equal(parseRedDragonHonten(post, [])?.authorType, type);
+  }
 });
