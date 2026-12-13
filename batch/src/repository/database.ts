@@ -1,7 +1,7 @@
 import { Kysely, PostgresDialect } from 'kysely';
-import type { BbsPost } from '../model/bbs-post.ts';
 import pg from 'pg';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import type { BbsPost } from '../model/bbs-post.ts';
 
 interface Database {
   happing_bar_info: {

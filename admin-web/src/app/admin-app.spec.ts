@@ -166,6 +166,7 @@ describe('AdminAppComponent', () => {
       await fixture.whenStable();
       const dialog = document.querySelector('[role="dialog"]')!;
       expect(dialog.textContent).toContain('No.2 常連');
+      expect(dialog.textContent).toContain('来店情報も削除');
       http.expectNone(url);
       const buttons = Array.from(dialog.querySelectorAll('button'));
       const closed = firstValueFrom(TestBed.inject(MatDialog).afterAllClosed);
@@ -177,10 +178,12 @@ describe('AdminAppComponent', () => {
     http.expectNone(url);
     await respond('OK');
     expect(target.disabled).toBe(true);
+    expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
     http.expectOne({ method: 'DELETE', url }).flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
     expect(page.querySelectorAll('.post')).toHaveLength(2);
+    expect(target.disabled).toBe(false);
     await respond('OK');
     http.expectOne({ method: 'DELETE', url }).flush(null, { status: 204, statusText: 'No Content' });
     const reload = postsRequest();

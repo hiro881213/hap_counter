@@ -296,7 +296,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
-            postedAt?: string;
+            postedAt?: string | null;
         };
         HappingBarInfo: {
             /** Format: uuid */

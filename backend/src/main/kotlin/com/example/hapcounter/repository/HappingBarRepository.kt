@@ -76,11 +76,21 @@ internal class HappingBarRepository {
 
     fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
         val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
-        val displayTime = Coalesce(postedAt, createdAt)
+        val sortTime = Coalesce(postedAt, createdAt)
         select(postId, internalNo, author, title, content, createdAt, postedAt)
-            .where { (storeId eq id) and (displayTime greaterEq start) and (displayTime less start.plusDays(1)) }
-            .orderBy(displayTime to SortOrder.DESC, internalNo to SortOrder.DESC)
-            .map { BbsPost(it[postId], it[internalNo].toPlainString(), it[author], it[title], it[content], it[createdAt], it[postedAt]) }
+            .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
+            .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
+            .map { row ->
+                BbsPost(
+                    id = row[postId],
+                    internalNo = row[internalNo].toPlainString(),
+                    authorName = row[author],
+                    title = row[title],
+                    content = row[content],
+                    createdAt = row[createdAt],
+                    postedAt = row[postedAt],
+                )
+            }
     }
 
     fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {

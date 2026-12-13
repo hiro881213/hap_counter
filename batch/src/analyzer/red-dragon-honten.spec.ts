@@ -38,9 +38,15 @@ const clock = '<img src="./cmn/time.png" alt="time.png" class="icon">';
 test('時計アイコン直後の投稿日時だけを日本時間で読み取る', () => {
   const html = article.replace('</b>', '</b>2026/01/01 00:00 ' + clock + ' 2026/12/13(Sun) 20:04');
   assert.deepEqual(parseRedDragonHonten(html, [])?.postedAt, new Date('2026-12-13T11:04:00Z'));
-  for (const value of ['2026/02/30(Mon) 20:04', '2026/12/13(Sun) 24:00', '不明']) {
+  for (const value of ['2026/02/30(Mon) 20:04', '2026/12/13(Sun) 24:00', '2026/12/13(Sun) 20:60', '不明']) {
     assert.equal(parseRedDragonHonten(html.replace('2026/12/13(Sun) 20:04', value), [])?.postedAt, null);
   }
+});
+
+test('うるう日の深夜の投稿を秒まで保持し、時計画像がなければ日時を補完しない', () => {
+  const html = article.replace('</b>', '</b>' + clock + ' 2024/2/29(Thu) 0:05:09');
+  assert.deepEqual(parseRedDragonHonten(html, [])?.postedAt, new Date('2024-02-28T15:05:09Z'));
+  assert.equal(parseRedDragonHonten(html.replace(clock, ''), [])?.postedAt, null);
 });
 
 test('投稿内のp配下の顔画像で判定し、投稿者名や他の画像は無視する', () => {

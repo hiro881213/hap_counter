@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -130,18 +131,47 @@ class AdminApiTest {
         assertEquals("常連", posts.read<String>("$[0].authorName"))
         assertEquals("予定", posts.read<String>("$[0].title"))
         assertEquals("行きます", posts.read<String>("$[0].content"))
-        val postId = posts.read<String>("$[0].id")
-        mvc.perform(delete("$stores/$other/posts/$postId")).andExpect(status().isNotFound)
-        mvc.perform(delete("$stores/$id/posts/$postId")).andExpect(status().isNoContent)
-        mvc.perform(delete("$stores/$id/posts/$postId")).andExpect(status().isNotFound)
-        val remaining = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
-            .andExpect(status().isOk).andReturn().response
-        assertEquals(listOf("1"), JsonPath.parse(remaining.contentAsString).read<List<String>>("$[*].internalNo"))
+        assertEquals(
+            OffsetDateTime.parse("2026-12-04T00:00:00+09:00").toInstant(),
+            OffsetDateTime.parse(posts.read<String>("$[0].createdAt")).toInstant(),
+        )
         val empty = mvc.perform(get("$stores/$id/posts?date=2026-12-04"))
             .andExpect(status().isOk).andReturn().response
         assertEquals("[]", empty.contentAsString)
         mvc.perform(get("$stores/$id/posts?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/posts?date=2026-12-02")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `deleting a post only removes its own visits and requires the matching store`() {
+        val id = createStore("店舗A").read<String>("$.id")
+        val other = createStore("店舗B").read<String>("$.id")
+        val target = UUID.randomUUID()
+        val kept = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
+                    VALUES ('$target', '$id', 1, '投稿者', '', '', '2026-12-02 12:00+09'),
+                           ('$kept', '$id', 2, '投稿者', '', '', '2026-12-02 13:00+09')
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO bbs_visit_info (bbs_id, visit_date)
+                    VALUES ('$target', CURRENT_DATE), ('$target', CURRENT_DATE + 1), ('$kept', CURRENT_DATE)
+                """.trimIndent())
+                mvc.perform(delete("$stores/$other/posts/$target")).andExpect(status().isNotFound)
+                mvc.perform(delete("$stores/$id/posts/$target")).andExpect(status().isNoContent)
+                mvc.perform(delete("$stores/$id/posts/$target")).andExpect(status().isNotFound)
+                val remaining = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
+                    .andExpect(status().isOk).andReturn().response
+                assertEquals(listOf(kept.toString()), JsonPath.parse(remaining.contentAsString).read<List<String>>("$[*].id"))
+                sql.executeQuery("SELECT bbs_id FROM bbs_visit_info WHERE bbs_id IN ('$target', '$kept')").use {
+                    assertTrue(it.next())
+                    assertEquals(kept, it.getObject("bbs_id"))
+                    assertFalse(it.next())
+                }
+            }
+        }
     }
 
     @Test

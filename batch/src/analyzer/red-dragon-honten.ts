@@ -56,13 +56,18 @@ function parseAuthorType(src: string | undefined): BbsPost['authorType'] {
   }
 }
 
+const japanOffsetMs = 9 * 60 * 60 * 1000;
+
 function parsePostedAt(text: string): Date | null {
-  const match = text.match(/^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\([a-z]{3}\))?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/i);
+  const match = text.match(
+    /^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\([a-z]{3}\))?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/i,
+  );
   if (!match) return null;
   const [, year, month, day, hour, minute, second = '00'] = match;
-  const date = new Date(Date.UTC(+year, +month - 1, +day));
-  if (date.getUTCMonth() !== +month - 1 || date.getUTCDate() !== +day || +hour > 23) return null;
-  const time = [hour.padStart(2, '0'), minute, second].join(':');
-  const postedAt = new Date(date.toISOString().slice(0, 10) + 'T' + time + '+09:00');
-  return Number.isNaN(postedAt.getTime()) ? null : postedAt;
+  const local = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
+  // Date.UTC が補正した存在しない日付は採用しない。
+  if (local.getUTCMonth() !== +month - 1 || local.getUTCDate() !== +day || +hour > 23 || +minute > 59 || +second > 59) {
+    return null;
+  }
+  return new Date(local.getTime() - japanOffsetMs);
 }

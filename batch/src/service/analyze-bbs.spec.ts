@@ -161,16 +161,34 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
     </div>`,
     )
     .join('');
+  const startedAt = new Date('2026-12-13T10:00:00Z');
+  t.mock.timers.enable({ apis: ['Date'], now: startedAt });
   const savePost = t.mock.fn(async () => {});
   await analyzeBbs(id, {
     findStore: async () => store,
-    accessBbs: async () => html,
+    accessBbs: async () => {
+      t.mock.timers.tick(5000);
+      return html;
+    },
     findExcluded: async () => ['店長', 'スタッフ'],
     savePost,
     saveResult: async () => {},
   });
   assert.deepEqual(
-    savePost.mock.calls.map(call => call.arguments.slice(0, 2)),
-    [[id, { internalNo: '4', authorName: '山田', authorType: 'OTHER', postedAt: null, title: '予定', content: '行きます' }]],
+    savePost.mock.calls.map(call => call.arguments),
+    [
+      [
+        id,
+        {
+          internalNo: '4',
+          authorName: '山田',
+          authorType: 'OTHER',
+          postedAt: null,
+          title: '予定',
+          content: '行きます',
+        },
+        startedAt,
+      ],
+    ],
   );
 });

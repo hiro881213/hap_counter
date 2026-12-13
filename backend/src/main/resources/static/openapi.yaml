@@ -475,6 +475,7 @@ components:
           format: date-time
         postedAt:
           type: string
+          nullable: true
           format: date-time
     HappingBarInfo:
       type: object

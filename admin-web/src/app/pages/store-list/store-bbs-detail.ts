@@ -83,8 +83,7 @@ export class StoreBbsDetailComponent {
   protected readonly postDate = signal(todayInJapan());
   protected readonly displayedDate = signal<Date | null>(null);
   protected readonly running = signal(false);
-  protected readonly deleting = signal(false);
-  protected readonly deleteFailed = signal(false);
+  protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
@@ -92,13 +91,17 @@ export class StoreBbsDetailComponent {
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
 
+  private postsUrl(storeId: string | null): string {
+    return `${happingBarsUrl}/${storeId}/posts`;
+  }
+
   private loadPosts(storeId: string | null, initialDate: Date) {
     return this.reloadPosts.pipe(
       startWith(undefined),
       switchMap(() => {
-        this.deleteFailed.set(false);
+        if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        return this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date } }).pipe(
+        return this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } }).pipe(
           map(items => ({ items, failed: false })),
           catchError(() => of({ items: [], failed: true })),
           startWith(null),
@@ -116,16 +119,17 @@ export class StoreBbsDetailComponent {
       .pipe(
         filter(confirmed => !!confirmed),
         switchMap(() => {
-          this.deleting.set(true);
-          this.deleteFailed.set(false);
-          return this.http.delete<void>(`${happingBarsUrl}/${storeId}/posts/${post.id}`);
+          this.deleteState.set('deleting');
+          return this.http.delete<void>(`${this.postsUrl(storeId)}/${post.id}`);
         }),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.deleting.set(false)),
       )
       .subscribe({
-        next: () => this.reloadPosts.next(),
-        error: () => this.deleteFailed.set(true),
+        next: () => {
+          this.deleteState.set('idle');
+          this.reloadPosts.next();
+        },
+        error: () => this.deleteState.set('failed'),
       });
   }
 
