@@ -33,7 +33,7 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
-test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の先頭1件を履歴より先に保存する', async t => {
+test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の全投稿を履歴より先に保存する', async t => {
   const identifier = 'HIDE_OUT_TEN';
   const post = {
     nickname: '投稿者',
@@ -43,21 +43,23 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     gender: '女性',
     createdAt: '2026-12-13T22:00:00.437Z',
   };
-  const html = JSON.stringify({ posts: [{ nickname: '本日STAFF担当' }, post, { ...post, number: 41 }] });
+  const html = JSON.stringify({
+    posts: [{ nickname: '本日STAFF担当' }, post, { nickname: 'STAFF' }, { ...post, number: 41, message: '続き' }],
+  });
   const findExcluded = t.mock.fn(async (storeId: string) => {
     assert.equal(storeId, id);
     assert.equal(accessBbs.mock.callCount(), 1);
     assert.equal(saveResult.mock.callCount(), 0);
     return ['STAFF'];
   });
-  const savePost = t.mock.fn(async (_id: string, _post: BbsPost, _at: Date) => {
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[], _at: Date) => {
     assert.equal(saveResult.mock.callCount(), 0);
   });
   const saveResult = t.mock.fn(async () => {});
   const options = {
     findStore: async () => ({ ...store, identifier, hpBbsUrl: 'https://example.org/path/bbs/?page=5#top' }),
     findExcluded,
-    savePost,
+    savePosts,
     saveResult,
   };
   const accessBbs = t.mock.fn(async () => html);
@@ -83,14 +85,19 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     ],
   );
   assert.equal(findExcluded.mock.callCount(), 1);
-  assert.equal(savePost.mock.callCount(), 1);
-  const [storeId, saved, executedAt] = savePost.mock.calls[0].arguments;
+  assert.equal(savePosts.mock.callCount(), 1);
+  const [storeId, saved, executedAt] = savePosts.mock.calls[0].arguments;
   assert.equal(storeId, id);
   assert.ok(executedAt instanceof Date);
-  assert.deepEqual(saved, {
-    internalNo: '42', authorName: '投稿者', title: '題', content: '投稿',
-    authorType: 'WOMAN', postedAt: new Date(post.createdAt),
-  });
+  const first = {
+    internalNo: '42',
+    authorName: '投稿者',
+    title: '題',
+    content: '投稿',
+    authorType: 'WOMAN',
+    postedAt: new Date(post.createdAt),
+  };
+  assert.deepEqual(saved, [first, { ...first, internalNo: '41', content: '続き' }]);
 });
 
 test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する', async t => {
@@ -185,16 +192,16 @@ test('解析と履歴保存の両方が失敗した場合に両方の原因を�
 
 test('除外対象だけなら投稿を保存せず、元のHTMLを返す', async t => {
   const html = '<div class="art"><div class="art-info"><b>夜の店長</b></div></div>';
-  const savePost = t.mock.fn(async () => {});
+  const savePosts = t.mock.fn(async () => {});
   const result = await analyzeBbs(id, {
     findStore: async () => store,
     accessBbs: async () => html,
     findExcluded: async () => ['店長'],
-    savePost,
+    savePosts,
     saveResult: async () => {},
   });
   assert.equal(result, html);
-  assert.equal(savePost.mock.callCount(), 0);
+  assert.equal(savePosts.mock.callCount(), 0);
 });
 
 test('先頭の投稿保存が完了してから成功または失敗の履歴を記録する', async () => {
@@ -211,7 +218,7 @@ test('先頭の投稿保存が完了してから成功または失敗の履歴�
         steps.push('exclude');
         return [];
       },
-      savePost: async (storeId, post) => {
+      savePosts: async (storeId, [post]) => {
         assert.equal(storeId, id);
         assert.equal(post.internalNo, '123');
         await Promise.resolve();
@@ -239,7 +246,7 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
     .join('');
   const startedAt = new Date('2026-12-13T10:00:00Z');
   t.mock.timers.enable({ apis: ['Date'], now: startedAt });
-  const savePost = t.mock.fn(async () => {});
+  const savePosts = t.mock.fn(async () => {});
   await analyzeBbs(id, {
     findStore: async () => store,
     accessBbs: async () => {
@@ -247,22 +254,24 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
       return html;
     },
     findExcluded: async () => ['店長', 'スタッフ'],
-    savePost,
+    savePosts,
     saveResult: async () => {},
   });
   assert.deepEqual(
-    savePost.mock.calls.map(call => call.arguments),
+    savePosts.mock.calls.map(call => call.arguments),
     [
       [
         id,
-        {
-          internalNo: '4',
-          authorName: '山田',
-          authorType: 'OTHER',
-          postedAt: null,
-          title: '予定',
-          content: '行きます',
-        },
+        [
+          {
+            internalNo: '4',
+            authorName: '山田',
+            authorType: 'OTHER',
+            postedAt: null,
+            title: '予定',
+            content: '行きます',
+          },
+        ],
         startedAt,
       ],
     ],
@@ -271,18 +280,40 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
 
 test('HIDE_OUT_TEN は空配列なら成功、不正なJSONなら失敗を記録し、投稿は保存しない', async t => {
   const identifier = 'HIDE_OUT_TEN';
-  const savePost = t.mock.fn(async () => {});
+  const savePosts = t.mock.fn(async () => {});
   const saveResult = t.mock.fn(async () => {});
-  const options = { findStore: async () => ({ ...store, identifier }), savePost, saveResult };
+  const options = { findStore: async () => ({ ...store, identifier }), savePosts, saveResult };
   const empty = '{"posts":[]}';
   assert.equal(await analyzeBbs(id, { ...options, accessBbs: async () => empty }), empty);
   await assert.rejects(analyzeBbs(id, { ...options, accessBbs: async () => '{' }), SyntaxError);
-  assert.equal(savePost.mock.callCount(), 0);
+  assert.equal(savePosts.mock.callCount(), 0);
   assert.deepEqual(
     saveResult.mock.calls.map(call => call.arguments),
     [
       [id, 'SUCCESS', identifier],
       [id, 'ERROR', identifier],
     ],
+  );
+});
+
+test('HIDE_OUT_TEN は後続の投稿が不正なら先頭の投稿も保存せず失敗を記録する', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const post = { nickname: '投稿者', number: 42, title: '題', message: '本文' };
+  const savePosts = t.mock.fn(async () => {});
+  const saveResult = t.mock.fn(async () => {});
+  await assert.rejects(
+    analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier }),
+      accessBbs: async () => JSON.stringify({ posts: [post, { ...post, number: null }] }),
+      findExcluded: async () => [],
+      savePosts,
+      saveResult,
+    }),
+    /掲示板内番号/,
+  );
+  assert.equal(savePosts.mock.callCount(), 0);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments),
+    [[id, 'ERROR', identifier]],
   );
 });

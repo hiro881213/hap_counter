@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { parseHideOutTen } from './hide-out-ten.ts';
 
 const post = { nickname: '担当者', title: '題', message: '本文', number: 1 };
-const parse = (fields: object) => parseHideOutTen(JSON.stringify({ posts: [{ ...post, ...fields }] }), []);
+const parse = (fields: object) => parseHideOutTen(JSON.stringify({ posts: [{ ...post, ...fields }] }), [])[0];
 
 test('gender だけで投稿者タイプを判定する', () => {
   for (const [gender, expected] of [
@@ -19,7 +19,7 @@ test('gender だけで投稿者タイプを判定する', () => {
 
 test('16桁の数値を丸めず、文字列の投稿番号も桁数と形式を検証する', () => {
   const json = '{"posts":[{"nickname":"担当者","title":"題","message":"本文","number":9999999999999999}]}';
-  assert.equal(parseHideOutTen(json, [])?.internalNo, '9999999999999999');
+  assert.equal(parseHideOutTen(json, [])[0]?.internalNo, '9999999999999999');
   assert.equal(parse({ number: '0' })?.internalNo, '0');
   for (const number of [-1, 1.5, null, 'No.123', '10000000000000000']) {
     assert.throws(() => parse({ number }), /掲示板内番号/);
@@ -32,8 +32,8 @@ test('日時の時差とミリ秒を保持し、欠落・不明の場合は null
 });
 
 test('空配列と全件除外では投稿を返さない', () => {
-  assert.equal(parseHideOutTen('{"posts":[]}', []), undefined);
-  assert.equal(parseHideOutTen(JSON.stringify({ posts: [post, { nickname: '副店長' }] }), ['担当', '店長']), undefined);
+  assert.deepEqual(parseHideOutTen('{"posts":[]}', []), []);
+  assert.deepEqual(parseHideOutTen(JSON.stringify({ posts: [post, { nickname: '副店長' }] }), ['担当', '店長']), []);
 });
 
 test('不正なレスポンスや必須項目の欠落はエラーにする', () => {

@@ -176,7 +176,7 @@ test(
         assert.notEqual(getDatabase(), db);
         assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
       });
-      await t.test('HIDE_OUT_TEN は除外後の先頭投稿を保存し、強制再実行でも重複登録しない', async t => {
+      await t.test('HIDE_OUT_TEN は除外後の全投稿を保存し、強制再実行でも重複登録しない', async t => {
         const id = randomUUID();
         await client.query(
           `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url)
@@ -200,26 +200,33 @@ test(
         assert.equal(accessBbs.mock.callCount(), 1);
         await analyzeBbs(id, {
           skipRecentSuccess: false,
-          accessBbs: async () => JSON.stringify({ posts: [{ ...post, message: '変更後' }] }),
+          accessBbs: async () =>
+            JSON.stringify({
+              posts: [
+                { ...post, message: '変更後' },
+                { ...post, number: 40 },
+                { ...post, number: 40 },
+              ],
+            }),
         });
         const posts = await client.query(
           `SELECT bbs_internal_no, author_name, title, content, author_type, posted_at, created_at
-           FROM single_bbs_info WHERE bar_id = $1`,
+           FROM single_bbs_info WHERE bar_id = $1 ORDER BY bbs_internal_no DESC`,
           [id],
         );
-        const createdAt = posts.rows[0].created_at;
-        assert.ok(createdAt >= startedAt && createdAt <= new Date());
-        assert.deepEqual(posts.rows, [
-          {
-            bbs_internal_no: '42',
+        for (const row of posts.rows) assert.ok(row.created_at >= startedAt && row.created_at <= new Date());
+        assert.deepEqual(posts.rows[0].created_at, posts.rows[1].created_at);
+        assert.deepEqual(
+          posts.rows.map(({ created_at, ...fields }) => fields),
+          ['42', '41', '40'].map(internalNo => ({
+            bbs_internal_no: internalNo,
             author_name: post.nickname,
             title: post.title,
             content: post.message,
             author_type: 'WOMAN',
             posted_at: new Date(post.createdAt),
-            created_at: createdAt,
-          },
-        ]);
+          })),
+        );
         const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
         assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);
       });
