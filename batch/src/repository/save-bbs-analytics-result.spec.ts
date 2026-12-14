@@ -176,6 +176,17 @@ test(
         assert.notEqual(getDatabase(), db);
         assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
       });
+      await t.test('HIDE_OUT_TEN の掲示板取得結果を履歴に登録する', async () => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url)
+           VALUES ($1, '取得のみ', 'HIDE_OUT_TEN', 'https://example.org/bbs')`,
+          [id],
+        );
+        await analyzeBbs(id, { accessBbs: async () => '<p>掲示板</p>' });
+        const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
+        assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

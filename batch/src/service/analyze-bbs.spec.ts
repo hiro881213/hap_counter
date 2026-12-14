@@ -32,6 +32,39 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
+test('HIDE_OUT_TEN は投稿を解析せずアクセス結果だけを保存する', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const html = '<p>掲示板</p>';
+  const findExcluded = t.mock.fn(async () => []);
+  const savePost = t.mock.fn(async () => {});
+  const saveResult = t.mock.fn(async () => {});
+  const options = { findStore: async () => ({ ...store, identifier }), findExcluded, savePost, saveResult };
+  const accessBbs = t.mock.fn(async () => html);
+  assert.equal(await analyzeBbs(id, { ...options, accessBbs }), html);
+  assert.deepEqual(
+    accessBbs.mock.calls.map(c => c.arguments),
+    [[hpBbsUrl]],
+  );
+  await assert.rejects(
+    analyzeBbs(id, {
+      ...options,
+      accessBbs: async () => {
+        throw new Error('HTTP 503');
+      },
+    }),
+    /HTTP 503/,
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [
+      [id, 'SUCCESS', identifier],
+      [id, 'ERROR', identifier],
+    ],
+  );
+  assert.equal(findExcluded.mock.callCount(), 0);
+  assert.equal(savePost.mock.callCount(), 0);
+});
+
 test('対象外の識別子・存在しない店舗はアクセスも保存もしない', async t => {
   const accessBbs = t.mock.fn(async () => '');
   const saveResult = t.mock.fn(async () => {});

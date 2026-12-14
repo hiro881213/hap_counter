@@ -44,7 +44,7 @@ Docker Compose では管理画面のプロキシ経由で接続します。
 
 既定では成功・失敗を問わず、同じ店舗の直近の実行から3分未満ならスキップします。実行履歴がない場合と3分以上経過した場合は実行します。フラグ名は従来のままです。待たずに再実行するには、CLI の店舗IDの後に `--skip-recent-success=false` を指定します。バッチ API の `POST /batch-api/analyze-bbs` では JSON の `storeId` と一緒に `"skipRecentSuccess": false` を送ります。
 
-店舗別の解析処理は `src/analyzer/analyzer-registry.ts` に登録します。現在は `RED_DRAGON_HONTEN` の HTTP(S) URL が対象です。未対応の識別子は処理しません。取得した HTML は `cheerio/slim` 経由で htmlparser2 に渡し、空白やコメントだけの場合は失敗とします。管理画面には解析前の HTML を返します。
+店舗別の解析処理は `src/analyzer/analyzer-registry.ts` に登録します。`RED_DRAGON_HONTEN` と `HIDE_OUT_TEN` の HTTP(S) URL が対象です。未対応の識別子は処理しません。`HIDE_OUT_TEN` はアクセス結果だけを `bbs_analytics_result` に保存し、投稿を解析しません。`RED_DRAGON_HONTEN` で取得した HTML は `cheerio/slim` 経由で htmlparser2 に渡し、空白やコメントだけの場合は失敗とします。管理画面には解析前の HTML を返します。
 
 解析直前に対象店舗の除外投稿者名を取得します。`div.art` を表示順に調べ、投稿者名に除外名を含まない最初の1件だけを履歴更新前に `single_bbs_info` に保存します。店舗と掲示板内番号が登録済みなら上書きせず終了します。全件除外の場合も投稿は保存しません。来店情報の登録はまだ行いません。
 

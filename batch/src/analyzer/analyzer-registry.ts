@@ -4,10 +4,11 @@ import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   supports: (url: URL) => boolean;
-  parse: (html: string, excludedAuthors: readonly string[]) => BbsPost | undefined;
+  parse?: (html: string, excludedAuthors: readonly string[]) => BbsPost | undefined;
 }
 
 const analyzers = new Map<string, readonly BbsAnalyzer[]>([
+  ['HIDE_OUT_TEN', [{ supports: isHttpUrl }]],
   ['RED_DRAGON_HONTEN', [{ supports: isHttpUrl, parse: parseRedDragonHonten }]],
 ]);
 
