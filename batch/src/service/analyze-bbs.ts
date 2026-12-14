@@ -1,5 +1,5 @@
 import { resolveAnalyzer } from '../analyzer/analyzer-registry.ts';
-import { findExcludedAuthors, saveBbsPost } from '../repository/bbs-post-repository.ts';
+import { findExcludedAuthors, saveBbsPosts } from '../repository/bbs-post-repository.ts';
 import { findAnalysisStore } from '../repository/store-repository.ts';
 import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
@@ -9,7 +9,7 @@ interface AnalyzeBbsOptions {
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
   findExcluded?: typeof findExcludedAuthors;
-  savePost?: typeof saveBbsPost;
+  savePosts?: typeof saveBbsPosts;
   saveResult?: typeof saveBbsAnalyticsResult;
 }
 
@@ -20,7 +20,7 @@ export async function analyzeBbs(
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
     findExcluded = findExcludedAuthors,
-    savePost = saveBbsPost,
+    savePosts = saveBbsPosts,
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
 ): Promise<string | undefined> {
@@ -39,9 +39,8 @@ export async function analyzeBbs(
     if (!analyzer) return;
     html = await accessBbs(analyzer.requestUrl);
     const excludedAuthors = await findExcluded(id);
-    for (const post of analyzer.parse(html, excludedAuthors)) {
-      await savePost(id, post, executedAt);
-    }
+    const posts = analyzer.parse(html, excludedAuthors);
+    if (posts.length) await savePosts(id, posts, executedAt);
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }

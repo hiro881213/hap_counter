@@ -10,12 +10,15 @@ interface BbsAnalyzer {
 
 const analyzers = new Map<string, BbsAnalyzer>([
   ['HIDE_OUT_TEN', { parse: parseHideOutTen, requestUrl: url => new URL('/bbs-api/posts?page=1', url).href }],
-  ['RED_DRAGON_HONTEN', {
-    parse(html, excludedAuthors) {
-      const post = parseRedDragonHonten(html, excludedAuthors);
-      return post ? [post] : [];
+  [
+    'RED_DRAGON_HONTEN',
+    {
+      parse(html, excludedAuthors) {
+        const post = parseRedDragonHonten(html, excludedAuthors);
+        return post ? [post] : [];
+      },
     },
-  }],
+  ],
 ]);
 
 export function resolveAnalyzer(identifier: string, url: string) {
