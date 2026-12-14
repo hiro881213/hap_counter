@@ -176,6 +176,23 @@ test(
         assert.notEqual(getDatabase(), db);
         assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
       });
+      await t.test('HIDE_OUT_TEN は投稿を保存せず履歴だけを登録し、直後の実行をスキップする', async t => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url)
+           VALUES ($1, '取得のみ', 'HIDE_OUT_TEN', 'https://example.org/bbs')`,
+          [id],
+        );
+        const json = '{"posts":[{"message":"投稿"}]}';
+        const accessBbs = t.mock.fn(async () => json);
+        assert.equal(await analyzeBbs(id, { accessBbs }), json);
+        assert.equal(await analyzeBbs(id, { accessBbs }), undefined);
+        assert.equal(accessBbs.mock.callCount(), 1);
+        const posts = await client.query('SELECT bbs_id FROM single_bbs_info WHERE bar_id = $1', [id]);
+        assert.deepEqual(posts.rows, []);
+        const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
+        assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

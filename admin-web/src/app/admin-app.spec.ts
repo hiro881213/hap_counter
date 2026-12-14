@@ -324,6 +324,36 @@ describe('AdminAppComponent', () => {
     return { fixture, router, http, page, button };
   }
 
+  it('スキップ時は再取得方法を案内し、同じ店舗で取得済みのJSONを維持する', async () => {
+    const stores = [{ id: 'store-a', name: '店舗A' }];
+    const { fixture, http, page, button, router } = await openBbsDetail(stores);
+    const html = '{"posts":[{"message":"取得済み"}]}';
+    for (const skipped of [true, false, true]) {
+      button.click();
+      fixture.detectChanges();
+      const run = http.expectOne('/batch-api/analyze-bbs');
+      if (skipped) run.flush(null, { status: 204, statusText: 'No Content' });
+      else run.flush({ html });
+      postsRequest().flush([]);
+      http.expectOne(happingBarsUrl).flush(stores);
+      fixture.detectChanges();
+      await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
+      const notice = page.querySelector('.analysis-skipped');
+      if (skipped) expect(notice?.textContent).toContain('「3分以内はスキップ」をオフ');
+      else expect(notice).toBeNull();
+    }
+    await expect.poll(() => page.querySelector('.cm-content')?.textContent).toContain('取得済み');
+    expect(page.querySelector('.analysis-skipped')?.textContent).toContain('前回の取得内容');
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-b', name: '店舗B' }]);
+    fixture.detectChanges();
+    loadDetailData('store-b');
+    await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+    expect(page.querySelector('.analysis-skipped')).toBeNull();
+  });
+
   async function saveAuthor() {
     const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     const { page, http, fixture } = detail;
