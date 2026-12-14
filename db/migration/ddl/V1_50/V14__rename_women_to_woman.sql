@@ -1,0 +1,1 @@
+ALTER TYPE bbs_author_type RENAME VALUE 'WOMEN' TO 'WOMAN';

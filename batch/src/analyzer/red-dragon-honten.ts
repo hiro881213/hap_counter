@@ -50,7 +50,7 @@ function parseAuthorType(src: string | undefined): BbsPost['authorType'] {
     case './cmn/face/otoko.gif':
       return 'MAN';
     case './cmn/face/onana.gif':
-      return 'WOMEN';
+      return 'WOMAN';
     default:
       return 'OTHER';
   }

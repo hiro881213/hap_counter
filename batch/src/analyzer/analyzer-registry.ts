@@ -1,14 +1,15 @@
+import { parseHideOutTen } from './hide-out-ten.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   requestUrl?: (url: URL) => string;
-  parse?: (html: string, excludedAuthors: readonly string[]) => BbsPost | undefined;
+  parse: (html: string, excludedAuthors: readonly string[]) => BbsPost | undefined;
 }
 
 const analyzers = new Map<string, BbsAnalyzer>([
-  ['HIDE_OUT_TEN', { requestUrl: url => new URL('/bbs-api/posts?page=1', url).href }],
+  ['HIDE_OUT_TEN', { parse: parseHideOutTen, requestUrl: url => new URL('/bbs-api/posts?page=1', url).href }],
   ['RED_DRAGON_HONTEN', { parse: parseRedDragonHonten }],
 ]);
 
