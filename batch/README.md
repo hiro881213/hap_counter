@@ -46,7 +46,7 @@ Docker Compose では管理画面のプロキシ経由で接続します。
 
 店舗別の解析処理は `src/analyzer/analyzer-registry.ts` に登録します。対応店舗では HTTP(S) の掲示板 URL を検証し、レスポンス取得後に店舗の除外投稿者名を取得します。未対応の識別子は処理しません。
 
-- `HIDE_OUT_TEN` は掲示板 URL と同じオリジンの `/bbs-api/posts?page=1` を取得し、JSON 原文を `html` に入れて返します。`posts` を順に調べ、`nickname` に除外名を含まない最初の1件を履歴更新前に保存します。`createdAt` を投稿日時とし、`gender` の男性・女性・カップルをそれぞれ `MAN`・`WOMAN`・`CAPPLE`、それ以外を `OTHER` とします。
+- `HIDE_OUT_TEN` は掲示板 URL と同じオリジンの `/bbs-api/posts?page=1` を取得し、JSON 原文を `html` に入れて返します。`posts` を順に調べ、`nickname` に除外名を含まない投稿をすべて履歴更新前に保存します。`createdAt` を投稿日時とし、`gender` の男性・女性・カップルをそれぞれ `MAN`・`WOMAN`・`CAPPLE`、それ以外を `OTHER` とします。
 - `RED_DRAGON_HONTEN` は掲示板 URL の HTML 原文を `html` に入れて返します。解析には `cheerio/slim` と htmlparser2 を使い、空白やコメントだけの場合は失敗とします。`div.art` を表示順に調べ、投稿者名に除外名を含まない最初の1件だけを履歴更新前に `single_bbs_info` に保存します。同じ店舗と掲示板内番号の投稿は上書きしません。全件除外の場合も投稿は保存しません。来店情報の登録はまだ行いません。
 
 管理画面の「BBSのHTML」では、整形表示と原文表示を切り替えられます。スキップ時は同じ画面で取得済みの内容を保持します。店舗の切り替えや画面の再読み込みで表示内容はリセットされます。

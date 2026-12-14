@@ -33,7 +33,7 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
-test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の先頭1件を履歴より先に保存する', async t => {
+test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の全投稿を履歴より先に保存する', async t => {
   const identifier = 'HIDE_OUT_TEN';
   const post = {
     nickname: '投稿者',
@@ -43,7 +43,7 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     gender: '女性',
     createdAt: '2026-12-13T22:00:00.437Z',
   };
-  const html = JSON.stringify({ posts: [{ nickname: '本日STAFF担当' }, post, { ...post, number: 41 }] });
+  const html = JSON.stringify({ posts: [{ nickname: '本日STAFF担当' }, post, { nickname: 'STAFF' }, { ...post, number: 41, message: '続き' }] });
   const findExcluded = t.mock.fn(async (storeId: string) => {
     assert.equal(storeId, id);
     assert.equal(accessBbs.mock.callCount(), 1);
@@ -83,7 +83,7 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     ],
   );
   assert.equal(findExcluded.mock.callCount(), 1);
-  assert.equal(savePost.mock.callCount(), 1);
+  assert.equal(savePost.mock.callCount(), 2);
   const [storeId, saved, executedAt] = savePost.mock.calls[0].arguments;
   assert.equal(storeId, id);
   assert.ok(executedAt instanceof Date);
@@ -91,6 +91,7 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     internalNo: '42', authorName: '投稿者', title: '題', content: '投稿',
     authorType: 'WOMAN', postedAt: new Date(post.createdAt),
   });
+  assert.deepEqual(savePost.mock.calls[1].arguments, [id, { ...saved, internalNo: '41', content: '続き' }, executedAt]);
 });
 
 test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する', async t => {
