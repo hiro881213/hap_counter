@@ -151,6 +151,26 @@ describe('AdminAppComponent', () => {
     expect(post.querySelector('b')).toBeNull();
   });
 
+  it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
+    const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
+    postsRequest().flush(
+      ['MAN', 'WOMAN', 'CAPPLE', 'OTHER'].map((authorType, id) => ({
+        id: String(id),
+        internalNo: String(id),
+        authorType,
+        authorName: '投稿者',
+        title: '予定',
+        content: '本文',
+        createdAt: '2026-12-01T15:00:00Z',
+      })),
+    );
+    fixture.detectChanges();
+    const icons = Array.from(page.querySelectorAll('.post-avatar'));
+    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(['男性', '女性', 'カップル', 'その他']);
+    expect(new Set(icons.map(icon => icon.querySelector('path')?.getAttribute('d'))).size).toBe(4);
+  });
+
   it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は一覧を再取得する', async () => {
     const { fixture, page, http } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();

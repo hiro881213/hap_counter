@@ -77,7 +77,7 @@ internal class HappingBarRepository {
     fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
         val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
         val sortTime = Coalesce(postedAt, createdAt)
-        select(postId, internalNo, author, title, content, createdAt, postedAt)
+        select(postId, internalNo, author, authorType, title, content, createdAt, postedAt)
             .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
             .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
             .map { row ->
@@ -85,6 +85,7 @@ internal class HappingBarRepository {
                     id = row[postId],
                     internalNo = row[internalNo].toPlainString(),
                     authorName = row[author],
+                    authorType = row[authorType],
                     title = row[title],
                     content = row[content],
                     createdAt = row[createdAt],

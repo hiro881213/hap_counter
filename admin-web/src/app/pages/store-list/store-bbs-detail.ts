@@ -83,6 +83,13 @@ const loading: StoreBbsDetail = {
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
+  readonly authorLabels = {
+    MAN: '男性',
+    WOMAN: '女性',
+    CAPPLE: 'カップル',
+    OTHER: 'その他',
+  } satisfies Record<BbsPost['authorType'], string>;
+
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly postDate = signal(todayInJapan());
   protected readonly displayedDate = signal<Date | null>(null);

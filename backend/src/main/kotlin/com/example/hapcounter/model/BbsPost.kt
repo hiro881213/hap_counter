@@ -7,6 +7,7 @@ internal data class BbsPost(
     val id: UUID,
     val internalNo: String,
     val authorName: String,
+    val authorType: String,
     val title: String,
     val content: String,
     val createdAt: OffsetDateTime,

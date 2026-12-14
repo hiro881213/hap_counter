@@ -457,13 +457,16 @@ components:
           description: Omit to keep the current URL. Send an empty string to clear it.
     BbsPostInfo:
       type: object
-      required: [id, internalNo, authorName, title, content, createdAt]
+      required: [id, internalNo, authorName, authorType, title, content, createdAt]
       properties:
         id:
           type: string
           format: uuid
         internalNo:
           type: string
+        authorType:
+          type: string
+          enum: [MAN, WOMAN, CAPPLE, OTHER]
         authorName:
           type: string
         title:

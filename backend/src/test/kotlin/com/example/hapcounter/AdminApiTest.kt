@@ -106,8 +106,8 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 sql.executeUpdate("""
                     INSERT INTO single_bbs_info
-                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at)
-                    SELECT gen_random_uuid(), bar, n, '常連', '予定', '行きます',
+                        (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, created_at, posted_at)
+                    SELECT gen_random_uuid(), bar, n, '常連', 'CAPPLE', '予定', '行きます',
                            CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
                            CASE WHEN n <> 1 THEN ts::timestamptz END
                     FROM (VALUES
@@ -128,6 +128,7 @@ class AdminApiTest {
             OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
         )
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["postedAt"] == null)
+        assertEquals("CAPPLE", posts.read<String>("$[0].authorType"))
         assertEquals("常連", posts.read<String>("$[0].authorName"))
         assertEquals("予定", posts.read<String>("$[0].title"))
         assertEquals("行きます", posts.read<String>("$[0].content"))
