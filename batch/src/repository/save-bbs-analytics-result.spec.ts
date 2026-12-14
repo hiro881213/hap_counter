@@ -183,7 +183,7 @@ test(
            VALUES ($1, '取得のみ', 'HIDE_OUT_TEN', 'https://example.org/bbs')`,
           [id],
         );
-        await analyzeBbs(id, { accessBbs: async () => '<p>掲示板</p>' });
+        await analyzeBbs(id, { accessBbs: async () => '{"posts":[]}' });
         const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
         assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);
       });

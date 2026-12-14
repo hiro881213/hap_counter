@@ -39,6 +39,7 @@ interface StoreBbsDetail {
   store: HappingBar | undefined;
   message: string;
   runFailed: boolean;
+  skipped?: boolean;
   loadFailed: boolean;
   html: string;
 }
@@ -154,7 +155,14 @@ export class StoreBbsDetailComponent {
             ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
             : this.loadStore(storeId, action.runFailed, action.html),
         ),
-        scan((previous, next) => (next.loadFailed ? { ...next, store: previous.store } : next), loading),
+        scan(
+          (previous, next) => ({
+            ...next,
+            store: next.loadFailed ? previous.store : next.store,
+            html: next.skipped ? previous.html : next.html,
+          }),
+          loading,
+        ),
         startWith(loading),
         map(detail => ({ ...detail, posts })),
       );
@@ -182,15 +190,16 @@ export class StoreBbsDetailComponent {
     return this.http
       .post<{ html: string } | null>('/batch-api/analyze-bbs', { storeId, skipRecentSuccess }, { timeout: 35_000 })
       .pipe(
-        map(response => ({ runFailed: false, html: response?.html ?? '' })),
+        map(response => ({ runFailed: false, skipped: response === null, html: response?.html ?? '' })),
         catchError(error =>
           of({
             runFailed: true,
+            skipped: false,
             html: typeof error.error?.html === 'string' ? error.error.html : '',
           }),
         ),
         tap(() => this.reloadPosts.next()),
-        switchMap(({ runFailed, html }) => this.loadStore(storeId, runFailed, html)),
+        switchMap(({ runFailed, html, skipped }) => this.loadStore(storeId, runFailed, html, skipped)),
         finalize(() => {
           this.running.set(false);
           dialogRef.close();
@@ -198,8 +207,8 @@ export class StoreBbsDetailComponent {
       );
   }
 
-  private loadStore(storeId: string | null, runFailed: boolean, html: string) {
-    const analysisResult = { runFailed, html };
+  private loadStore(storeId: string | null, runFailed: boolean, html: string, skipped = false) {
+    const analysisResult = { runFailed, html, skipped };
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         ...analysisResult,

@@ -55,6 +55,14 @@
           </div>
         </div>
         <app-excluded-authors [storeId]="store.id" (saveCompleted)="refresh(detail)" />
+        @if (detail.skipped) {
+          <p role="status" class="analysis-skipped">
+            今回は取得をスキップしました。{{ detail.html ? '前回の取得内容を表示しています。' : '' }}
+            @if (skipRecentSuccess.checked) {
+              すぐに取得するには「3分以内はスキップ」をオフにして再実行してください。
+            }
+          </p>
+        }
         @defer (on immediate) {
           <app-bbs-html-viewer [source]="detail.html" />
         } @placeholder {

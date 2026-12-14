@@ -34,7 +34,7 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
 
 test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、投稿は保存しない', async t => {
   const identifier = 'HIDE_OUT_TEN';
-  const html = '<p>掲示板</p>';
+  const html = JSON.stringify({ posts: [{ message: '投稿' }], page: 1, totalPages: 2 });
   const findExcluded = t.mock.fn(async (storeId: string) => {
     assert.equal(storeId, id);
     assert.equal(accessBbs.mock.callCount(), 1);
@@ -48,7 +48,7 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
   assert.equal(await analyzeBbs(id, { ...options, accessBbs }), html);
   assert.deepEqual(
     accessBbs.mock.calls.map(c => c.arguments),
-    [[hpBbsUrl]],
+    [['https://example.org/bbs-api/posts?page=1']],
   );
   await assert.rejects(
     analyzeBbs(id, {

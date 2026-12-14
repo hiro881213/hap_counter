@@ -66,6 +66,13 @@ function indentHtml(source: string): string {
 }
 
 async function formatHtml(source: string): Promise<string> {
+  if (source.trimStart().startsWith('{')) {
+    try {
+      return JSON.stringify(JSON.parse(source), null, 2);
+    } catch {
+      // JSON 以外は従来の HTML 整形を使う。
+    }
+  }
   if (source.length > prettierLimit) return indentHtml(source);
   try {
     return await format(source, {
