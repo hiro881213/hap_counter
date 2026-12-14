@@ -168,7 +168,17 @@ describe('AdminAppComponent', () => {
     );
     fixture.detectChanges();
     const icons = Array.from(page.querySelectorAll('.post-avatar'));
-    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(['男性', '女性', 'カップル', '謎の人']);
+    const labels = ['男性', '女性', 'カップル', '謎の人'];
+    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(labels);
+    const tooltips = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
+      MatTooltipHarness.with({ selector: '.post-avatar' }),
+    );
+    expect(tooltips).toHaveLength(labels.length);
+    for (const [index, tooltip] of tooltips.entries()) {
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe(labels[index]);
+      await tooltip.hide();
+    }
     expect(icons.map(icon => Array.from(icon.querySelectorAll('path'), path => path.getAttribute('d')))).toEqual([
       [mdiFaceMan],
       [mdiFaceWoman],
