@@ -93,31 +93,15 @@
             <div class="post-thread">
               @for (post of list.items; track post.id) {
                 <article class="post">
-                  @let label = authorLabels[post.authorType] ?? authorLabels.OTHER;
-                  <svg class="post-avatar" role="img" [attr.aria-label]="label" [matTooltip]="label"
+                  @let avatar = avatars[post.authorType] ?? avatars.OTHER;
+                  <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
                     [attr.data-type]="post.authorType" viewBox="0 0 40 40" fill="currentColor">
-                    @switch (post.authorType) {
-                      @case ('MAN') {
-                        <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                          <circle cx="16" cy="24" r="8" />
-                          <path d="M22 18 31 9M22 9h9v9" />
-                        </g>
-                      }
-                      @case ('WOMAN') {
-                        <g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-                          <circle cx="20" cy="15" r="8" />
-                          <path d="M20 23v10M15 28h10" />
-                        </g>
-                      }
-                      @case ('CAPPLE') {
-                        <circle cx="12" cy="15" r="5" />
-                        <circle cx="28" cy="15" r="5" />
-                        <path d="M3 31a9 10 0 0 1 17-4 9 10 0 0 1 17 4Z" />
-                      }
-                      @default {
-                        <circle cx="20" cy="15" r="7" />
-                        <path d="M6 38a14 14 0 0 1 28 0v2H6z" />
-                      }
+                    @if (post.authorType === 'CAPPLE') {
+                      <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
+                      <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
+                      <path [attr.d]="avatar.path" transform="translate(13 23) scale(.58)" />
+                    } @else {
+                      <path [attr.d]="avatar.path" transform="translate(3 3) scale(1.42)" />
                     }
                   </svg>
                   <div>

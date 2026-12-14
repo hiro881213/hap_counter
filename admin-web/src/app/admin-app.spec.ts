@@ -1,3 +1,4 @@
+import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman, mdiHeart } from '@mdi/js';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -167,8 +168,13 @@ describe('AdminAppComponent', () => {
     );
     fixture.detectChanges();
     const icons = Array.from(page.querySelectorAll('.post-avatar'));
-    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(['男性', '女性', 'カップル', 'その他']);
-    expect(new Set(icons.map(icon => icon.querySelector('path')?.getAttribute('d'))).size).toBe(4);
+    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(['男性', '女性', 'カップル', '謎の人']);
+    expect(icons.map(icon => Array.from(icon.querySelectorAll('path'), path => path.getAttribute('d')))).toEqual([
+      [mdiFaceMan],
+      [mdiFaceWoman],
+      [mdiFaceMan, mdiFaceWoman, mdiHeart],
+      [mdiAccountQuestion],
+    ]);
   });
 
   it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は一覧を再取得する', async () => {

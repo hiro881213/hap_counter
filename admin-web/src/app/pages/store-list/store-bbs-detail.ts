@@ -12,6 +12,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman, mdiHeart } from '@mdi/js';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Subject,
@@ -83,12 +84,12 @@ const loading: StoreBbsDetail = {
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
-  readonly authorLabels = {
-    MAN: '男性',
-    WOMAN: '女性',
-    CAPPLE: 'カップル',
-    OTHER: 'その他',
-  } satisfies Record<BbsPost['authorType'], string>;
+  protected readonly avatars = {
+    MAN: { label: '男性', path: mdiFaceMan },
+    WOMAN: { label: '女性', path: mdiFaceWoman },
+    CAPPLE: { label: 'カップル', path: mdiHeart },
+    OTHER: { label: '謎の人', path: mdiAccountQuestion },
+  } satisfies Record<BbsPost['authorType'], { label: string; path: string }>;
 
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly postDate = signal(todayInJapan());
