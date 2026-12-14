@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import type { BbsPost } from '../model/bbs-post.ts';
 import { analyzeBbs as runAnalysis } from './analyze-bbs.ts';
 
 const analyzeBbs = (id: string, options: Parameters<typeof runAnalysis>[1]) =>
@@ -32,16 +33,26 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
-test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、投稿は保存しない', async t => {
+test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の先頭1件を履歴より先に保存する', async t => {
   const identifier = 'HIDE_OUT_TEN';
-  const html = ' { "posts": [{ "message": "投稿" }], "page": 1, "totalPages": 2 }\n';
+  const post = {
+    nickname: '投稿者',
+    number: 42,
+    title: '題',
+    message: '投稿',
+    gender: '女性',
+    createdAt: '2026-12-13T22:00:00.437Z',
+  };
+  const html = JSON.stringify({ posts: [{ nickname: '本日STAFF担当' }, post, { ...post, number: 41 }] });
   const findExcluded = t.mock.fn(async (storeId: string) => {
     assert.equal(storeId, id);
     assert.equal(accessBbs.mock.callCount(), 1);
     assert.equal(saveResult.mock.callCount(), 0);
     return ['STAFF'];
   });
-  const savePost = t.mock.fn(async () => {});
+  const savePost = t.mock.fn(async (_id: string, _post: BbsPost, _at: Date) => {
+    assert.equal(saveResult.mock.callCount(), 0);
+  });
   const saveResult = t.mock.fn(async () => {});
   const options = {
     findStore: async () => ({ ...store, identifier, hpBbsUrl: 'https://example.org/path/bbs/?page=5#top' }),
@@ -72,7 +83,14 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
     ],
   );
   assert.equal(findExcluded.mock.callCount(), 1);
-  assert.equal(savePost.mock.callCount(), 0);
+  assert.equal(savePost.mock.callCount(), 1);
+  const [storeId, saved, executedAt] = savePost.mock.calls[0].arguments;
+  assert.equal(storeId, id);
+  assert.ok(executedAt instanceof Date);
+  assert.deepEqual(saved, {
+    internalNo: '42', authorName: '投稿者', title: '題', content: '投稿',
+    authorType: 'WOMAN', postedAt: new Date(post.createdAt),
+  });
 });
 
 test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する', async t => {
@@ -247,6 +265,24 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
         },
         startedAt,
       ],
+    ],
+  );
+});
+
+test('HIDE_OUT_TEN は空配列なら成功、不正なJSONなら失敗を記録し、投稿は保存しない', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const savePost = t.mock.fn(async () => {});
+  const saveResult = t.mock.fn(async () => {});
+  const options = { findStore: async () => ({ ...store, identifier }), savePost, saveResult };
+  const empty = '{"posts":[]}';
+  assert.equal(await analyzeBbs(id, { ...options, accessBbs: async () => empty }), empty);
+  await assert.rejects(analyzeBbs(id, { ...options, accessBbs: async () => '{' }), SyntaxError);
+  assert.equal(savePost.mock.callCount(), 0);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments),
+    [
+      [id, 'SUCCESS', identifier],
+      [id, 'ERROR', identifier],
     ],
   );
 });

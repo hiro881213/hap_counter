@@ -55,7 +55,7 @@ test('投稿内のp配下の顔画像で判定し、投稿者名や他の画像�
   for (const [file, type] of [
     ['capple.gif', 'CAPPLE'],
     ['otoko.gif', 'MAN'],
-    ['onana.gif', 'WOMEN'],
+    ['onana.gif', 'WOMAN'],
     ['other.gif', 'OTHER'],
   ]) {
     const post = html.replace('</strong>\n  <p>', `</strong><p><img src="./cmn/face/${file}">`);
