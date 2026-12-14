@@ -32,10 +32,15 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
-test('HIDE_OUT_TEN は投稿を解析せずアクセス結果だけを保存する', async t => {
+test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、投稿は保存しない', async t => {
   const identifier = 'HIDE_OUT_TEN';
   const html = '<p>掲示板</p>';
-  const findExcluded = t.mock.fn(async () => []);
+  const findExcluded = t.mock.fn(async (storeId: string) => {
+    assert.equal(storeId, id);
+    assert.equal(accessBbs.mock.callCount(), 1);
+    assert.equal(saveResult.mock.callCount(), 0);
+    return ['STAFF'];
+  });
   const savePost = t.mock.fn(async () => {});
   const saveResult = t.mock.fn(async () => {});
   const options = { findStore: async () => ({ ...store, identifier }), findExcluded, savePost, saveResult };
@@ -61,7 +66,7 @@ test('HIDE_OUT_TEN は投稿を解析せずアクセス結果だけを保存す�
       [id, 'ERROR', identifier],
     ],
   );
-  assert.equal(findExcluded.mock.callCount(), 0);
+  assert.equal(findExcluded.mock.callCount(), 1);
   assert.equal(savePost.mock.callCount(), 0);
 });
 

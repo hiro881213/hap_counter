@@ -38,10 +38,9 @@ export async function analyzeBbs(
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
     html = await accessBbs(url);
-    if (analyzer.parse) {
-      const post = analyzer.parse(html, await findExcluded(id));
-      if (post) await savePost(id, post, executedAt);
-    }
+    const excludedAuthors = await findExcluded(id);
+    const post = analyzer.parse?.(html, excludedAuthors);
+    if (post) await savePost(id, post, executedAt);
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }
