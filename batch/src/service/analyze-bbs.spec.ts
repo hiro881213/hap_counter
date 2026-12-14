@@ -34,7 +34,7 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
 
 test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、投稿は保存しない', async t => {
   const identifier = 'HIDE_OUT_TEN';
-  const html = JSON.stringify({ posts: [{ message: '投稿' }], page: 1, totalPages: 2 });
+  const html = ' { "posts": [{ "message": "投稿" }], "page": 1, "totalPages": 2 }\n';
   const findExcluded = t.mock.fn(async (storeId: string) => {
     assert.equal(storeId, id);
     assert.equal(accessBbs.mock.callCount(), 1);
@@ -43,7 +43,12 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
   });
   const savePost = t.mock.fn(async () => {});
   const saveResult = t.mock.fn(async () => {});
-  const options = { findStore: async () => ({ ...store, identifier }), findExcluded, savePost, saveResult };
+  const options = {
+    findStore: async () => ({ ...store, identifier, hpBbsUrl: 'https://example.org/path/bbs/?page=5#top' }),
+    findExcluded,
+    savePost,
+    saveResult,
+  };
   const accessBbs = t.mock.fn(async () => html);
   assert.equal(await analyzeBbs(id, { ...options, accessBbs }), html);
   assert.deepEqual(
@@ -68,6 +73,21 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
   );
   assert.equal(findExcluded.mock.callCount(), 1);
   assert.equal(savePost.mock.callCount(), 0);
+});
+
+test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const accessBbs = t.mock.fn(async () => '');
+  for (const hpBbsUrl of [null, 'file:///bbs', 'https://user@example.org/bbs']) {
+    const saveResult = t.mock.fn(async () => {});
+    const findStore = async () => ({ ...store, identifier, hpBbsUrl });
+    await assert.rejects(analyzeBbs(id, { findStore, accessBbs, saveResult }), /掲示板URL/);
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, 'ERROR', identifier]],
+    );
+  }
+  assert.equal(accessBbs.mock.callCount(), 0);
 });
 
 test('対象外の識別子・存在しない店舗はアクセスも保存もしない', async t => {

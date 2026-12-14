@@ -31,17 +31,21 @@ import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
 
-type DetailAction =
-  | { type: 'refresh'; runFailed: boolean; html: string }
-  | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
+interface AnalysisResult {
+  runFailed: boolean;
+  skipped: boolean;
+  html: string;
+}
 
-interface StoreBbsDetail {
+const initialAnalysis: AnalysisResult = { runFailed: false, skipped: false, html: '' };
+
+type DetailAction =
+  { type: 'refresh'; result: AnalysisResult } | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
+
+interface StoreBbsDetail extends AnalysisResult {
   store: HappingBar | undefined;
   message: string;
-  runFailed: boolean;
-  skipped?: boolean;
   loadFailed: boolean;
-  html: string;
 }
 
 function todayInJapan(): Date {
@@ -52,9 +56,8 @@ function todayInJapan(): Date {
 const loading: StoreBbsDetail = {
   store: undefined,
   message: '店舗情報を読み込んでいます。',
-  runFailed: false,
+  ...initialAnalysis,
   loadFailed: false,
-  html: '',
 };
 
 @Component({
@@ -148,12 +151,12 @@ export class StoreBbsDetailComponent {
       this.displayedDate.set(null);
       const posts = this.loadPosts(storeId, initialDate);
       return this.actions.pipe(
-        startWith({ type: 'refresh', runFailed: false, html: '' } as const),
+        startWith({ type: 'refresh', result: initialAnalysis } as const),
         filter(() => !this.running()),
         switchMap(action =>
           action.type === 'analyze'
             ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
-            : this.loadStore(storeId, action.runFailed, action.html),
+            : this.loadStore(storeId, action.result),
         ),
         scan(
           (previous, next) => ({
@@ -170,7 +173,7 @@ export class StoreBbsDetailComponent {
   );
 
   protected refresh({ runFailed, html }: StoreBbsDetail): void {
-    this.actions.next({ type: 'refresh', runFailed, html });
+    this.actions.next({ type: 'refresh', result: { runFailed, html, skipped: false } });
   }
 
   protected runManually(storeName: string, skipRecentSuccess: boolean): void {
@@ -199,7 +202,7 @@ export class StoreBbsDetailComponent {
           }),
         ),
         tap(() => this.reloadPosts.next()),
-        switchMap(({ runFailed, html, skipped }) => this.loadStore(storeId, runFailed, html, skipped)),
+        switchMap(result => this.loadStore(storeId, result)),
         finalize(() => {
           this.running.set(false);
           dialogRef.close();
@@ -207,8 +210,7 @@ export class StoreBbsDetailComponent {
       );
   }
 
-  private loadStore(storeId: string | null, runFailed: boolean, html: string, skipped = false) {
-    const analysisResult = { runFailed, html, skipped };
+  private loadStore(storeId: string | null, analysisResult: AnalysisResult) {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
       map((stores): StoreBbsDetail => ({
         ...analysisResult,

@@ -326,7 +326,7 @@ describe('AdminAppComponent', () => {
 
   it('スキップ時は再取得方法を案内し、同じ店舗で取得済みのJSONを維持する', async () => {
     const stores = [{ id: 'store-a', name: '店舗A' }];
-    const { fixture, http, page, button } = await openBbsDetail(stores);
+    const { fixture, http, page, button, router } = await openBbsDetail(stores);
     const html = '{"posts":[{"message":"取得済み"}]}';
     for (const skipped of [true, false, true]) {
       button.click();
@@ -344,6 +344,14 @@ describe('AdminAppComponent', () => {
     }
     await expect.poll(() => page.querySelector('.cm-content')?.textContent).toContain('取得済み');
     expect(page.querySelector('.analysis-skipped')?.textContent).toContain('前回の取得内容');
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-b', name: '店舗B' }]);
+    fixture.detectChanges();
+    loadDetailData('store-b');
+    await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+    expect(page.querySelector('.analysis-skipped')).toBeNull();
   });
 
   async function saveAuthor() {
