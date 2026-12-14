@@ -290,6 +290,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             internalNo: string;
+            /** @enum {string} */
+            authorType: "MAN" | "WOMAN" | "CAPPLE" | "OTHER";
             authorName: string;
             title: string;
             content: string;

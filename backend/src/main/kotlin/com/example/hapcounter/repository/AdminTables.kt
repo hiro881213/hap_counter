@@ -33,14 +33,14 @@ internal object Locations : Table("location_master") {
 internal object AnalyticsResults : Table("bbs_analytics_result") {
     val id = javaUUID("id")
     val storeId = javaUUID("bar_id")
-    val status = registerColumn("result_status", AnalyticsStatusColumnType())
+    val status = registerColumn("result_status", PostgresEnumColumnType("bbs_analytics_result_status"))
     val executedAt = timestampWithTimeZone("last_executed_at").nullable()
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
     override val primaryKey = PrimaryKey(id)
 }
 
-private class AnalyticsStatusColumnType : ColumnType<String>() {
-    override fun sqlType(): String = "bbs_analytics_result_status"
+private class PostgresEnumColumnType(private val typeName: String) : ColumnType<String>() {
+    override fun sqlType(): String = typeName
 
     override fun valueFromDB(value: Any): String = value.toString()
 
@@ -64,4 +64,5 @@ internal object BbsPosts : Table("single_bbs_info") {
     val postedAt = timestampWithTimeZone("posted_at").nullable()
     val storeId = javaUUID("bar_id")
     val author = varchar("author_name", 32)
+    val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
 }

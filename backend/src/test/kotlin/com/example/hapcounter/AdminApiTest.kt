@@ -128,6 +128,7 @@ class AdminApiTest {
             OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
         )
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["postedAt"] == null)
+        assertEquals("OTHER", posts.read<String>("$[0].authorType"))
         assertEquals("常連", posts.read<String>("$[0].authorName"))
         assertEquals("予定", posts.read<String>("$[0].title"))
         assertEquals("行きます", posts.read<String>("$[0].content"))
@@ -140,6 +141,25 @@ class AdminApiTest {
         assertEquals("[]", empty.contentAsString)
         mvc.perform(get("$stores/$id/posts?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/posts?date=2026-12-02")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `post list returns each stored author type for the same author name`() {
+        val id = createStore("店舗A").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, posted_at)
+                    SELECT gen_random_uuid(), '$id', n, '投稿者', kind, '', '', '2026-12-02 12:00+09'
+                    FROM unnest(enum_range(NULL::bbs_author_type)) WITH ORDINALITY AS types(kind, n)
+                """.trimIndent())
+            }
+        }
+        val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
+            .andExpect(status().isOk).andReturn().response
+        val posts = JsonPath.parse(response.contentAsString)
+        assertEquals(listOf("OTHER", "CAPPLE", "WOMAN", "MAN"), posts.read<List<String>>("$[*].authorType"))
     }
 
     @Test

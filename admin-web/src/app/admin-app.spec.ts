@@ -1,3 +1,4 @@
+import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman, mdiHeart } from '@mdi/js';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -149,6 +150,41 @@ describe('AdminAppComponent', () => {
     expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
     expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
+  });
+
+  it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
+    const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
+    postsRequest().flush(
+      ['MAN', 'WOMAN', 'CAPPLE', 'OTHER'].map((authorType, id) => ({
+        id: String(id),
+        internalNo: String(id),
+        authorType,
+        authorName: '投稿者',
+        title: '予定',
+        content: '本文',
+        createdAt: '2026-12-01T15:00:00Z',
+      })),
+    );
+    fixture.detectChanges();
+    const icons = Array.from(page.querySelectorAll('.post-avatar'));
+    const labels = ['男性', '女性', 'カップル', '謎の人'];
+    expect(icons.map(icon => icon.getAttribute('aria-label'))).toEqual(labels);
+    const tooltips = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
+      MatTooltipHarness.with({ selector: '.post-avatar' }),
+    );
+    expect(tooltips).toHaveLength(labels.length);
+    for (const [index, tooltip] of tooltips.entries()) {
+      await tooltip.show();
+      expect(await tooltip.getTooltipText()).toBe(labels[index]);
+      await tooltip.hide();
+    }
+    expect(icons.map(icon => Array.from(icon.querySelectorAll('path'), path => path.getAttribute('d')))).toEqual([
+      [mdiFaceMan],
+      [mdiFaceWoman],
+      [mdiFaceMan, mdiFaceWoman, mdiHeart],
+      [mdiAccountQuestion],
+    ]);
   });
 
   it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は一覧を再取得する', async () => {

@@ -31,6 +31,7 @@ internal class AdminHappingBarController(
     override fun listBbsPosts(id: UUID, date: LocalDate): ResponseEntity<List<BbsPostInfo>> =
         ResponseEntity.ok(service.posts(id, date).map {
             BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
+                .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
         })
 
