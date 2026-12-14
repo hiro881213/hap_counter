@@ -176,21 +176,49 @@ test(
         assert.notEqual(getDatabase(), db);
         assert.equal((await findAnalysisStore(storeId))?.recentlyExecuted, true);
       });
-      await t.test('HIDE_OUT_TEN は投稿と履歴を登録し、直後の実行をスキップする', async t => {
+      await t.test('HIDE_OUT_TEN は除外後の先頭投稿を保存し、強制再実行でも重複登録しない', async t => {
         const id = randomUUID();
         await client.query(
           `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url)
            VALUES ($1, 'JSON店舗', 'HIDE_OUT_TEN', 'https://example.org/bbs')`,
           [id],
         );
-        const json = '{"posts":[{"number":42,"nickname":"テスト","title":"題","message":"投稿","gender":"女性","createdAt":"2026-12-13T22:00:00.437Z"}]}';
+        await client.query("INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES ($1, '店長')", [id]);
+        const post = {
+          number: 42,
+          nickname: 'テスト',
+          title: '題',
+          message: '投稿',
+          gender: '女性',
+          createdAt: '2026-12-13T22:00:00.437Z',
+        };
+        const json = JSON.stringify({ posts: [{ nickname: '副店長' }, post, { ...post, number: 41 }] });
         const accessBbs = t.mock.fn(async () => json);
+        const startedAt = new Date();
         assert.equal(await analyzeBbs(id, { accessBbs }), json);
         assert.equal(await analyzeBbs(id, { accessBbs }), undefined);
         assert.equal(accessBbs.mock.callCount(), 1);
-        const posts = await client.query('SELECT bbs_internal_no, author_type, posted_at FROM single_bbs_info WHERE bar_id = $1', [id]);
+        await analyzeBbs(id, {
+          skipRecentSuccess: false,
+          accessBbs: async () => JSON.stringify({ posts: [{ ...post, message: '変更後' }] }),
+        });
+        const posts = await client.query(
+          `SELECT bbs_internal_no, author_name, title, content, author_type, posted_at, created_at
+           FROM single_bbs_info WHERE bar_id = $1`,
+          [id],
+        );
+        const createdAt = posts.rows[0].created_at;
+        assert.ok(createdAt >= startedAt && createdAt <= new Date());
         assert.deepEqual(posts.rows, [
-          { bbs_internal_no: '42', author_type: 'WOMAN', posted_at: new Date('2026-12-13T22:00:00.437Z') },
+          {
+            bbs_internal_no: '42',
+            author_name: post.nickname,
+            title: post.title,
+            content: post.message,
+            author_type: 'WOMAN',
+            posted_at: new Date(post.createdAt),
+            created_at: createdAt,
+          },
         ]);
         const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
         assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);

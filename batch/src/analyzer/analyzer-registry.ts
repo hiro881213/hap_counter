@@ -1,6 +1,6 @@
-import { parseHideOutTen } from './hide-out-ten.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
+import { parseHideOutTen } from './hide-out-ten.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {

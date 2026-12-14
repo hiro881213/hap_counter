@@ -1,4 +1,5 @@
 import type { BbsPost } from '../model/bbs-post.ts';
+import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost | undefined {
   // 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため原文を使う。
@@ -8,18 +9,17 @@ export function parseHideOutTen(json: string, excludedAuthors: readonly string[]
   if (!Array.isArray(data?.posts)) throw new Error('掲示板の posts が不正です。');
 
   for (const post of data.posts) {
-    const authorName = post?.nickname;
-    if (typeof authorName !== 'string' || !authorName.trim()) throw new Error('掲示板の投稿者名が取得できません。');
-    if (excludedAuthors.some(name => authorName.includes(name))) continue;
+    const authorName = eligibleAuthor(post?.nickname, excludedAuthors);
+    if (!authorName) continue;
 
     const { number, title, message, gender, createdAt } = post;
-    if (typeof number !== 'string' || !/^\d{1,16}$/.test(number)) throw new Error('掲示板内番号が不正です。');
+    const internalNo = parseInternalNo(number);
     if (typeof title !== 'string' || typeof message !== 'string') {
       throw new Error('掲示板のタイトルまたは本文が取得できません。');
     }
     const postedAt = typeof createdAt === 'string' ? new Date(createdAt) : null;
     return {
-      internalNo: number,
+      internalNo,
       authorName,
       authorType: parseGender(gender),
       title,
