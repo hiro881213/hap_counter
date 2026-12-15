@@ -21,7 +21,9 @@ import {
   distinctUntilChanged,
   filter,
   finalize,
+  fromEvent,
   map,
+  merge,
   of,
   scan,
   startWith,
@@ -127,6 +129,20 @@ export class StoreBbsDetailComponent {
         );
       }),
     );
+  }
+
+  protected readonly viewportHeight = merge(fromEvent(window, 'scroll'), fromEvent(window, 'resize')).pipe(
+    startWith(null),
+    map(() => window.innerHeight),
+  );
+
+  protected visibleCenter(thread: HTMLElement, viewportHeight: number | null): number {
+    const { top, bottom } = thread.getBoundingClientRect();
+    const height = viewportHeight ?? window.innerHeight;
+    if (bottom <= 0 || top >= height) return (bottom - top) / 2;
+    const visibleTop = Math.max(0, top);
+    const visibleBottom = Math.min(height, bottom);
+    return (visibleTop + visibleBottom) / 2 - top;
   }
 
   protected deletePost(storeId: string, post: BbsPost): void {

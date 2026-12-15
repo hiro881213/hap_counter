@@ -91,9 +91,10 @@
             @if (deleteState() === 'failed') {
               <p role="alert">投稿を削除できませんでした。「表示」で一覧を更新してから再度お試しください。</p>
             }
-            <div class="post-thread">
+            <div #thread class="post-thread">
               @if (!running() && deleteState() === 'deleting') {
-                <mat-spinner class="post-progress" [diameter]="48" aria-label="投稿を削除中" />
+                <mat-spinner class="post-progress" [diameter]="48" aria-label="投稿を削除中"
+                  [style.top.px]="visibleCenter(thread, viewportHeight | async)" />
               }
               @for (post of list.items; track post.id) {
                 <article class="post">

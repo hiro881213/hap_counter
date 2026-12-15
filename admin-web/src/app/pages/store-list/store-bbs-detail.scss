@@ -331,7 +331,11 @@ h3 {
 
   .post-progress {
     position: absolute;
-    inset: 0;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(30 58 95 / 20%);
     z-index: 1;
     pointer-events: none;
   }

@@ -9,7 +9,7 @@ import { MatMenuHarness } from '@angular/material/menu/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
 import { happingBarsUrl, type HappingBar } from './pages/store-list/store-record';
@@ -213,7 +213,16 @@ describe('AdminAppComponent', () => {
     await respond('キャンセル');
     http.expectNone(url);
     await respond('OK');
-    const progress = () => page.querySelector('.post-thread mat-spinner');
+    const progress = () => page.querySelector<HTMLElement>('.post-thread mat-spinner');
+    const thread = page.querySelector<HTMLElement>('.post-thread')!;
+    const bounds = vi.spyOn(thread, 'getBoundingClientRect');
+    for (const top of [-100, -500]) {
+      bounds.mockReturnValue(new DOMRect(0, top, 400, window.innerHeight + 1000));
+      window.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      expect(progress()?.style.top).toBe(`${window.innerHeight / 2 - top}px`);
+    }
+    bounds.mockRestore();
     expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
     expect(target.disabled).toBe(true);
     expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
