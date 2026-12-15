@@ -118,12 +118,17 @@ export class StoreBbsDetailComponent {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
         const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } });
-        const deletedIds = this.deletedPost.pipe(
-          scan((ids, id) => new Set(ids).add(id), new Set<BbsPost['id']>()),
-          startWith(new Set<BbsPost['id']>()),
+        // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
+        const deletedIds = new Set<BbsPost['id']>();
+        const deletions = this.deletedPost.pipe(
+          tap(id => deletedIds.add(id)),
+          startWith(null),
         );
-        return combineLatest([posts, deletedIds]).pipe(
-          map(([items, ids]) => ({ items: items.filter(post => !ids.has(post.id)), failed: false })),
+        return combineLatest([posts, deletions]).pipe(
+          map(([items]) => ({
+            items: deletedIds.size ? items.filter(post => !deletedIds.has(post.id)) : items,
+            failed: false,
+          })),
           catchError(() => of({ items: [], failed: true })),
           startWith(null),
         );

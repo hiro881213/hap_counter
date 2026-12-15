@@ -84,66 +84,60 @@
           </mat-form-field>
           <button mat-flat-button type="button" (click)="showPosts()">表示</button>
         </div>
-        @if (list) {
-          @if (list.failed) {
-            <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
-          } @else if (list.items.length) {
-            @if (deleteState() === 'failed') {
-              <p role="alert">投稿を削除できませんでした。「表示」で一覧を更新してから再度お試しください。</p>
+        @if (list?.failed) {
+          <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
+        } @else if (list && !list.items.length) {
+          <p class="post-thread" role="status">
+            @if (displayedDate(); as date) {
+              {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+            } @else {
+              表示できる投稿がありません。
             }
-            <div #thread class="post-thread">
-              @if (!running() && deleteState() === 'deleting') {
-                <mat-spinner class="post-progress" [diameter]="48" aria-label="投稿を削除中"
-                  [style.top.px]="visibleCenter(thread, viewportHeight | async)" />
-              }
-              @for (post of list.items; track post.id) {
-                <article class="post">
-                  @let avatar = avatars[post.authorType] ?? avatars.OTHER;
-                  <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
-                    [attr.data-type]="post.authorType" viewBox="0 0 40 40" fill="currentColor">
-                    @if (post.authorType === 'CAPPLE') {
-                      <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
-                      <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
-                      <path [attr.d]="avatar.path" transform="translate(13 23) scale(.58)" />
-                    } @else {
-                      <path [attr.d]="avatar.path" transform="translate(3 3) scale(1.42)" />
-                    }
-                  </svg>
-                  <div>
-                    <div class="post-meta">
-                      <strong>{{ post.authorName }}</strong>
-                      @if (post.postedAt) {
-                        <time [attr.datetime]="post.postedAt">{{ post.postedAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
-                      } @else {
-                        <span>投稿日時不明</span>
-                      }
-                      <span>No.{{ post.internalNo }}</span>
-                    </div>
-                    <div class="post-message">
-                      <div class="post-bubble">
-                        <h4>{{ post.title }}</h4>
-                        <div class="post-content">{{ post.content }}</div>
-                      </div>
-                      <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                        [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                        [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
-                    </div>
-                  </div>
-                </article>
-              }
-            </div>
-          } @else {
-            <p class="post-thread" role="status">
-              @if (displayedDate(); as date) {
-                {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
-              } @else {
-                表示できる投稿がありません。
-              }
-            </p>
+          </p>
+        } @else if (list || !running()) {
+          @if (list && deleteState() === 'failed') {
+            <p role="alert">投稿を削除できませんでした。「表示」で一覧を更新してから再度お試しください。</p>
           }
-        } @else if (!running()) {
-          <div class="post-thread">
-            <mat-spinner [diameter]="48" aria-label="投稿を読み込み中" />
+          <div #thread class="post-thread">
+            @if (!running() && (!list || deleteState() === 'deleting')) {
+              <mat-spinner [diameter]="48" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'"
+                [class.post-progress]="!!list" [style.top.px]="list ? visibleCenter(thread, viewportHeight | async) : null" />
+            }
+            @for (post of list?.items; track post.id) {
+              <article class="post">
+                @let avatar = avatars[post.authorType] ?? avatars.OTHER;
+                <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
+                  [attr.data-type]="post.authorType" viewBox="0 0 40 40" fill="currentColor">
+                  @if (post.authorType === 'CAPPLE') {
+                    <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
+                    <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
+                    <path [attr.d]="avatar.path" transform="translate(13 23) scale(.58)" />
+                  } @else {
+                    <path [attr.d]="avatar.path" transform="translate(3 3) scale(1.42)" />
+                  }
+                </svg>
+                <div>
+                  <div class="post-meta">
+                    <strong>{{ post.authorName }}</strong>
+                    @if (post.postedAt) {
+                      <time [attr.datetime]="post.postedAt">{{ post.postedAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
+                    } @else {
+                      <span>投稿日時不明</span>
+                    }
+                    <span>No.{{ post.internalNo }}</span>
+                  </div>
+                  <div class="post-message">
+                    <div class="post-bubble">
+                      <h4>{{ post.title }}</h4>
+                      <div class="post-content">{{ post.content }}</div>
+                    </div>
+                    <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                      [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                      [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
+                  </div>
+                </div>
+              </article>
+            }
           </div>
         }
       </section>

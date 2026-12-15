@@ -67,6 +67,10 @@ main {
 .analysis-status {
   border-radius: 0.75rem;
   background: #f4f7fb;
+}
+
+.post-list p,
+.analysis-status {
   font-size: var(--font-size-control);
 }
 
@@ -74,7 +78,6 @@ main {
   margin: 1.375rem 0 0;
   padding: 1.5rem 1rem;
   color: #475569;
-  font-size: var(--font-size-control);
   text-align: center;
 }
 

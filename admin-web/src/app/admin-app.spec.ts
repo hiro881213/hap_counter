@@ -187,33 +187,69 @@ describe('AdminAppComponent', () => {
     ]);
   });
 
-  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
-    const { fixture, page, http } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
-    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
-    const request = postsRequest();
-    const post = { title: '予定', content: '本文', authorName: '常連', createdAt: '2026-12-01T15:00:00Z' };
-    const first = { ...post, id: 'post-a', internalNo: '1' };
-    request.flush([first, { ...post, id: 'post-b', internalNo: '2' }]);
+  async function openPostsForDeletion() {
+    const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const { fixture, page, http } = detail;
+    const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
+    show.click();
+    const posts = ['a', 'b'].map((key, index) => ({
+      id: 'post-' + key,
+      internalNo: String(index + 1),
+      authorName: '常連',
+      title: '予定',
+      content: '本文',
+    }));
+    postsRequest().flush(posts);
     fixture.detectChanges();
-    const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
-    const url = `${happingBarsUrl}/store-a/posts/post-b`;
-    async function respond(label: string) {
-      target.click();
+
+    async function respond(label: string, number = 2) {
+      page.querySelector<HTMLButtonElement>(`button[aria-label="投稿No.${number}を削除"]`)!.click();
       await fixture.whenStable();
       const dialog = document.querySelector('[role="dialog"]')!;
-      expect(dialog.textContent).toContain('No.2 常連');
+      expect(dialog.textContent).toContain(`No.${number} 常連`);
       expect(dialog.textContent).toContain('来店情報も削除');
-      http.expectNone(url);
+      http.expectNone(req => req.method === 'DELETE');
       const buttons = Array.from(dialog.querySelectorAll('button'));
       const closed = firstValueFrom(TestBed.inject(MatDialog).afterAllClosed);
       buttons.find(button => button.textContent.trim() === label)!.click();
       await closed;
       fixture.detectChanges();
     }
-    await respond('キャンセル');
-    http.expectNone(url);
-    await respond('OK');
+
+    const url = `${happingBarsUrl}/store-a/posts`;
+    const deletion = (id: string) => http.expectOne({ method: 'DELETE', url: `${url}/${id}` });
     const progress = () => page.querySelector<HTMLElement>('.post-thread > mat-spinner');
+    return { ...detail, show, posts, respond, deletion, progress, url };
+  }
+
+  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
+    const { fixture, page, http, respond, deletion, progress, url } = await openPostsForDeletion();
+    const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
+    await respond('キャンセル');
+    http.expectNone(req => req.method === 'DELETE');
+    await respond('OK');
+    expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
+    expect(target.disabled).toBe(true);
+    expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
+    deletion('post-b').flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    expect(progress()).toBeNull();
+    expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
+    expect(page.querySelectorAll('.post')).toHaveLength(2);
+    expect(target.disabled).toBe(false);
+    await respond('OK');
+    deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
+    http.expectNone(req => req.url === url);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.post')).toHaveLength(1);
+    expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
+    expect(progress()).toBeNull();
+    expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
+  });
+
+  it('削除中はスクロールしても一覧の見えている部分の中央にスピナーを表示する', async () => {
+    const { fixture, page, respond, deletion, progress } = await openPostsForDeletion();
+    await respond('OK');
     const thread = page.querySelector<HTMLElement>('.post-thread')!;
     const bounds = vi.spyOn(thread, 'getBoundingClientRect');
     for (const top of [-100, -500]) {
@@ -222,24 +258,41 @@ describe('AdminAppComponent', () => {
       fixture.detectChanges();
       expect(progress()?.style.top).toBe(`${window.innerHeight / 2 - top}px`);
     }
+    bounds.mockReturnValue(new DOMRect(0, 100, 400, 200));
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(progress()?.style.top).toBe('100px');
     bounds.mockRestore();
-    expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
-    expect(target.disabled).toBe(true);
-    expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
-    http.expectOne({ method: 'DELETE', url }).flush(null, { status: 500, statusText: 'Error' });
+    deletion('post-b').flush(null);
+  });
+
+  it('連続削除で最後の投稿を消すと再取得せず0件を表示し、手動更新で最新の投稿を表示する', async () => {
+    const { fixture, page, respond, deletion, show, posts, progress } = await openPostsForDeletion();
+    await respond('OK');
+    deletion('post-b').flush(null);
+    fixture.detectChanges();
+    await respond('OK', 1);
+    deletion('post-a').flush(null);
     fixture.detectChanges();
     expect(progress()).toBeNull();
-    expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
+    expect(page.querySelector('.post-thread[role="status"]')?.textContent).toContain('表示できる投稿がありません');
+    show.click();
+    postsRequest().flush(posts);
+    fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(2);
-    expect(target.disabled).toBe(false);
+  });
+
+  it('再取得中に削除が完了しても古い応答で投稿が復活しない', async () => {
+    const { fixture, page, respond, deletion, show, posts } = await openPostsForDeletion();
     await respond('OK');
-    http.expectOne({ method: 'DELETE', url }).flush(null, { status: 204, statusText: 'No Content' });
-    http.expectNone(req => req.url === request.request.url);
+    show.click();
+    fixture.detectChanges();
+    const pending = postsRequest();
+    deletion('post-b').flush(null);
+    pending.flush(posts);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(1);
     expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
-    expect(progress()).toBeNull();
-    expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
   });
 
   it('投稿の取得失敗と0件を区別し、表示ボタンで再試行できる', async () => {
@@ -255,7 +308,9 @@ describe('AdminAppComponent', () => {
     postsRequest().flush([]);
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
-    expect(page.querySelector('.post-list .post-thread[role="status"]')?.textContent).toContain('表示できる投稿がありません');
+    expect(page.querySelector('.post-list .post-thread[role="status"]')?.textContent).toContain(
+      '表示できる投稿がありません',
+    );
   });
 
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
