@@ -121,7 +121,7 @@
                     [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
                     [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
                 </div>
-                <div>
+                <div class="post-body">
                   <div class="post-meta">
                     <strong>{{ post.authorName }}</strong>
                     @if (post.postedAt) {
