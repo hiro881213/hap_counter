@@ -373,6 +373,13 @@ h3 {
   }
 }
 
+.post-author-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .post-avatar {
   width: 100%;
   border-radius: 50%;
@@ -416,15 +423,10 @@ h3 {
 
 .visit-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   flex: 0 1 21rem;
   min-width: 0;
-
-  app-visit-counts {
-    grid-column: 1 / -1;
-  }
 }
 
 .visit-date {

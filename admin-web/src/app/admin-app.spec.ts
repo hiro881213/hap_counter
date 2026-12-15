@@ -147,9 +147,8 @@ describe('AdminAppComponent', () => {
     expect(meta.textContent).toContain('No.9999999999999999');
     expect(page.querySelectorAll('.post-meta')[1].textContent).toContain('投稿日時不明');
     expect(page.querySelector('.post-thread')?.textContent).not.toContain('10:00:00');
-    expect(
-      page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + .post-delete + app-visit-counts'),
-    ).toHaveLength(2);
+    expect(page.querySelectorAll('.post-author-actions > .post-avatar + .post-delete')).toHaveLength(2);
+    expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
     const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
     const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
       MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
