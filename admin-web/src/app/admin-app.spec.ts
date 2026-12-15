@@ -255,7 +255,7 @@ describe('AdminAppComponent', () => {
     postsRequest().flush([]);
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
-    expect(page.querySelector('.post-list [role="status"]')?.textContent).toContain('表示できる投稿がありません');
+    expect(page.querySelector('.post-list .post-thread[role="status"]')?.textContent).toContain('表示できる投稿がありません');
   });
 
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {

@@ -63,7 +63,7 @@ main {
   }
 }
 
-.post-list p,
+.post-list p[role='alert'],
 .analysis-status {
   border-radius: 0.75rem;
   background: #f4f7fb;
@@ -74,6 +74,7 @@ main {
   margin: 1.375rem 0 0;
   padding: 1.5rem 1rem;
   color: #475569;
+  font-size: var(--font-size-control);
   text-align: center;
 }
 
@@ -323,7 +324,7 @@ h3 {
   margin-block-start: 1.375rem;
   padding: 1.25rem clamp(0.75rem, 2vw, 1.5rem);
   border-radius: 0.875rem;
-  background: #e5f4cf;
+  background: #edf5e2;
 
   mat-spinner {
     margin: auto;
