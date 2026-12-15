@@ -63,10 +63,14 @@ main {
   }
 }
 
-.post-list p,
+.post-list p[role='alert'],
 .analysis-status {
   border-radius: 0.75rem;
   background: #f4f7fb;
+}
+
+.post-list p,
+.analysis-status {
   font-size: var(--font-size-control);
 }
 
@@ -319,10 +323,37 @@ h3 {
 }
 
 .post-thread {
+  position: relative;
   margin-block-start: 1.375rem;
   padding: 1.25rem clamp(0.75rem, 2vw, 1.5rem);
   border-radius: 0.875rem;
-  background: #e5f4cf;
+  background: #edf5e2;
+
+  &:has(> mat-spinner)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background: rgb(0 0 0 / 30%);
+    pointer-events: none;
+  }
+
+  mat-spinner {
+    position: relative;
+    z-index: 2;
+    margin: auto;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(30 58 95 / 20%);
+    pointer-events: none;
+  }
+
+  .post-progress {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
 }
 
 .post {

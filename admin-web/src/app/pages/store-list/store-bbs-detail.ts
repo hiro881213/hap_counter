@@ -17,10 +17,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Subject,
   catchError,
+  combineLatest,
   distinctUntilChanged,
   filter,
   finalize,
+  fromEvent,
   map,
+  merge,
   of,
   scan,
   startWith,
@@ -102,6 +105,7 @@ export class StoreBbsDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
+  private readonly deletedPost = new Subject<BbsPost['id']>();
 
   private postsUrl(storeId: string | null): string {
     return `${happingBarsUrl}/${storeId}/posts`;
@@ -113,13 +117,37 @@ export class StoreBbsDetailComponent {
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        return this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } }).pipe(
-          map(items => ({ items, failed: false })),
+        const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } });
+        // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
+        const deletedIds = new Set<BbsPost['id']>();
+        const deletions = this.deletedPost.pipe(
+          tap(id => deletedIds.add(id)),
+          startWith(null),
+        );
+        return combineLatest([posts, deletions]).pipe(
+          map(([items]) => ({
+            items: deletedIds.size ? items.filter(post => !deletedIds.has(post.id)) : items,
+            failed: false,
+          })),
           catchError(() => of({ items: [], failed: true })),
           startWith(null),
         );
       }),
     );
+  }
+
+  protected readonly viewportHeight = merge(fromEvent(window, 'scroll'), fromEvent(window, 'resize')).pipe(
+    startWith(null),
+    map(() => window.innerHeight),
+  );
+
+  protected visibleCenter(thread: HTMLElement, viewportHeight: number | null): number {
+    const { top, bottom } = thread.getBoundingClientRect();
+    const height = viewportHeight ?? window.innerHeight;
+    if (bottom <= 0 || top >= height) return (bottom - top) / 2;
+    const visibleTop = Math.max(0, top);
+    const visibleBottom = Math.min(height, bottom);
+    return (visibleTop + visibleBottom) / 2 - top;
   }
 
   protected deletePost(storeId: string, post: BbsPost): void {
@@ -139,7 +167,7 @@ export class StoreBbsDetailComponent {
       .subscribe({
         next: () => {
           this.deleteState.set('idle');
-          this.reloadPosts.next();
+          this.deletedPost.next(post.id);
         },
         error: () => this.deleteState.set('failed'),
       });
