@@ -106,17 +106,22 @@
             @for (post of list?.items; track post.id) {
               <article class="post">
                 @let avatar = avatars[post.authorType] ?? avatars.OTHER;
-                <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
-                  [attr.data-type]="post.authorType" viewBox="0 0 40 40" fill="currentColor">
-                  @if (post.authorType === 'CAPPLE') {
-                    <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
-                    <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
-                    <path [attr.d]="avatar.path" transform="translate(13 23) scale(.58)" />
-                  } @else {
-                    <path [attr.d]="avatar.path" transform="translate(3 3) scale(1.42)" />
-                  }
-                </svg>
-                <div>
+                <div class="post-author-actions">
+                  <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
+                    [attr.data-type]="post.authorType" [style.color]="avatar.color" viewBox="0 0 40 40" fill="currentColor">
+                    @if (post.authorType === 'CAPPLE') {
+                      <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
+                      <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
+                      <path [attr.d]="avatar.path" transform="translate(13 23) scale(.58)" />
+                    } @else {
+                      <path [attr.d]="avatar.path" transform="translate(3 3) scale(1.42)" />
+                    }
+                  </svg>
+                  <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                    [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                    [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
+                </div>
+                <div class="post-body">
                   <div class="post-meta">
                     <strong>{{ post.authorName }}</strong>
                     @if (post.postedAt) {
@@ -131,9 +136,15 @@
                       <h4>{{ post.title }}</h4>
                       <div class="post-content">{{ post.content }}</div>
                     </div>
-                    <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                      [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                      [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
+                    <div class="visit-controls">
+                      <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
+                        <mat-label>来店年月日</mat-label>
+                        <input matInput readonly [matDatepicker]="visitPicker" (click)="visitPicker.open()" />
+                        <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
+                        <mat-datepicker #visitPicker />
+                      </mat-form-field>
+                      <app-visit-counts />
+                    </div>
                   </div>
                 </div>
               </article>

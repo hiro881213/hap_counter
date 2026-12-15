@@ -12,7 +12,6 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman, mdiHeart } from '@mdi/js';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Subject,
@@ -32,6 +31,8 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { postAvatars } from './post-avatars';
+import { VisitCountsComponent } from './visit-counts';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
 
@@ -81,19 +82,14 @@ const loading: StoreBbsDetail = {
     MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
+    VisitCountsComponent,
   ],
   providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
-  protected readonly avatars = {
-    MAN: { label: '男性', path: mdiFaceMan },
-    WOMAN: { label: '女性', path: mdiFaceWoman },
-    CAPPLE: { label: 'カップル', path: mdiHeart },
-    OTHER: { label: '謎の人', path: mdiAccountQuestion },
-  } satisfies Record<BbsPost['authorType'], { label: string; path: string }>;
-
+  protected readonly avatars = postAvatars;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly postDate = signal(todayInJapan());
   protected readonly displayedDate = signal<Date | null>(null);
