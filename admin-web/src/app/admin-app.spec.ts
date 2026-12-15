@@ -156,6 +156,12 @@ describe('AdminAppComponent', () => {
     const { fixture, page, respond, deletion, show, posts } = await openPostList();
     expect(page.querySelectorAll('.post-author-actions > .post-avatar + .post-delete')).toHaveLength(2);
     expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
+    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > app-visit-counts + button');
+    expect(saveButtons).toHaveLength(2);
+    for (const button of saveButtons) {
+      expect(button.textContent?.trim()).toBe('保存');
+      expect(button.disabled).toBe(true);
+    }
     const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
     const [, toggle] = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
       MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
