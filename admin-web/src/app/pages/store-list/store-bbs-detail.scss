@@ -54,7 +54,8 @@ main {
   }
 }
 
-.post-date {
+.post-date,
+.visit-date {
   inline-size: 14rem;
   min-inline-size: 0;
 
@@ -396,6 +397,7 @@ h3 {
 
 .post-message {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin-block-start: 0.25rem;
@@ -412,8 +414,12 @@ h3 {
   }
 }
 
+.visit-date {
+  flex: 0 1 12rem;
+}
+
 .post-bubble {
-  flex: 1;
+  flex: 1 1 14rem;
   position: relative;
   min-width: 0;
   max-width: 32rem;

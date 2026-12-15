@@ -147,6 +147,15 @@ describe('AdminAppComponent', () => {
     expect(meta.textContent).toContain('No.9999999999999999');
     expect(page.querySelectorAll('.post-meta')[1].textContent).toContain('投稿日時不明');
     expect(page.querySelector('.post-thread')?.textContent).not.toContain('10:00:00');
+    expect(page.querySelectorAll('.post-bubble + .post-delete + .visit-date')).toHaveLength(2);
+    const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
+    );
+    await toggle.openCalendar();
+    await (await toggle.getCalendar()).selectCell({ text: '1日' });
+    expect(dates[0].value).toMatch(/\/1$/);
+    expect(dates[1].value).toBe('');
     expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
     expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
