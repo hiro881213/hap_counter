@@ -416,6 +416,8 @@ h3 {
 
 .visit-date {
   flex: 0 1 12rem;
+  border-radius: var(--mat-form-field-outlined-container-shape, 4px);
+  background: #fff;
 }
 
 .post-bubble {
