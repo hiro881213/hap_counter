@@ -73,6 +73,7 @@
       </section>
       <section class="post-list" aria-labelledby="post-list-title">
         <h3 id="post-list-title">投稿内容リスト</h3>
+        @let list = detail.posts | async;
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
             <mat-label>投稿日</mat-label>
@@ -82,8 +83,11 @@
             <mat-datepicker #picker />
           </mat-form-field>
           <button mat-flat-button type="button" (click)="showPosts()">表示</button>
+          @if (!list || deleteState() === 'deleting') {
+            <mat-progress-bar mode="indeterminate" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'" />
+          }
         </div>
-        @if (detail.posts | async; as list) {
+        @if (list) {
           @if (list.failed) {
             <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
           } @else if (list.items.length) {

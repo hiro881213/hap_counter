@@ -9,6 +9,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -17,6 +18,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   Subject,
   catchError,
+  combineLatest,
   distinctUntilChanged,
   filter,
   finalize,
@@ -74,6 +76,7 @@ const loading: StoreBbsDetail = {
     MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
+    MatProgressBarModule,
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatTooltipModule,
@@ -102,6 +105,7 @@ export class StoreBbsDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
+  private readonly deletedPost = new Subject<BbsPost['id']>();
 
   private postsUrl(storeId: string | null): string {
     return `${happingBarsUrl}/${storeId}/posts`;
@@ -113,8 +117,13 @@ export class StoreBbsDetailComponent {
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        return this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } }).pipe(
-          map(items => ({ items, failed: false })),
+        const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } });
+        const deletedIds = this.deletedPost.pipe(
+          scan((ids, id) => new Set(ids).add(id), new Set<BbsPost['id']>()),
+          startWith(new Set<BbsPost['id']>()),
+        );
+        return combineLatest([posts, deletedIds]).pipe(
+          map(([items, ids]) => ({ items: items.filter(post => !ids.has(post.id)), failed: false })),
           catchError(() => of({ items: [], failed: true })),
           startWith(null),
         );
@@ -139,7 +148,7 @@ export class StoreBbsDetailComponent {
       .subscribe({
         next: () => {
           this.deleteState.set('idle');
-          this.reloadPosts.next();
+          this.deletedPost.next(post.id);
         },
         error: () => this.deleteState.set('failed'),
       });

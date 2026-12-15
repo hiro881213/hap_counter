@@ -187,7 +187,7 @@ describe('AdminAppComponent', () => {
     ]);
   });
 
-  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は一覧を再取得する', async () => {
+  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
     const { fixture, page, http } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
     const request = postsRequest();
@@ -213,21 +213,23 @@ describe('AdminAppComponent', () => {
     await respond('キャンセル');
     http.expectNone(url);
     await respond('OK');
+    const progress = () => page.querySelector('.post-list mat-progress-bar');
+    expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
     expect(target.disabled).toBe(true);
     expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
     http.expectOne({ method: 'DELETE', url }).flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
+    expect(progress()).toBeNull();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
     expect(page.querySelectorAll('.post')).toHaveLength(2);
     expect(target.disabled).toBe(false);
     await respond('OK');
     http.expectOne({ method: 'DELETE', url }).flush(null, { status: 204, statusText: 'No Content' });
-    const reload = postsRequest();
-    expect(reload.request.urlWithParams).toBe(request.request.urlWithParams);
-    reload.flush([first]);
+    http.expectNone(req => req.url === request.request.url);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(1);
     expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
+    expect(progress()).toBeNull();
     expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
   });
 
@@ -235,6 +237,8 @@ describe('AdminAppComponent', () => {
     const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
     show.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list mat-progress-bar')?.getAttribute('aria-label')).toBe('投稿を読み込み中');
     postsRequest().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('投稿を取得できませんでした');
