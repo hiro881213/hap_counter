@@ -147,34 +147,57 @@ describe('AdminAppComponent', () => {
     expect(meta.textContent).toContain('No.9999999999999999');
     expect(page.querySelectorAll('.post-meta')[1].textContent).toContain('投稿日時不明');
     expect(page.querySelector('.post-thread')?.textContent).not.toContain('10:00:00');
-    expect(page.querySelectorAll('.post-author-actions > .post-avatar + .post-delete')).toHaveLength(2);
-    expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
-    const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
-    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
-      MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
-    );
-    await toggle.openCalendar();
-    await (await toggle.getCalendar()).selectCell({ text: '1日' });
-    expect(dates[0].value).toMatch(/\/1$/);
-    expect(dates[1].value).toBe('');
     expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
     expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
   });
 
-  it('投稿ごとに男性・女性・不明の人数を独立して増減し、0人で減算を無効にする', async () => {
-    const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
-    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
-    postsRequest().flush([{ id: 'a' }, { id: 'b' }]);
+  it('先頭の投稿を削除しても残った投稿の来店日と人数を保持し、再表示で初期化する', async () => {
+    const { fixture, page, respond, deletion, show, posts } = await openPostList();
+    expect(page.querySelectorAll('.post-author-actions > .post-avatar + .post-delete')).toHaveLength(2);
+    expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
+    const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
+    const [, toggle] = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
+      MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
+    );
+    await toggle.openCalendar();
+    await (await toggle.getCalendar()).selectCell({ text: '1日' });
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    expect(dates[1].value).toMatch(/\/1$/);
+    expect(dates[0].value).toBe('');
+    const selected = dates[1].value;
+    page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')[1].click();
+    await respond('OK', 1);
+    deletion('post-a').flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
+    const date = () => page.querySelector<HTMLInputElement>('.visit-date input')!.value;
+    const women = () => page.querySelector('output[aria-label="女性の人数"]')!.textContent;
+    expect(date()).toBe(selected);
+    expect(women()).toBe('1');
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush(posts.slice(1));
+    fixture.detectChanges();
+    expect(date()).toBe('');
+    expect(women()).toBe('0');
+  });
+
+  it('投稿ごとに男性・女性・不明の人数を独立して増減し、連続操作でも0人を下回らない', async () => {
+    const { fixture, page } = await openPostList();
     const counts = () => Array.from(page.querySelectorAll('app-visit-counts output'), el => el.textContent);
     const first = page.querySelector('app-visit-counts')!;
+    expect(Array.from(first.querySelectorAll('path'), path => path.getAttribute('d'))).toEqual([
+      mdiFaceMan,
+      mdiFaceWoman,
+      mdiAccountQuestion,
+    ]);
     const change = (label: string) => first.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
     const minus = change('男性を1人減らす');
     expect(minus.disabled).toBe(true);
     for (const label of ['男性', '男性', '女性', '不明']) change(label + 'を1人増やす').click();
     fixture.detectChanges();
     expect(counts()).toEqual(['2', '1', '1', '0', '0', '0']);
+    minus.click();
     minus.click();
     minus.click();
     fixture.detectChanges();
@@ -217,7 +240,7 @@ describe('AdminAppComponent', () => {
     ]);
   });
 
-  async function openPostsForDeletion() {
+  async function openPostList() {
     const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     const { fixture, page, http } = detail;
     const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
@@ -235,7 +258,7 @@ describe('AdminAppComponent', () => {
     async function respond(label: string, number = 2) {
       page.querySelector<HTMLButtonElement>(`button[aria-label="投稿No.${number}を削除"]`)!.click();
       await fixture.whenStable();
-      const dialog = document.querySelector('[role="dialog"]')!;
+      const dialog = document.querySelector('app-delete-confirmation-dialog')!;
       expect(dialog.textContent).toContain(`No.${number} 常連`);
       expect(dialog.textContent).toContain('来店情報も削除');
       http.expectNone(req => req.method === 'DELETE');
@@ -253,7 +276,7 @@ describe('AdminAppComponent', () => {
   }
 
   it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
-    const { fixture, page, http, respond, deletion, progress, url } = await openPostsForDeletion();
+    const { fixture, page, http, respond, deletion, progress, url } = await openPostList();
     const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
     await respond('キャンセル');
     http.expectNone(req => req.method === 'DELETE');
@@ -278,7 +301,7 @@ describe('AdminAppComponent', () => {
   });
 
   it('削除中はスクロールしても一覧の見えている部分の中央にスピナーを表示する', async () => {
-    const { fixture, page, respond, deletion, progress } = await openPostsForDeletion();
+    const { fixture, page, respond, deletion, progress } = await openPostList();
     await respond('OK');
     const thread = page.querySelector<HTMLElement>('.post-thread')!;
     const bounds = vi.spyOn(thread, 'getBoundingClientRect');
@@ -297,7 +320,7 @@ describe('AdminAppComponent', () => {
   });
 
   it('連続削除で最後の投稿を消すと再取得せず0件を表示し、手動更新で最新の投稿を表示する', async () => {
-    const { fixture, page, respond, deletion, show, posts, progress } = await openPostsForDeletion();
+    const { fixture, page, respond, deletion, show, posts, progress } = await openPostList();
     await respond('OK');
     deletion('post-b').flush(null);
     fixture.detectChanges();
@@ -313,7 +336,7 @@ describe('AdminAppComponent', () => {
   });
 
   it('再取得中に削除が完了しても古い応答で投稿が復活しない', async () => {
-    const { fixture, page, respond, deletion, show, posts } = await openPostsForDeletion();
+    const { fixture, page, respond, deletion, show, posts } = await openPostList();
     await respond('OK');
     show.click();
     fixture.detectChanges();

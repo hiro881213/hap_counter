@@ -1,6 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, type WritableSignal } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman } from '@mdi/js';
+import { postAvatars } from './post-avatars';
 
 @Component({
   selector: 'app-visit-counts',
@@ -22,16 +22,12 @@ import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman } from '@mdi/js';
           type="button"
           [attr.aria-label]="group.label + 'を1人減らす'"
           [disabled]="group.count() === 0"
-          (click)="group.count.set(group.count() - 1)"
+          (click)="changeCount(group.count, -1)"
         >
           −
         </button>
         <output [attr.aria-label]="group.label + 'の人数'">{{ group.count() }}</output>
-        <button
-          type="button"
-          [attr.aria-label]="group.label + 'を1人増やす'"
-          (click)="group.count.set(group.count() + 1)"
-        >
+        <button type="button" [attr.aria-label]="group.label + 'を1人増やす'" (click)="changeCount(group.count, 1)">
           +
         </button>
       </div>
@@ -40,8 +36,12 @@ import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman } from '@mdi/js';
 })
 export class VisitCountsComponent {
   protected readonly groups = [
-    { label: '男性', path: mdiFaceMan, color: '#32689f', count: signal(0) },
-    { label: '女性', path: mdiFaceWoman, color: '#aa406b', count: signal(0) },
-    { label: '不明', path: mdiAccountQuestion, color: '#626e7a', count: signal(0) },
+    { ...postAvatars.MAN, count: signal(0) },
+    { ...postAvatars.WOMAN, count: signal(0) },
+    { ...postAvatars.OTHER, label: '不明', count: signal(0) },
   ];
+
+  protected changeCount(count: WritableSignal<number>, delta: -1 | 1): void {
+    count.update(value => Math.max(0, value + delta));
+  }
 }

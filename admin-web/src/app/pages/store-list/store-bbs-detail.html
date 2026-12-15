@@ -108,7 +108,7 @@
                 @let avatar = avatars[post.authorType] ?? avatars.OTHER;
                 <div class="post-author-actions">
                   <svg class="post-avatar" role="img" [attr.aria-label]="avatar.label" [matTooltip]="avatar.label"
-                    [attr.data-type]="post.authorType" viewBox="0 0 40 40" fill="currentColor">
+                    [attr.data-type]="post.authorType" [style.color]="avatar.color" viewBox="0 0 40 40" fill="currentColor">
                     @if (post.authorType === 'CAPPLE') {
                       <path [attr.d]="avatars.MAN.path" transform="translate(0 8) scale(.88)" />
                       <path [attr.d]="avatars.WOMAN.path" transform="translate(19 8) scale(.88)" />
