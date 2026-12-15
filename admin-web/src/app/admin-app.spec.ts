@@ -213,7 +213,7 @@ describe('AdminAppComponent', () => {
     await respond('キャンセル');
     http.expectNone(url);
     await respond('OK');
-    const progress = () => page.querySelector<HTMLElement>('.post-thread mat-spinner');
+    const progress = () => page.querySelector<HTMLElement>('.post-thread > mat-spinner');
     const thread = page.querySelector<HTMLElement>('.post-thread')!;
     const bounds = vi.spyOn(thread, 'getBoundingClientRect');
     for (const top of [-100, -500]) {
@@ -247,7 +247,7 @@ describe('AdminAppComponent', () => {
     const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
     show.click();
     fixture.detectChanges();
-    expect(page.querySelector('.post-thread mat-spinner')?.getAttribute('aria-label')).toBe('投稿を読み込み中');
+    expect(page.querySelector('.post-thread > mat-spinner')?.getAttribute('aria-label')).toBe('投稿を読み込み中');
     postsRequest().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('投稿を取得できませんでした');

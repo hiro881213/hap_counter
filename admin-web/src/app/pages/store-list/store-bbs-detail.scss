@@ -326,19 +326,30 @@ h3 {
   border-radius: 0.875rem;
   background: #edf5e2;
 
+  &:has(> mat-spinner)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    background: rgb(0 0 0 / 30%);
+    pointer-events: none;
+  }
+
   mat-spinner {
+    position: relative;
+    z-index: 2;
     margin: auto;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(30 58 95 / 20%);
+    pointer-events: none;
   }
 
   .post-progress {
     position: absolute;
     left: 50%;
     transform: translate(-50%, -50%);
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(30 58 95 / 20%);
-    z-index: 1;
-    pointer-events: none;
   }
 }
 
