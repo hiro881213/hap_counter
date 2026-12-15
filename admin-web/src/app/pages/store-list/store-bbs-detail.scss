@@ -43,15 +43,6 @@ main {
   }
 }
 
-.post-progress {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-
 .post-filter {
   display: flex;
   align-items: center;
@@ -328,10 +319,22 @@ h3 {
 }
 
 .post-thread {
+  position: relative;
   margin-block-start: 1.375rem;
   padding: 1.25rem clamp(0.75rem, 2vw, 1.5rem);
   border-radius: 0.875rem;
   background: #e5f4cf;
+
+  mat-spinner {
+    margin: auto;
+  }
+
+  .post-progress {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
 }
 
 .post {

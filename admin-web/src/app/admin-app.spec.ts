@@ -213,7 +213,7 @@ describe('AdminAppComponent', () => {
     await respond('キャンセル');
     http.expectNone(url);
     await respond('OK');
-    const progress = () => page.querySelector('.post-list mat-spinner');
+    const progress = () => page.querySelector('.post-thread mat-spinner');
     expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
     expect(target.disabled).toBe(true);
     expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
@@ -238,7 +238,7 @@ describe('AdminAppComponent', () => {
     const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
     show.click();
     fixture.detectChanges();
-    expect(page.querySelector('.post-list mat-spinner')?.getAttribute('aria-label')).toBe('投稿を読み込み中');
+    expect(page.querySelector('.post-thread mat-spinner')?.getAttribute('aria-label')).toBe('投稿を読み込み中');
     postsRequest().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('投稿を取得できませんでした');
