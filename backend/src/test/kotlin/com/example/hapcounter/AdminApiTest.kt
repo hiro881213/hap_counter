@@ -195,6 +195,32 @@ class AdminApiTest {
     }
 
     @Test
+    fun `post analysis status defaults to null and accepts only defined values`() {
+        val storeId = UUID.fromString(createStore("店舗A").read<String>("$.id"))
+        val postId = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun checkStatus(query: String, expected: String?) {
+                    sql.executeQuery("$query RETURNING analysis_status").use { rows ->
+                        assertTrue(rows.next())
+                        assertEquals(expected, rows.getString(1))
+                    }
+                }
+                checkStatus("""
+                    INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
+                    VALUES ('$postId', 1, '投稿者', '', '', '$storeId')
+                """.trimIndent(), null)
+                fun update(value: String) = "UPDATE single_bbs_info SET analysis_status = $value WHERE bbs_id = '$postId'"
+                for (status in listOf("ERROR", "AUTO_AI", "MANUAL")) {
+                    checkStatus(update("'$status'"), status)
+                }
+                checkStatus(update("NULL"), null)
+                assertEquals("22P02", assertThrows(SQLException::class.java) { sql.executeUpdate(update("'INVALID'")) }.sqlState)
+            }
+        }
+    }
+
+    @Test
     fun `post numbers are unique within each store`() {
         val first = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val second = UUID.fromString(createStore("店舗B").read<String>("$.id"))

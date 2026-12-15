@@ -14,6 +14,7 @@ interface Database {
     author_name: string;
   };
   single_bbs_info: {
+    analysis_status: 'ERROR' | 'AUTO_AI' | 'MANUAL' | null;
     bbs_id: string;
     bar_id: string;
     bbs_internal_no: string;
