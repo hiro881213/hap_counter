@@ -83,10 +83,12 @@
             <mat-datepicker #picker />
           </mat-form-field>
           <button mat-flat-button type="button" (click)="showPosts()">表示</button>
-          @if (!list || deleteState() === 'deleting') {
-            <mat-progress-bar mode="indeterminate" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'" />
-          }
         </div>
+        @if (!running() && (!list || deleteState() === 'deleting')) {
+          <div class="post-progress">
+            <mat-spinner [diameter]="48" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'" />
+          </div>
+        }
         @if (list) {
           @if (list.failed) {
             <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
