@@ -32,6 +32,7 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { VisitCountsComponent } from './visit-counts';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
 
@@ -81,6 +82,7 @@ const loading: StoreBbsDetail = {
     MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
+    VisitCountsComponent,
   ],
   providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
   styleUrl: './store-bbs-detail.scss',

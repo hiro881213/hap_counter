@@ -147,7 +147,9 @@ describe('AdminAppComponent', () => {
     expect(meta.textContent).toContain('No.9999999999999999');
     expect(page.querySelectorAll('.post-meta')[1].textContent).toContain('投稿日時不明');
     expect(page.querySelector('.post-thread')?.textContent).not.toContain('10:00:00');
-    expect(page.querySelectorAll('.post-bubble + .visit-date + .post-delete')).toHaveLength(2);
+    expect(
+      page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + .post-delete + app-visit-counts'),
+    ).toHaveLength(2);
     const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
     const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
       MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
@@ -159,6 +161,26 @@ describe('AdminAppComponent', () => {
     expect(post.querySelector('.post-bubble h4')?.textContent).toBe('予定');
     expect(post.querySelector('.post-bubble .post-content')?.textContent).toBe('こんにちは\n<b>行きます</b>');
     expect(post.querySelector('b')).toBeNull();
+  });
+
+  it('投稿ごとに男性・女性・不明の人数を独立して増減し、0人で減算を無効にする', async () => {
+    const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
+    postsRequest().flush([{ id: 'a' }, { id: 'b' }]);
+    fixture.detectChanges();
+    const counts = () => Array.from(page.querySelectorAll('app-visit-counts output'), el => el.textContent);
+    const first = page.querySelector('app-visit-counts')!;
+    const change = (label: string) => first.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    const minus = change('男性を1人減らす');
+    expect(minus.disabled).toBe(true);
+    for (const label of ['男性', '男性', '女性', '不明']) change(label + 'を1人増やす').click();
+    fixture.detectChanges();
+    expect(counts()).toEqual(['2', '1', '1', '0', '0', '0']);
+    minus.click();
+    minus.click();
+    fixture.detectChanges();
+    expect(minus.disabled).toBe(true);
+    expect(counts()).toEqual(['0', '1', '1', '0', '0', '0']);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {

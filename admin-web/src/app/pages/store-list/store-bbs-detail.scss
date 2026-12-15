@@ -414,14 +414,27 @@ h3 {
   }
 }
 
+.visit-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 1 21rem;
+  min-width: 0;
+
+  app-visit-counts {
+    grid-column: 1 / -1;
+  }
+}
+
 .visit-date {
-  flex: 0 1 12rem;
+  inline-size: 100%;
   border-radius: var(--mat-form-field-outlined-container-shape, 4px);
   background: #fff;
 }
 
 .post-bubble {
-  flex: 1 1 14rem;
+  flex: 1 1 10rem;
   position: relative;
   min-width: 0;
   max-width: 32rem;
