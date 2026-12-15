@@ -131,15 +131,15 @@
                       <h4>{{ post.title }}</h4>
                       <div class="post-content">{{ post.content }}</div>
                     </div>
-                    <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                      [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                      [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
                     <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
                       <mat-label>来店年月日</mat-label>
                       <input matInput readonly [matDatepicker]="visitPicker" (click)="visitPicker.open()" />
                       <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
                       <mat-datepicker #visitPicker />
                     </mat-form-field>
+                    <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                      [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                      [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
                   </div>
                 </div>
               </article>
