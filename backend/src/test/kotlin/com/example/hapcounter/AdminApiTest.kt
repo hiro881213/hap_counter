@@ -195,6 +195,54 @@ class AdminApiTest {
     }
 
     @Test
+    fun `manual visit saves are scoped to the store and overwrite the existing visit even when the date changes`() {
+        val store = createStore("店舗A").read<String>("$.id")
+        val other = createStore("店舗B").read<String>("$.id")
+        val post = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, posted_at, analysis_status)
+                    VALUES ('$post', 1, '投稿者', '', '', '$store', '2026-12-01 12:00+09', 'AUTO_AI')
+                """.trimIndent())
+                fun save(id: String, day: String, men: Int) = mvc.perform(jsonRequest(
+                    put("$stores/$id/posts/$post/visits"), "visitDate" to day, "maleCount" to men,
+                    "femaleCount" to 2, "unknownGenderCount" to 3,
+                ))
+                fun checkStatus(expected: String) {
+                    sql.executeQuery("SELECT analysis_status FROM single_bbs_info WHERE bbs_id = '$post'").use {
+                        assertTrue(it.next())
+                        assertEquals(expected, it.getString(1))
+                    }
+                }
+                save(other, "2026-12-01", 1).andExpect(status().isNotFound)
+                save(store, "2026-12-01", -1).andExpect(status().isBadRequest)
+                checkStatus("AUTO_AI")
+                save(store, "2026-12-02", 1).andExpect(status().isNoContent)
+                checkStatus("MANUAL")
+                fun visitId() = sql.executeQuery("SELECT id FROM bbs_visit_info WHERE bbs_id = '$post'").use {
+                    assertTrue(it.next())
+                    val id = it.getObject("id")
+                    assertFalse(it.next())
+                    id
+                }
+                val originalId = visitId()
+                save(store, "2026-12-02", 4).andExpect(status().isNoContent)
+                assertEquals(originalId, visitId())
+                save(store, "2026-12-01", 0).andExpect(status().isNoContent)
+                assertEquals(originalId, visitId())
+                val response = mvc.perform(get("$stores/$store/posts?date=2026-12-01"))
+                    .andExpect(status().isOk).andReturn().response
+                val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
+                assertEquals(listOf("2026-12-01"), posts.read<List<String>>("$[0].visits[*].visitDate"))
+                assertEquals(listOf(0), posts.read<List<Int>>("$[0].visits[*].maleCount"))
+                assertEquals(2, posts.read<Int>("$[0].visits[0].femaleCount"))
+                assertEquals(3, posts.read<Int>("$[0].visits[0].unknownGenderCount"))
+            }
+        }
+    }
+
+    @Test
     fun `post analysis status defaults to null and accepts only defined values`() {
         val storeId = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val postId = UUID.randomUUID()

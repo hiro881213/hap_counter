@@ -188,6 +188,75 @@ describe('AdminAppComponent', () => {
     expect(women()).toBe('0');
   });
 
+  it('来店日と人数を投稿ごとに保存し、失敗時の再試行と再表示ができる', async () => {
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const save = page.querySelector<HTMLButtonElement>('.visit-controls > button')!;
+    const [toggle] = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
+      MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
+    );
+    await toggle.openCalendar();
+    await (await toggle.getCalendar()).selectCell({ text: '1日' });
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    const date = () => page.querySelector<HTMLInputElement>('.visit-date input')!.value;
+    const selected = date();
+    const [year, month] = selected.split('/');
+    const visit = {
+      visitDate: year + '-' + month.padStart(2, '0') + '-01',
+      maleCount: 1,
+      femaleCount: 2,
+      unknownGenderCount: 1,
+    };
+    for (const label of ['男性', '女性', '女性', '不明']) {
+      page.querySelector<HTMLButtonElement>(`button[aria-label="${label}を1人増やす"]`)!.click();
+    }
+    fixture.detectChanges();
+    const request = () => http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
+    save.click();
+    fixture.detectChanges();
+    expect(save.disabled).toBe(true);
+    request().flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(page.querySelector('.visit-controls [role="alert"]')).toBeTruthy();
+    save.click();
+    const retry = request();
+    expect(retry.request.body).toEqual(visit);
+    retry.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(page.querySelector('.visit-controls [role="status"]')?.textContent).toContain('保存しました');
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush([{ ...posts[0], visits: [visit] }, posts[1]]);
+    fixture.detectChanges();
+    expect(date()).toBe(selected);
+    expect(Array.from(page.querySelectorAll('app-visit-counts output'), el => el.textContent)).toEqual([
+      '1',
+      '2',
+      '1',
+      '0',
+      '0',
+      '0',
+    ]);
+  });
+
+  it('保存済みの来店日を変更しても人数を保持して上書きする', async () => {
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const visit = { visitDate: '2026-12-01', maleCount: 2, femaleCount: 3, unknownGenderCount: 1 };
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush([{ ...posts[0], visits: [visit] }]);
+    fixture.detectChanges();
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
+    );
+    await toggle.openCalendar();
+    await (await toggle.getCalendar()).selectCell({ text: '2日' });
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    page.querySelector<HTMLButtonElement>('.visit-controls > button')!.click();
+    const update = http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
+    expect(update.request.body).toEqual({ ...visit, visitDate: '2026-12-02' });
+    update.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('投稿ごとに男性・女性・不明の人数を独立して増減し、連続操作でも0人を下回らない', async () => {
     const { fixture, page } = await openPostList();
     const counts = () => Array.from(page.querySelectorAll('app-visit-counts output'), el => el.textContent);

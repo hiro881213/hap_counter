@@ -4,9 +4,11 @@ import com.example.hapcounter.api.AdminHappingBarsApi
 import com.example.hapcounter.api.model.AuthorExclusionRequest
 import com.example.hapcounter.api.model.BbsAuthorOptions
 import com.example.hapcounter.api.model.BbsPostInfo
+import com.example.hapcounter.api.model.BbsVisitInfo
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
+import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.service.HappingBarService
@@ -33,7 +35,21 @@ internal class AdminHappingBarController(
             BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
+                .visits(it.visits.map { visit ->
+                    BbsVisitInfo().visitDate(visit.visitDate).maleCount(visit.maleCount)
+                        .femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
+                })
         })
+
+    override fun saveBbsVisit(id: UUID, postId: UUID, request: BbsVisitInfo): ResponseEntity<Void> {
+        fun count(value: Int?) = value?.takeIf { it >= 0 } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)
+        val visit = BbsVisit(
+            request.visitDate ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST),
+            count(request.maleCount), count(request.femaleCount), count(request.unknownGenderCount),
+        )
+        service.saveVisit(id, postId, visit)
+        return ResponseEntity.noContent().build()
+    }
 
     override fun deleteBbsPost(id: UUID, postId: UUID): ResponseEntity<Void> {
         service.deletePost(id, postId)

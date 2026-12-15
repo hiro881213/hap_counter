@@ -32,6 +32,7 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { postAvatars } from './post-avatars';
+import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
@@ -113,7 +114,9 @@ export class StoreBbsDetailComponent {
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date } });
+        const posts = this.http
+          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date } })
+          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits) }))));
         // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
         const deletedIds = new Set<BbsPost['id']>();
         const deletions = this.deletedPost.pipe(
@@ -144,6 +147,19 @@ export class StoreBbsDetailComponent {
     const visibleTop = Math.max(0, top);
     const visibleBottom = Math.min(height, bottom);
     return (visibleTop + visibleBottom) / 2 - top;
+  }
+
+  protected saveVisit(storeId: string, postId: string, editor: VisitEditor): void {
+    const visit = editor.value();
+    if (!visit || editor.state() === 'saving') return;
+    editor.state.set('saving');
+    this.http
+      .put<void>(`${this.postsUrl(storeId)}/${postId}/visits`, visit)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => editor.markSaved(visit),
+        error: () => editor.state.set('failed'),
+      });
   }
 
   protected deletePost(storeId: string, post: BbsPost): void {

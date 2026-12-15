@@ -3,6 +3,7 @@ package com.example.hapcounter.repository
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.postgresql.util.PGobject
 
@@ -64,5 +65,14 @@ internal object BbsPosts : Table("single_bbs_info") {
     val postedAt = timestampWithTimeZone("posted_at").nullable()
     val storeId = javaUUID("bar_id")
     val author = varchar("author_name", 32)
+    val analysisStatus = registerColumn("analysis_status", PostgresEnumColumnType("bbs_analysis_status")).nullable()
     val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
+}
+
+internal object BbsVisits : Table("bbs_visit_info") {
+    val postId = javaUUID("bbs_id")
+    val visitDate = date("visit_date")
+    val maleCount = integer("male_count")
+    val femaleCount = integer("female_count")
+    val unknownGenderCount = integer("unknown_gender_count")
 }

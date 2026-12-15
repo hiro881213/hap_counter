@@ -1,5 +1,6 @@
 package com.example.hapcounter.service
 
+import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.repository.AdminDatabase
@@ -26,6 +27,12 @@ internal class HappingBarService(
 
     fun posts(id: UUID, date: LocalDate) = withStore(id) {
         stores.posts(id, date)
+    }
+
+    fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {
+        database.transaction {
+            if (!stores.saveVisit(id, postId, visit)) throw AdminNotFound()
+        }
     }
 
     fun deletePost(id: UUID, postId: UUID) {

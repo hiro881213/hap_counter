@@ -1,5 +1,6 @@
-import { Component, signal, type WritableSignal } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import type { VisitEditor } from './visit-editor';
 import { postAvatars } from './post-avatars';
 
 @Component({
@@ -21,13 +22,18 @@ import { postAvatars } from './post-avatars';
         <button
           type="button"
           [attr.aria-label]="group.label + 'を1人減らす'"
-          [disabled]="group.count() === 0"
-          (click)="changeCount(group.count, -1)"
+          [disabled]="editor().state() === 'saving' || editor().counts()[group.key] === 0"
+          (click)="editor().change(group.key, -1)"
         >
           −
         </button>
-        <output [attr.aria-label]="group.label + 'の人数'">{{ group.count() }}</output>
-        <button type="button" [attr.aria-label]="group.label + 'を1人増やす'" (click)="changeCount(group.count, 1)">
+        <output [attr.aria-label]="group.label + 'の人数'">{{ editor().counts()[group.key] }}</output>
+        <button
+          type="button"
+          [attr.aria-label]="group.label + 'を1人増やす'"
+          [disabled]="editor().state() === 'saving'"
+          (click)="editor().change(group.key, 1)"
+        >
           +
         </button>
       </div>
@@ -35,13 +41,10 @@ import { postAvatars } from './post-avatars';
   `,
 })
 export class VisitCountsComponent {
+  readonly editor = input.required<VisitEditor>();
   protected readonly groups = [
-    { ...postAvatars.MAN, count: signal(0) },
-    { ...postAvatars.WOMAN, count: signal(0) },
-    { ...postAvatars.OTHER, label: '不明', count: signal(0) },
-  ];
-
-  protected changeCount(count: WritableSignal<number>, delta: -1 | 1): void {
-    count.update(value => Math.max(0, value + delta));
-  }
+    { ...postAvatars.MAN, key: 'maleCount' },
+    { ...postAvatars.WOMAN, key: 'femaleCount' },
+    { ...postAvatars.OTHER, label: '不明', key: 'unknownGenderCount' },
+  ] as const;
 }

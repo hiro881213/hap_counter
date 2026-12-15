@@ -77,6 +77,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/posts/{postId}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["saveBbsVisit"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/happing-bars/{id}/posts/{postId}": {
         parameters: {
             query?: never;
@@ -286,7 +302,16 @@ export interface components {
             /** @description Omit to keep the current URL. Send an empty string to clear it. */
             hpBbsUrl?: string;
         };
+        BbsVisitInfo: {
+            /** Format: date */
+            visitDate: string;
+            maleCount: number;
+            femaleCount: number;
+            unknownGenderCount: number;
+        };
         BbsPostInfo: {
+            /** @description Visits ordered by descending visit date */
+            visits: components["schemas"]["BbsVisitInfo"][];
             /** Format: uuid */
             id: string;
             internalNo: string;
@@ -510,6 +535,45 @@ export interface operations {
                 };
             };
             /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveBbsVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BbsVisitInfo"];
+            };
+        };
+        responses: {
+            /** @description Update the matching or latest visit, create only for a post without visits, and mark the post MANUAL */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid date or counts */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Post not found for this store */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -2,6 +2,7 @@ package com.example.hapcounter.repository
 
 import com.example.hapcounter.model.BbsAnalyticsStatus
 import com.example.hapcounter.model.BbsPost
+import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import java.time.LocalDate
@@ -18,10 +19,14 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
 
@@ -77,21 +82,57 @@ internal class HappingBarRepository {
     fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
         val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
         val sortTime = Coalesce(postedAt, createdAt)
-        select(postId, internalNo, author, authorType, title, content, createdAt, postedAt)
+        val posts = select(postId, internalNo, author, authorType, title, content, createdAt, postedAt)
             .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
             .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
-            .map { row ->
-                BbsPost(
-                    id = row[postId],
-                    internalNo = row[internalNo].toPlainString(),
-                    authorName = row[author],
-                    authorType = row[authorType],
-                    title = row[title],
-                    content = row[content],
-                    createdAt = row[createdAt],
-                    postedAt = row[postedAt],
-                )
+            .toList()
+        val visits = with(BbsVisits) {
+            selectAll().where { postId inList posts.map { it[BbsPosts.postId] } }
+                .orderBy(visitDate to SortOrder.DESC)
+                .groupBy({ it[postId] }) {
+                    BbsVisit(it[visitDate], it[maleCount], it[femaleCount], it[unknownGenderCount])
+                }
+        }
+        posts.map { row ->
+            BbsPost(
+                id = row[postId],
+                internalNo = row[internalNo].toPlainString(),
+                authorName = row[author],
+                authorType = row[authorType],
+                title = row[title],
+                content = row[content],
+                createdAt = row[createdAt],
+                postedAt = row[postedAt],
+                visits = visits[row[postId]].orEmpty(),
+            )
+        }
+    }
+
+    fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit): Boolean {
+        val updated = BbsPosts.update({ (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId) }) {
+            it[analysisStatus] = "MANUAL"
+        }
+        if (updated == 0) return false
+        // 投稿の更新で行ロックを取得してから、同日の記録、なければ一覧の先頭の記録を更新する。
+        with(BbsVisits) {
+            val dates = select(visitDate).where { BbsVisits.postId eq postId }.map { it[visitDate] }
+            val targetDate = dates.find { it == visit.visitDate } ?: dates.maxOrNull()
+            fun setVisit(statement: UpdateBuilder<*>) {
+                statement[visitDate] = visit.visitDate
+                statement[maleCount] = visit.maleCount
+                statement[femaleCount] = visit.femaleCount
+                statement[unknownGenderCount] = visit.unknownGenderCount
             }
+            if (targetDate == null) {
+                insert {
+                    it[BbsVisits.postId] = postId
+                    setVisit(it)
+                }
+            } else {
+                update({ (BbsVisits.postId eq postId) and (visitDate eq targetDate) }) { setVisit(it) }
+            }
+        }
+        return true
     }
 
     fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {
