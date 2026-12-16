@@ -22,11 +22,10 @@ mat-chip-row {
   min-inline-size: 5rem;
   padding-inline: 0.875rem;
 
-  @include mat.button-overrides((
-    filled-container-color: #0369a1,
-    filled-label-text-color: #fff,
-    filled-container-shape: 0.5rem,
-  ));
+  @container summary (max-width: 20rem) {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
 }
 
 mat-progress-bar,
@@ -40,6 +39,10 @@ mat-progress-bar {
 
 mat-form-field {
   min-inline-size: 0;
+
+  @container summary (max-width: 20rem) {
+    grid-column: 1 / -1;
+  }
 }
 
 mat-hint {

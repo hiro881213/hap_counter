@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { VisitEditor } from './visit-editor';
-import { postAvatars } from './post-avatars';
+import { visitGroups } from './post-avatars';
 
 @Component({
   selector: 'app-visit-counts',
@@ -42,9 +42,5 @@ import { postAvatars } from './post-avatars';
 })
 export class VisitCountsComponent {
   readonly editor = input.required<VisitEditor>();
-  protected readonly groups = [
-    { ...postAvatars.MAN, key: 'maleCount' },
-    { ...postAvatars.WOMAN, key: 'femaleCount' },
-    { ...postAvatars.OTHER, label: '不明', key: 'unknownGenderCount' },
-  ] as const;
+  protected readonly groups = visitGroups;
 }

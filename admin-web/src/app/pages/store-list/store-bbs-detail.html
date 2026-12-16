@@ -74,14 +74,19 @@
         }
       </section>
       <section class="post-list" aria-labelledby="post-list-title">
-        <h3 id="post-list-title">投稿内容リスト</h3>
+        <div class="post-list-header">
+          <h3 id="post-list-title">投稿内容リスト</h3>
+          @if (list && !list.failed) {
+            <span class="post-count">{{ list.items.length }}件</span>
+          }
+        </div>
         @let dateLabel = dateType() === 'VISITED' ? '来店日付' : '投稿日付';
-        <mat-radio-group class="post-date-type" aria-label="検索する日付の種類"
-          [value]="dateType()" (change)="dateType.set($event.value)">
-          <mat-radio-button value="POSTED">投稿日付</mat-radio-button>
-          <mat-radio-button value="VISITED">来店日付</mat-radio-button>
-        </mat-radio-group>
         <div class="post-filter">
+          <mat-radio-group class="post-date-type" aria-label="検索する日付の種類"
+            [value]="dateType()" (change)="dateType.set($event.value)">
+            <mat-radio-button value="POSTED">投稿日付</mat-radio-button>
+            <mat-radio-button value="VISITED">来店日付</mat-radio-button>
+          </mat-radio-group>
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ dateLabel }}</mat-label>
             <input matInput readonly [matDatepicker]="picker" [value]="searchDate()"
@@ -91,6 +96,7 @@
           </mat-form-field>
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
+        <app-visit-summary [summary]="detail.visitSummary | async" />
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
         } @else if (list && !list.items.length) {

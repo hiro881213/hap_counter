@@ -181,6 +181,44 @@ class AdminApiTest {
     }
 
     @Test
+    fun `visit summary totals saved counts for the store and visit date`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, number: Int, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                        VALUES ('$post', '$store', $number, '投稿者', '', '')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+                            VALUES ('$post', $it)
+                        """.trimIndent())
+                    }
+                }
+                insert(id, 1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 9, 9")
+                insert(id, 2, "'2026-12-05', 3, 0, 4")
+                insert(id, 3)
+                insert(other, 4, "'2026-12-05', 7, 7, 7")
+            }
+        }
+        fun counts(date: String): List<Any> {
+            val json = JsonPath.parse(
+                mvc.perform(get("$stores/$id/visit-summary?date=$date"))
+                    .andExpect(status().isOk).andReturn().response.contentAsString,
+            )
+            return listOf("visitDate", "maleCount", "femaleCount", "unknownGenderCount").map { json.read<Any>("$.$it") }
+        }
+        assertEquals(listOf<Any>("2026-12-05", 4, 2, 4), counts("2026-12-05"))
+        assertEquals(listOf<Any>("2026-12-07", 0, 0, 0), counts("2026-12-07"))
+        mvc.perform(get("$stores/$id/visit-summary?date=invalid")).andExpect(status().isBadRequest)
+        mvc.perform(get("$stores/${UUID.randomUUID()}/visit-summary?date=2026-12-05")).andExpect(status().isNotFound)
+    }
+
+    @Test
     fun `post list returns each stored author type for the same author name`() {
         val id = createStore("店舗A").read<String>("$.id")
         dataSource.connection.use { connection ->

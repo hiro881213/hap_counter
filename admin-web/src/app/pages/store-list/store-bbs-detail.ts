@@ -36,8 +36,9 @@ import { Toast } from '../../shared/toast';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
+import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { happingBarsUrl, type BbsPost, type BbsPostDateType, type HappingBar } from './store-record';
+import { happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -88,6 +89,7 @@ const loading: StoreBbsDetail = {
     MatTooltipModule,
     RouterLink,
     VisitCountsComponent,
+    VisitSummaryComponent,
   ],
   providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
   styleUrl: './store-bbs-detail.scss',
@@ -108,6 +110,7 @@ export class StoreBbsDetailComponent {
   private readonly toast = inject(Toast);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
+  private readonly reloadVisitSummary = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
 
   private postsUrl(storeId: string | null): string {
@@ -145,6 +148,22 @@ export class StoreBbsDetailComponent {
     );
   }
 
+  // 検索する日付の種類にかかわらず、表示中の日付を来店日として店舗全体を集計する。
+  private loadVisitSummary(storeId: string | null, initialDate: Date) {
+    return merge(this.reloadPosts, this.reloadVisitSummary).pipe(
+      startWith(undefined),
+      switchMap(() => {
+        const visitDate = formatDate(this.displayed()?.date ?? initialDate, 'yyyy-MM-dd', 'en-US');
+        return this.http
+          .get<BbsVisit>(`${happingBarsUrl}/${storeId}/visit-summary`, { params: { date: visitDate } })
+          .pipe(
+            map((counts): VisitSummary => ({ visitDate, counts })),
+            catchError(() => of<VisitSummary>({ visitDate, counts: null })),
+          );
+      }),
+    );
+  }
+
   protected readonly viewportHeight = merge(fromEvent(window, 'scroll'), fromEvent(window, 'resize')).pipe(
     startWith(null),
     map(() => window.innerHeight),
@@ -169,6 +188,7 @@ export class StoreBbsDetailComponent {
       .subscribe({
         next: () => {
           editor.markSaved(visit);
+          this.reloadVisitSummary.next();
           this.toast.success('保存');
         },
         error: () => {
@@ -196,6 +216,7 @@ export class StoreBbsDetailComponent {
         next: () => {
           this.deleteState.set('idle');
           this.deletedPost.next(post.id);
+          this.reloadVisitSummary.next();
           this.toast.success('削除');
         },
         error: () => {
@@ -219,6 +240,7 @@ export class StoreBbsDetailComponent {
       this.dateType.set('POSTED');
       this.displayed.set(null);
       const posts = this.loadPosts(storeId, initialDate);
+      const visitSummary = this.loadVisitSummary(storeId, initialDate);
       return this.actions.pipe(
         startWith({ type: 'refresh', result: initialAnalysis } as const),
         filter(() => !this.running()),
@@ -236,7 +258,7 @@ export class StoreBbsDetailComponent {
           loading,
         ),
         startWith(loading),
-        map(detail => ({ ...detail, posts })),
+        map(detail => ({ ...detail, posts, visitSummary })),
       );
     }),
   );

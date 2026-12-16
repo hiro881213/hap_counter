@@ -77,6 +77,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/visit-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBbsVisitSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/happing-bars/{id}/posts/{postId}/visits": {
         parameters: {
             query?: never;
@@ -539,6 +555,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BbsPostInfo"][];
+                };
+            };
+            /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getBbsVisitSummary: {
+        parameters: {
+            query: {
+                /** @description Visit date to total */
+                date: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Total saved visitor counts for the visit date, zero when there are no visits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BbsVisitInfo"];
                 };
             };
             /** @description Happing bar not found */

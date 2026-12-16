@@ -29,6 +29,8 @@ internal class HappingBarService(
         if (byVisitDate) stores.postsByVisitDate(id, date) else stores.postsByPostedDate(id, date)
     }
 
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = withStore(id) { stores.visitSummary(id, date) }
+
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {
         database.transaction {
             if (!stores.saveVisit(id, postId, visit)) throw AdminNotFound()
