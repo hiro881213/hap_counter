@@ -304,7 +304,6 @@ export class StoreBbsDetailComponent {
       disableClose: true,
     });
     this.running.set(true);
-    // バッチ側は targetDate をまだ使わず、常に最新の掲示板を取得する。
     const targetDate = formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US');
 
     return this.http

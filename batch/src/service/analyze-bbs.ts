@@ -6,6 +6,8 @@ import { fetchBbsHtml } from './check-bbs-url.ts';
 
 interface AnalyzeBbsOptions {
   skipRecentSuccess?: boolean;
+  /** 取得する投稿の日付（YYYY-MM-DD、5:00区切り）。省略時は最新のページを取得する。 */
+  targetDate?: string;
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
   findExcluded?: typeof findExcludedAuthors;
@@ -17,6 +19,7 @@ export async function analyzeBbs(
   storeId: string,
   {
     skipRecentSuccess: skipRecentExecution = true,
+    targetDate,
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
     findExcluded = findExcludedAuthors,
@@ -37,10 +40,12 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
-    html = await accessBbs(analyzer.requestUrl);
-    const excludedAuthors = await findExcluded(id);
-    const posts = analyzer.parse(html, excludedAuthors);
-    if (posts.length) await savePosts(id, posts, executedAt);
+    const page = await analyzer.fetch(accessBbs, targetDate);
+    html = page ?? '';
+    if (page !== undefined) {
+      const posts = analyzer.parse(page, await findExcluded(id), targetDate);
+      if (posts.length) await savePosts(id, posts, executedAt);
+    }
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }

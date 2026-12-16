@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
 import { BbsHttpError, checkBbsUrl } from '../service/check-bbs-url.ts';
+import { isCalendarDate } from '../shared/business-date.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -29,7 +30,10 @@ export async function handleBatchRequest(
   request: IncomingMessage,
   response: ServerResponse,
   requestUrl = fetchPublicUrl,
-  runAnalysis: (storeId: string, options: { skipRecentSuccess?: boolean }) => Promise<string | undefined> = analyzeBbs,
+  runAnalysis: (
+    storeId: string,
+    options: { skipRecentSuccess?: boolean; targetDate?: string },
+  ) => Promise<string | undefined> = analyzeBbs,
 ): Promise<void> {
   let field: 'storeId' | 'url';
   switch (request.url) {
@@ -76,12 +80,15 @@ export async function handleBatchRequest(
       return;
     }
 
-    const { skipRecentSuccess } = fields;
-    if (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') {
+    const { skipRecentSuccess, targetDate } = fields;
+    if (
+      (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') ||
+      (targetDate !== undefined && !isCalendarDate(targetDate))
+    ) {
       response.writeHead(400).end();
       return;
     }
-    const html = await runAnalysis(value, { skipRecentSuccess });
+    const html = await runAnalysis(value, { skipRecentSuccess, targetDate });
     writeAnalysisResponse(response, html === undefined ? 204 : 200, html);
   } catch (error) {
     const html = field === 'storeId' && error instanceof BbsHttpError ? error.html : undefined;

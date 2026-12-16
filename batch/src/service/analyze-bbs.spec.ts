@@ -317,3 +317,40 @@ test('HIDE_OUT_TEN は後続の投稿が不正なら先頭の投稿も保存せ�
     [[id, 'ERROR', identifier]],
   );
 });
+
+test('取得日付の投稿だけを保存し、その日のページがなければ投稿を保存せず空の内容で成功とする', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const post = { nickname: '投稿者', title: '題', message: '本文' };
+  const html = JSON.stringify({
+    totalPages: 1,
+    posts: [
+      { ...post, number: 3, createdAt: '2026-12-17T04:59:00+09:00' },
+      { ...post, number: 2, createdAt: '2026-12-16T05:00:00+09:00' },
+      { ...post, number: 1, createdAt: '2026-12-16T04:59:00+09:00' },
+    ],
+  });
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const run = (targetDate: string) =>
+    analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier }),
+      accessBbs: async () => html,
+      savePosts,
+      saveResult,
+      targetDate,
+    });
+  assert.equal(await run('2026-12-16'), html);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['3', '2']],
+  );
+  assert.equal(await run('2026-12-10'), '');
+  assert.equal(savePosts.mock.callCount(), 1);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments),
+    [
+      [id, 'SUCCESS', identifier],
+      [id, 'SUCCESS', identifier],
+    ],
+  );
+});

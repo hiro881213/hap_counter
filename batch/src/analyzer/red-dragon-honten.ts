@@ -1,21 +1,34 @@
 import { load } from 'cheerio/slim';
 import type { BbsPost } from '../model/bbs-post.ts';
+import { businessDate } from '../shared/business-date.ts';
 import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 
-export function parseRedDragonHonten(html: string, excludedAuthors: readonly string[]): BbsPost | undefined {
+/** 対象日を省略した場合は先頭の1件、指定した場合はその日の全件を返す。 */
+export function parseRedDragonHonten(html: string, excludedAuthors: readonly string[], targetDate?: string): BbsPost[] {
   const $ = load(html);
   const root = $.root();
   if (!root.children().length && !root.text().trim()) {
     throw new Error('掲示板のHTMLが空です。');
   }
 
+  const posts: BbsPost[] = [];
   for (const element of $('div.art')) {
     const article = $(element);
     const info = article.find('div.art-info').first();
     const authorName = eligibleAuthor(info.find('b').first().text().trim(), excludedAuthors);
     if (!authorName) continue;
+    const timeNode = article.find('img[src="./cmn/time.png"]').first().get(0)?.nextSibling;
+    const postedAt = parsePostedAt(timeNode ? $(timeNode).text() : '');
+    if (targetDate && (!postedAt || businessDate(postedAt) !== targetDate)) continue;
 
-    const internalNo = parseInternalNo(info.find('span.num').first().text().trim().replace(/^No\.?\s*/i, ''));
+    const internalNo = parseInternalNo(
+      info
+        .find('span.num')
+        .first()
+        .text()
+        .trim()
+        .replace(/^No\.?\s*/i, ''),
+    );
     const title = article.children('strong').first();
     const body = article
       .find('> p > span[style]')
@@ -23,17 +36,18 @@ export function parseRedDragonHonten(html: string, excludedAuthors: readonly str
       .first();
     if (!title.length || !body.length) throw new Error('掲示板のタイトルまたは本文が取得できません。');
     body.find('br').replaceWith('\n');
-    const timeNode = article.find('img[src="./cmn/time.png"]').first().get(0)?.nextSibling;
     const face = article.find('p img[src^="./cmn/face/"]').first();
-    return {
+    posts.push({
       internalNo,
       authorName,
       authorType: parseAuthorType(face.attr('src')),
-      postedAt: parsePostedAt(timeNode ? $(timeNode).text() : ''),
+      postedAt,
       title: title.text().trim(),
       content: body.text().trim(),
-    };
+    });
+    if (!targetDate) break;
   }
+  return posts;
 }
 
 function parseAuthorType(src: string | undefined): BbsPost['authorType'] {

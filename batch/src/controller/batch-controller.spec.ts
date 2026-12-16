@@ -15,8 +15,10 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     { id: successId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/bbs/' },
     { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
   ];
-  const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean }) =>
-    analyzeBbs(storeId, {
+  const targetDates: Array<string | undefined> = [];
+  const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean; targetDate?: string }) => {
+    targetDates.push(options.targetDate);
+    return analyzeBbs(storeId, {
       ...options,
       findExcluded: async () => [],
       findStore: async id => {
@@ -31,6 +33,7 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
         savedResults.push({ storeId: id, resultStatus });
       },
     });
+  };
   const server = createServer((request, response) =>
     handleBatchRequest(
       request,
@@ -64,11 +67,11 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.equal((await fetch(new URL('/batch-api/unknown', endpoint))).status, 404);
   assert.deepEqual(checkedUrls, ['https://example.org/bbs/', 'https://example.org/missing/']);
 
-  const analyze = (storeId: string, skipRecentSuccess?: unknown) =>
+  const analyze = (storeId: string, skipRecentSuccess?: unknown, targetDate?: unknown) =>
     fetch(new URL('/batch-api/analyze-bbs', endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ storeId, skipRecentSuccess }),
+      body: JSON.stringify({ storeId, skipRecentSuccess, targetDate }),
     });
   const success = await analyze(successId);
   assert.equal(success.status, 200);
@@ -91,6 +94,12 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.deepEqual(await failed.json(), { html: '<h1>Not Found</h1>' });
   assert.equal((await analyze(failedId)).status, 204);
   assert.equal((await analyze('invalid')).status, 400);
+  for (const date of ['2026-02-30', '2026/12/16', '', null, 20261216]) {
+    assert.equal((await analyze(successId, true, date)).status, 400);
+  }
+  assert.deepEqual(new Set(targetDates), new Set([undefined]));
+  assert.equal((await analyze(successId, true, '2026-12-16')).status, 204);
+  assert.equal(targetDates.at(-1), '2026-12-16');
   assert.deepEqual(savedResults.slice(2), [
     {
       storeId: failedId,
