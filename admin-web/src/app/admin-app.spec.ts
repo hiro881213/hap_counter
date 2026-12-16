@@ -659,28 +659,28 @@ describe('AdminAppComponent', () => {
     expect(value('.analysis-date')).toBe(initialValue);
   });
 
-  it('解析の起点を選択でき、BBS NOでは取得年月日を変更できず、店舗を変えると初期値に戻る', async () => {
+  it('解析する範囲を選択でき、投稿Noまでの解析では取得年月日を変更できず、店舗を変えると初期値に戻る', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
     ];
     const { fixture, router, http, page, button, initialSearch } = await openBbsDetail(stores);
     const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
-      MatRadioGroupHarness.with({ selector: '.analysis-basis' }),
+      MatRadioGroupHarness.with({ selector: '.analysis-range' }),
     );
     const dateInput = page.querySelector<HTMLInputElement>('.analysis-date input')!;
     const initialValue = dateInput.value;
     expect(await radio.getCheckedValue()).toBe('DATE');
     expect(dateInput.disabled).toBe(false);
 
-    await radio.checkRadioButton({ label: 'BBS NOから解析' });
-    expect(await radio.getCheckedValue()).toBe('BBS_NO');
+    await radio.checkRadioButton({ label: '投稿Noまで繰り返し解析' });
+    expect(await radio.getCheckedValue()).toBe('POST_NO');
     expect(dateInput.disabled).toBe(true);
     expect(dateInput.value).toBe(initialValue);
 
     button.click();
     fixture.detectChanges();
-    const radioInputs = Array.from(page.querySelectorAll<HTMLInputElement>('.analysis-basis input'));
+    const radioInputs = Array.from(page.querySelectorAll<HTMLInputElement>('.analysis-range input'));
     expect(radioInputs.map(input => input.disabled)).toEqual([true, true]);
     const run = http.expectOne('/batch-api/analyze-bbs');
     expect(run.request.body).toEqual({
@@ -693,11 +693,11 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
     expect(radioInputs.map(input => input.disabled)).toEqual([false, false]);
-    expect(await radio.getCheckedValue()).toBe('BBS_NO');
+    expect(await radio.getCheckedValue()).toBe('POST_NO');
 
     await radio.checkRadioButton({ label: '取得年月日で解析' });
     expect(dateInput.disabled).toBe(false);
-    await radio.checkRadioButton({ label: 'BBS NOから解析' });
+    await radio.checkRadioButton({ label: '投稿Noまで繰り返し解析' });
 
     await router.navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();
@@ -706,7 +706,7 @@ describe('AdminAppComponent', () => {
     loadDetailData('store-b');
     fixture.detectChanges();
     const nextStoreRadio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
-      MatRadioGroupHarness.with({ selector: '.analysis-basis' }),
+      MatRadioGroupHarness.with({ selector: '.analysis-range' }),
     );
     expect(await nextStoreRadio.getCheckedValue()).toBe('DATE');
     expect(page.querySelector<HTMLInputElement>('.analysis-date input')!.disabled).toBe(false);
