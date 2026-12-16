@@ -138,6 +138,19 @@ test('登録済みの投稿Noに届くページまで取得し、先頭の固定
   }
 });
 
+test('登録済みの投稿Noは16桁でも丸めずに比較する', async () => {
+  const numbers = ['9999999999999999', '9999999999999998'];
+  const access = async (url: string) =>
+    `{"totalPages":2,"posts":[{"number":${numbers[Number(new URL(url).searchParams.get('page')) - 1]}}]}`;
+  for (const [savedNo, pageCount] of [
+    ['9999999999999999', 1],
+    ['9999999999999998', 2],
+  ] as const) {
+    const pages = await fetchHideOutTenUntil(new URL('https://example.org/bbs'), access, savedNo);
+    assert.equal(pages.length, pageCount, savedNo);
+  }
+});
+
 test('投稿Noまでの取得中にページ情報や投稿番号が不正ならエラーにする', async () => {
   const url = new URL('https://example.org/bbs');
   await assert.rejects(

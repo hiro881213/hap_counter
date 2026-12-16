@@ -385,7 +385,7 @@ test('取得日付の投稿が複数ページにある場合は、全ページ�
   );
 });
 
-test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
+test('RED_DRAGON_HONTEN は取得日付や投稿Noまでの解析を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
   const html = [2, 1]
     .map(
       number => `<div class="art"><strong>予定</strong>
@@ -394,24 +394,27 @@ test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板UR
         <p><span style="color:#123456">行きます</span></p></div>`,
     )
     .join('');
-  const accessBbs = t.mock.fn(async () => html);
-  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
-  const result = await analyzeBbs(id, {
-    findStore: async () => store,
-    accessBbs,
-    savePosts,
-    saveResult: async () => {},
-    targetDate: '2026-12-01',
-  });
-  assert.equal(result, html);
-  assert.deepEqual(
-    accessBbs.mock.calls.map(call => call.arguments),
-    [[hpBbsUrl]],
-  );
-  assert.deepEqual(
-    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
-    [['2']],
-  );
+  for (const range of [{ targetDate: '2026-12-01' }, { untilSavedPost: true }]) {
+    const accessBbs = t.mock.fn(async () => html);
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+    const result = await analyzeBbs(id, {
+      findStore: async () => store,
+      accessBbs,
+      savePosts,
+      saveResult: async () => {},
+      findLatestNo: async () => '5',
+      ...range,
+    });
+    assert.equal(result, html);
+    assert.deepEqual(
+      accessBbs.mock.calls.map(call => call.arguments),
+      [[hpBbsUrl]],
+    );
+    assert.deepEqual(
+      savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+      [['2']],
+    );
+  }
 });
 
 test('投稿Noまでの解析では、登録済みの最大の投稿Noより新しい投稿を全ページ分まとめて保存する', async t => {

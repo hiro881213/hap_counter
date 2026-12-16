@@ -3,6 +3,7 @@ import { businessDate, dayMs } from '../shared/business-date.ts';
 import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 
 type AccessBbs = (url: string) => Promise<string>;
+type RawPost = Record<string, unknown> | null;
 
 const pageFetcher = (url: URL, access: AccessBbs) => (page: number) =>
   access(new URL(`/bbs-api/posts?page=${page}`, url).href);
@@ -64,8 +65,9 @@ export async function fetchHideOutTenUntil(url: URL, access: AccessBbs, latestSa
   for (let page = 1, totalPages = 1; page <= totalPages; page++) {
     const json = await fetchPage(page);
     pages.push(json);
-    ({ totalPages } = pageInfo(json));
-    if (parsePage(json).posts.some(post => !isNewerNo(parseInternalNo(post?.number), latestSavedNo))) break;
+    const info = pageInfo(json);
+    if (info.posts.some(post => !isNewerNo(parseInternalNo(post?.number), latestSavedNo))) break;
+    totalPages = info.totalPages;
   }
   return pages;
 }
@@ -78,29 +80,36 @@ function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / dayMs;
 }
 
-/** ページ内の投稿日付を古い順に返す。 */
-function pageInfo(json: string): { dates: string[]; totalPages: number } {
-  const { posts, totalPages } = JSON.parse(json) ?? {};
+interface PageInfo {
+  posts: RawPost[];
+  /** ページ内の投稿日付。古い順に並べる。 */
+  dates: string[];
+  totalPages: number;
+}
+
+function pageInfo(json: string): PageInfo {
+  const { posts, totalPages } = parseJson(json) ?? {};
   if (!Array.isArray(posts) || !Number.isInteger(totalPages)) throw new Error('掲示板のページ情報が不正です。');
   const dates = posts
     .map(post => new Date(post?.createdAt ?? Number.NaN))
     .filter(time => Number.isFinite(time.getTime()))
     .map(businessDate);
-  return { dates: dates.sort(), totalPages };
+  return { posts, dates: dates.sort(), totalPages };
 }
 
-function parsePage(json: string) {
-  // 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため原文を使う。
-  const data = JSON.parse(json, (key, value, context?: { source?: string }) =>
+/** 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため、数値に変換せず原文のまま返す。 */
+function parseJson(json: string) {
+  return JSON.parse(json, (key, value, context?: { source?: string }) =>
     key === 'number' && typeof value === 'number' ? context?.source : value,
   );
-  if (!Array.isArray(data?.posts)) throw new Error('掲示板の posts が不正です。');
-  return data as { posts: Array<Record<string, unknown> | null> };
 }
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
+  const rawPosts: RawPost[] | undefined = parseJson(json)?.posts;
+  if (!Array.isArray(rawPosts)) throw new Error('掲示板の posts が不正です。');
+
   const posts: BbsPost[] = [];
-  for (const post of parsePage(json).posts) {
+  for (const post of rawPosts) {
     const authorName = eligibleAuthor(post?.nickname, excludedAuthors);
     if (!authorName) continue;
 
