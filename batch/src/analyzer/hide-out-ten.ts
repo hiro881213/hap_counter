@@ -3,13 +3,17 @@ import { businessDate, dayMs } from '../shared/business-date.ts';
 import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 
 type AccessBbs = (url: string) => Promise<string>;
+type RawPost = Record<string, unknown> | null;
+
+const pageFetcher = (url: URL, access: AccessBbs) => (page: number) =>
+  access(new URL(`/bbs-api/posts?page=${page}`, url).href);
 
 /**
  * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、新しい順に並ぶページから
  * その日の投稿がある最初のページを探し、その日の投稿がなくなるまで次のページを取得して返す。
  */
 export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string[]> {
-  const fetchPage = (page: number) => access(new URL(`/bbs-api/posts?page=${page}`, url).href);
+  const fetchPage = pageFetcher(url, access);
   const latest = await fetchPage(1);
   if (!targetDate) return [latest];
 
@@ -50,34 +54,66 @@ export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: 
   return pages;
 }
 
+/**
+ * 最新のページから、登録済みの投稿Noに届くまで次のページを取得して返す。
+ * 各ページの先頭にはその日で最も古い固定投稿が入るため、並び順ではなくページ内の番号で判定する。
+ * 登録済みの投稿が掲示板から削除されていても、それより古い番号が現れたページで止まる。
+ */
+export async function fetchHideOutTenUntil(url: URL, access: AccessBbs, latestSavedNo: string): Promise<string[]> {
+  const fetchPage = pageFetcher(url, access);
+  const pages: string[] = [];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const json = await fetchPage(page);
+    pages.push(json);
+    const info = pageInfo(json);
+    if (info.posts.some(post => !isNewerNo(parseInternalNo(post?.number), latestSavedNo))) break;
+    totalPages = info.totalPages;
+  }
+  return pages;
+}
+
+export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
+  return BigInt(internalNo) > BigInt(latestSavedNo);
+}
+
 function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / dayMs;
 }
 
-/** ページ内の投稿日付を古い順に返す。 */
-function pageInfo(json: string): { dates: string[]; totalPages: number } {
-  const { posts, totalPages } = JSON.parse(json) ?? {};
+interface PageInfo {
+  posts: RawPost[];
+  /** ページ内の投稿日付。古い順に並べる。 */
+  dates: string[];
+  totalPages: number;
+}
+
+function pageInfo(json: string): PageInfo {
+  const { posts, totalPages } = parseJson(json) ?? {};
   if (!Array.isArray(posts) || !Number.isInteger(totalPages)) throw new Error('掲示板のページ情報が不正です。');
   const dates = posts
     .map(post => new Date(post?.createdAt ?? Number.NaN))
     .filter(time => Number.isFinite(time.getTime()))
     .map(businessDate);
-  return { dates: dates.sort(), totalPages };
+  return { posts, dates: dates.sort(), totalPages };
+}
+
+/** 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため、数値に変換せず原文のまま返す。 */
+function parseJson(json: string) {
+  return JSON.parse(json, (key, value, context?: { source?: string }) =>
+    key === 'number' && typeof value === 'number' ? context?.source : value,
+  );
 }
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
-  // 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため原文を使う。
-  const data = JSON.parse(json, (key, value, context?: { source?: string }) =>
-    key === 'number' && typeof value === 'number' ? context?.source : value,
-  );
-  if (!Array.isArray(data?.posts)) throw new Error('掲示板の posts が不正です。');
+  const rawPosts: RawPost[] | undefined = parseJson(json)?.posts;
+  if (!Array.isArray(rawPosts)) throw new Error('掲示板の posts が不正です。');
 
   const posts: BbsPost[] = [];
-  for (const post of data.posts) {
+  for (const post of rawPosts) {
     const authorName = eligibleAuthor(post?.nickname, excludedAuthors);
     if (!authorName) continue;
 
-    const { number, title, message, gender, createdAt } = post;
+    const { number, title, message, gender, createdAt } = post ?? {};
     const internalNo = parseInternalNo(number);
     if (typeof title !== 'string' || typeof message !== 'string') {
       throw new Error('掲示板のタイトルまたは本文が取得できません。');

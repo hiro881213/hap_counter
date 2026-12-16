@@ -1,23 +1,27 @@
+import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
-import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchHideOutTen, fetchHideOutTenUntil, isNewerNo, parseHideOutTen } from './hide-out-ten.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
-  fetch?: (url: URL, access: (url: string) => Promise<string>, targetDate?: string) => Promise<string[]>;
-  parse: (html: string, excludedAuthors: readonly string[], targetDate?: string) => BbsPost[];
+  fetch?: (url: URL, access: (url: string) => Promise<string>, range: AnalysisRange) => Promise<string[]>;
+  parse: (html: string, excludedAuthors: readonly string[], range: AnalysisRange) => BbsPost[];
 }
 
 const analyzers = new Map<string, BbsAnalyzer>([
   [
     'HIDE_OUT_TEN',
     {
-      fetch: fetchHideOutTen,
-      parse: (json, excludedAuthors, targetDate) =>
+      fetch: (url, access, { targetDate, latestSavedNo }) =>
+        latestSavedNo ? fetchHideOutTenUntil(url, access, latestSavedNo) : fetchHideOutTen(url, access, targetDate),
+      parse: (json, excludedAuthors, { targetDate, latestSavedNo }) =>
         parseHideOutTen(json, excludedAuthors).filter(
-          ({ postedAt }) => !targetDate || (postedAt && businessDate(postedAt) === targetDate),
+          ({ internalNo, postedAt }) =>
+            (!latestSavedNo || isNewerNo(internalNo, latestSavedNo)) &&
+            (!targetDate || (postedAt && businessDate(postedAt) === targetDate)),
         ),
     },
   ],
@@ -39,8 +43,8 @@ export function resolveAnalyzer(identifier: string, url: string) {
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');
   return {
-    fetch: async (access: (url: string) => Promise<string>, targetDate?: string) =>
-      analyzer.fetch ? analyzer.fetch(parsed, access, targetDate) : [await access(url)],
+    fetch: async (access: (url: string) => Promise<string>, range: AnalysisRange) =>
+      analyzer.fetch ? analyzer.fetch(parsed, access, range) : [await access(url)],
     parse: analyzer.parse,
   };
 }

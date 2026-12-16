@@ -385,7 +385,7 @@ test('取得日付の投稿が複数ページにある場合は、全ページ�
   );
 });
 
-test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
+test('RED_DRAGON_HONTEN は取得日付や投稿Noまでの解析を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
   const html = [2, 1]
     .map(
       number => `<div class="art"><strong>予定</strong>
@@ -394,22 +394,74 @@ test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板UR
         <p><span style="color:#123456">行きます</span></p></div>`,
     )
     .join('');
-  const accessBbs = t.mock.fn(async () => html);
+  for (const range of [{ targetDate: '2026-12-01' }, { untilSavedPost: true }]) {
+    const accessBbs = t.mock.fn(async () => html);
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+    const result = await analyzeBbs(id, {
+      findStore: async () => store,
+      accessBbs,
+      savePosts,
+      saveResult: async () => {},
+      findLatestNo: async () => '5',
+      ...range,
+    });
+    assert.equal(result, html);
+    assert.deepEqual(
+      accessBbs.mock.calls.map(call => call.arguments),
+      [[hpBbsUrl]],
+    );
+    assert.deepEqual(
+      savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+      [['2']],
+    );
+  }
+});
+
+test('投稿Noまでの解析では、登録済みの最大の投稿Noより新しい投稿を全ページ分まとめて保存する', async t => {
+  const post = { nickname: '投稿者', title: '題', message: '本文' };
+  const numbers = [
+    [8, 10, 9],
+    [5, 7, 6],
+    [2, 4, 3],
+  ];
+  const pages = numbers.map(page =>
+    JSON.stringify({ totalPages: numbers.length, posts: page.map(number => ({ ...post, number })) }),
+  );
+  const accessBbs = t.mock.fn(async (url: string) => pages[Number(new URL(url).searchParams.get('page')) - 1]);
   const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
-  const result = await analyzeBbs(id, {
-    findStore: async () => store,
-    accessBbs,
-    savePosts,
-    saveResult: async () => {},
-    targetDate: '2026-12-01',
-  });
-  assert.equal(result, html);
-  assert.deepEqual(
-    accessBbs.mock.calls.map(call => call.arguments),
-    [[hpBbsUrl]],
+  const run = (latestNo: string | undefined, access: (url: string) => Promise<string> = accessBbs) =>
+    analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier: 'HIDE_OUT_TEN' }),
+      findLatestNo: async storeId => {
+        assert.equal(storeId, id);
+        return latestNo;
+      },
+      accessBbs: access,
+      savePosts,
+      saveResult: async () => {},
+      untilSavedPost: true,
+    });
+  const saved = () => savePosts.mock.calls.map(call => call.arguments[1].map(({ internalNo }) => internalNo));
+
+  assert.deepEqual(JSON.parse((await run('6')) ?? ''), [JSON.parse(pages[0]), JSON.parse(pages[1])]);
+  assert.deepEqual(saved(), [['8', '10', '9', '7']]);
+  assert.equal(accessBbs.mock.callCount(), 2);
+
+  // 新しい投稿がなければ保存しない。
+  assert.equal(await run('10'), pages[0]);
+  assert.equal(savePosts.mock.callCount(), 1);
+
+  // 途中のページで失敗したら、取得済みの投稿も保存しない。
+  await assert.rejects(
+    run('3', async url => {
+      if (url.endsWith('page=2')) throw new Error('HTTP 503');
+      return accessBbs(url);
+    }),
+    /HTTP 503/,
   );
-  assert.deepEqual(
-    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
-    [['2']],
-  );
+  assert.equal(savePosts.mock.callCount(), 1);
+
+  // 登録済みの投稿がなければ最新のページだけを保存する。
+  assert.equal(await run(undefined), pages[0]);
+  assert.deepEqual(saved()[1], ['8', '10', '9']);
 });

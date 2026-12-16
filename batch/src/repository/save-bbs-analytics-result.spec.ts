@@ -4,6 +4,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { findLatestPostNo } from './bbs-post-repository.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { findAnalysisStore } from './store-repository.ts';
 import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
@@ -196,6 +197,7 @@ test(
         };
         const json = JSON.stringify({ posts: [{ nickname: '副店長' }, post, { ...post, number: 41 }] });
         const accessBbs = t.mock.fn(async () => json);
+        assert.equal(await findLatestPostNo(id), undefined);
         const startedAt = new Date();
         assert.equal(await analyzeBbs(id, { accessBbs }), json);
         assert.equal(await analyzeBbs(id, { accessBbs }), undefined);
@@ -232,6 +234,12 @@ test(
         );
         const history = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
         assert.deepEqual(history.rows, [{ result_status: 'SUCCESS' }]);
+        // 文字列ではなく数値として最大の番号を、店舗ごとに返す。
+        await client.query(
+          'UPDATE single_bbs_info SET bbs_internal_no = 100 WHERE bar_id = $1 AND bbs_internal_no = 40',
+          [id],
+        );
+        assert.equal(await findLatestPostNo(id), '100');
       });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,

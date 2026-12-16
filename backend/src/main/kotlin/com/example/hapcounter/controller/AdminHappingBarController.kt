@@ -125,4 +125,5 @@ internal class AdminHappingBarController(
         .updatedAt(model.updatedAt)
         .bbsAnalyticsStatus(model.bbsAnalyticsStatus?.let { HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(it.name) })
         .bbsAnalyticsLastExecutedAt(model.bbsAnalyticsLastExecutedAt)
+        .hasBbsPosts(model.hasBbsPosts)
 }

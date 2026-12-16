@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dayMs } from '../shared/business-date.ts';
-import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 
 const post = { nickname: '担当者', title: '題', message: '本文', number: 1 };
 const parse = (fields: object) => parseHideOutTen(JSON.stringify({ posts: [{ ...post, ...fields }] }), [])[0];
@@ -104,6 +104,63 @@ test('取得日付の検索中にページ情報が不正ならエラーにし�
     );
   }
   assert.deepEqual(await fetchHideOutTen(url, async () => '{"posts":[],"totalPages":1}', '2026-12-16'), []);
+});
+
+test('登録済みの投稿Noに届くページまで取得し、先頭の固定投稿や欠番があっても取りこぼさない', async () => {
+  // 各ページの先頭は、その日で最も古い番号の固定投稿。15 は掲示板から削除済み。
+  const numbers = [[18, 20, 19], [13, 17, 16, 14], [], [10, 12, 11], [9]];
+  for (const [savedNo, expected] of [
+    ['25', [1]],
+    ['20', [1]],
+    ['18', [1]],
+    ['17', [1, 2]],
+    ['15', [1, 2]],
+    ['12', [1, 2, 3, 4]],
+    ['1', [1, 2, 3, 4, 5]],
+  ] as const) {
+    const pages = await fetchHideOutTenUntil(
+      new URL('https://example.org/bbs'),
+      async url => {
+        const page = Number(new URL(url).searchParams.get('page'));
+        return JSON.stringify({
+          page,
+          totalPages: numbers.length,
+          posts: numbers[page - 1].map(number => ({ number })),
+        });
+      },
+      savedNo,
+    );
+    assert.deepEqual(
+      pages.map(json => JSON.parse(json).page),
+      expected,
+      savedNo,
+    );
+  }
+});
+
+test('登録済みの投稿Noは16桁でも丸めずに比較する', async () => {
+  const numbers = ['9999999999999999', '9999999999999998'];
+  const access = async (url: string) =>
+    `{"totalPages":2,"posts":[{"number":${numbers[Number(new URL(url).searchParams.get('page')) - 1]}}]}`;
+  for (const [savedNo, pageCount] of [
+    ['9999999999999999', 1],
+    ['9999999999999998', 2],
+  ] as const) {
+    const pages = await fetchHideOutTenUntil(new URL('https://example.org/bbs'), access, savedNo);
+    assert.equal(pages.length, pageCount, savedNo);
+  }
+});
+
+test('投稿Noまでの取得中にページ情報や投稿番号が不正ならエラーにする', async () => {
+  const url = new URL('https://example.org/bbs');
+  await assert.rejects(
+    fetchHideOutTenUntil(url, async () => '{"posts":[]}', '1'),
+    /ページ情報/,
+  );
+  await assert.rejects(
+    fetchHideOutTenUntil(url, async () => '{"totalPages":1,"posts":[{"number":null}]}', '1'),
+    /掲示板内番号/,
+  );
 });
 
 // 各ページにある投稿の日付を指定する。5:00区切りのため、翌日4:59の投稿も前日に含む。

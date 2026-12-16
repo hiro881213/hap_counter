@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
@@ -48,14 +49,16 @@ internal class HappingBarRepository {
             .alias("latest")
         val status = latest[AnalyticsResults.status]
         val executedAt = latest[AnalyticsResults.executedAt]
+        val hasPosts = exists(BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq Stores.id })
         return Stores.join(latest, JoinType.LEFT, lateral = true, additionalConstraint = { Op.TRUE })
-            .select(Stores.columns + listOf(status, executedAt))
+            .select(Stores.columns + listOf(status, executedAt, hasPosts))
             .orderBy(Stores.name to SortOrder.ASC, Stores.id to SortOrder.ASC)
             .map { row ->
                 val analyticsStatus = row.getOrNull(status) ?: "PENDING"
                 storeInfo(row).copy(
                     bbsAnalyticsStatus = BbsAnalyticsStatus.valueOf(analyticsStatus),
                     bbsAnalyticsLastExecutedAt = row.getOrNull(executedAt),
+                    hasBbsPosts = row[hasPosts],
                 )
             }
     }
