@@ -5,6 +5,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { district, prefecture, region } from '../../testing/location-fixtures';
+import { spyOnToasts } from '../../testing/toast';
 import { LocationMasterComponent } from './location-master';
 
 const locationsUrl = '/api/admin/locations';
@@ -17,13 +18,14 @@ describe('LocationMasterComponent', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   function mount() {
+    const toasts = spyOnToasts();
     const fixture = TestBed.createComponent(LocationMasterComponent);
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne(locationsUrl).flush([region, prefecture, district]);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
-    return { fixture, http, page };
+    return { fixture, http, page, toasts };
   }
 
   function click(page: HTMLElement, label: string): void {
@@ -51,7 +53,7 @@ describe('LocationMasterComponent', () => {
   });
 
   it('opens the editor from a row and updates the name and identifier only', () => {
-    const { fixture, page, http } = mount();
+    const { fixture, page, http, toasts } = mount();
     const changes = { name: '関東地方', identifier: 'KantoRegion' };
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(changes),
@@ -64,13 +66,14 @@ describe('LocationMasterComponent', () => {
     const request = http.expectOne({ method: 'PATCH', url: `${locationsUrl}/${region.identifierId}` });
     expect(request.request.body).toEqual(changes);
     request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
     http.expectOne(locationsUrl).flush([{ ...region, ...changes }, prefecture, district]);
     fixture.detectChanges();
     expect(page.querySelector('tbody tr')?.textContent).toContain(changes.name);
   });
 
   it('shows progress during a confirmed deletion and displays a conflict on the list', () => {
-    const { fixture, page, http } = mount();
+    const { fixture, page, http, toasts } = mount();
     click(page, '関東の下位分類を展開');
     fixture.detectChanges();
     click(page, '東京都の下位分類を展開');
@@ -89,6 +92,7 @@ describe('LocationMasterComponent', () => {
     fixture.detectChanges();
     expect(page.querySelector('[role="progressbar"]')).toBeNull();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できません');
+    expect(toasts()).toEqual([['削除に失敗しました', 'error-toast']]);
     expect(page.querySelector('button[aria-label="新宿を削除"]')).not.toBeNull();
   });
 });

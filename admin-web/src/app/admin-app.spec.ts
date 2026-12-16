@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminAppComponent } from './admin-app';
 import { adminRoutes } from './admin.routes';
+import { spyOnToasts } from './testing/toast';
 import { happingBarsUrl, type HappingBar } from './pages/store-list/store-record';
 
 const bbsProgressDialog = '[role="dialog"][aria-labelledby="bbs-analysis-progress-label"]';
@@ -368,6 +369,7 @@ describe('AdminAppComponent', () => {
   }
 
   it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
+    const toasts = spyOnToasts();
     const { fixture, page, http, respond, deletion, progress, url } = await openPostList();
     const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
     await respond('キャンセル');
@@ -376,7 +378,9 @@ describe('AdminAppComponent', () => {
     expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
     expect(target.disabled).toBe(true);
     expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
+    expect(toasts()).toEqual([]);
     deletion('post-b').flush(null, { status: 500, statusText: 'Error' });
+    expect(toasts()).toEqual([['削除に失敗しました', 'error-toast']]);
     fixture.detectChanges();
     expect(progress()).toBeNull();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
@@ -384,6 +388,7 @@ describe('AdminAppComponent', () => {
     expect(target.disabled).toBe(false);
     await respond('OK');
     deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
+    expect(toasts().at(-1)).toEqual(['削除に成功しました', 'success-toast']);
     http.expectNone(req => req.url === url);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(1);
@@ -704,6 +709,7 @@ describe('AdminAppComponent', () => {
         bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
       };
       const { fixture, router, http, page, button } = await openBbsDetail([store]);
+      const toasts = spyOnToasts();
       const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
       expect(skipToggle.getAttribute('aria-checked')).toBe('true');
       if (!skipRecentSuccess) {
@@ -750,6 +756,12 @@ describe('AdminAppComponent', () => {
       } else {
         refresh.flush(null, { status: refreshStatus, statusText: 'Internal Server Error' });
       }
+      const toast = {
+        200: ['BBS解析に成功しました', 'success-toast'],
+        204: null,
+        422: ['BBS解析に失敗しました', 'error-toast'],
+      }[responseStatus];
+      expect(toasts()).toEqual(toast ? [toast] : []);
       fixture.detectChanges();
       await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
       expect(button.disabled).toBe(false);

@@ -11,7 +11,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -32,6 +31,7 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { Toast } from '../../shared/toast';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
@@ -101,7 +101,7 @@ export class StoreBbsDetailComponent {
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toast = inject(Toast);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
@@ -162,17 +162,13 @@ export class StoreBbsDetailComponent {
       .subscribe({
         next: () => {
           editor.markSaved(visit);
-          this.showToast('保存に成功しました', 'success-toast');
+          this.toast.success('保存');
         },
         error: () => {
           editor.state.set('failed');
-          this.showToast('保存に失敗しました', 'error-toast');
+          this.toast.failure('保存');
         },
       });
-  }
-
-  private showToast(message: string, panelClass: 'success-toast' | 'error-toast'): void {
-    this.snackBar.open(message, undefined, { duration: 3000, verticalPosition: 'top', panelClass });
   }
 
   protected deletePost(storeId: string, post: BbsPost): void {
@@ -193,8 +189,12 @@ export class StoreBbsDetailComponent {
         next: () => {
           this.deleteState.set('idle');
           this.deletedPost.next(post.id);
+          this.toast.success('削除');
         },
-        error: () => this.deleteState.set('failed'),
+        error: () => {
+          this.deleteState.set('failed');
+          this.toast.failure('削除');
+        },
       });
   }
 
@@ -264,6 +264,10 @@ export class StoreBbsDetailComponent {
         ),
         tap(() => this.reloadPosts.next()),
         switchMap(result => this.loadStore(storeId, result)),
+        tap(({ runFailed, skipped }) => {
+          if (runFailed) this.toast.failure('BBS解析');
+          else if (!skipped) this.toast.success('BBS解析');
+        }),
         finalize(() => {
           this.running.set(false);
           dialogRef.close();

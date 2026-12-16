@@ -74,7 +74,7 @@ export class LocationMasterComponent {
 
   private deleteLocation(identifierId: string): void {
     const request = this.http.delete<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`);
-    this.list.update(request, status =>
+    this.list.update(request, '削除', status =>
       status === 409
         ? '下位分類がある場所や、店舗に紐づいている場所は削除できません。'
         : '場所を削除できませんでした。もう一度お試しください。',
@@ -85,6 +85,7 @@ export class LocationMasterComponent {
     const { name, identifier } = location;
     this.list.update(
       this.http.patch<void>(`${locationsUrl}/${encodeURIComponent(identifierId)}`, { name, identifier }),
+      '保存',
       status => {
         if (status === 409) return 'この識別子はすでに登録されています。';
         if (status === 404) return '編集対象の場所が見つかりません。';
@@ -94,7 +95,7 @@ export class LocationMasterComponent {
   }
 
   private saveLocation(location: CreateLocationRequest): void {
-    this.list.update(this.http.post(locationsUrl, location), status => {
+    this.list.update(this.http.post(locationsUrl, location), '保存', status => {
       if (status === 409) return 'この識別子はすでに登録されています。';
       if (status === 404 && location.middleCategoryId) {
         return '選択した地方と都道府県の組み合わせが見つかりません。選び直してください。';

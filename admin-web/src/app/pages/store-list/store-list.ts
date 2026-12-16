@@ -70,7 +70,7 @@ export class StoreListComponent {
         const request = bar
           ? this.http.put(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`, store)
           : this.http.post(happingBarsUrl, store);
-        this.list.update(request, status =>
+        this.list.update(request, '保存', status =>
           status === 409
             ? '選択した地区が見つかりません。一覧を更新してから選び直してください。'
             : '店舗を保存できませんでした。もう一度お試しください。',
@@ -87,7 +87,7 @@ export class StoreListComponent {
       if (!confirmed) return;
 
       const request = this.http.delete<void>(`${happingBarsUrl}/${encodeURIComponent(bar.id)}`);
-      this.list.update(request, () => '店舗を削除できませんでした。もう一度お試しください。');
+      this.list.update(request, '削除', () => '店舗を削除できませんでした。もう一度お試しください。');
     });
   }
 }

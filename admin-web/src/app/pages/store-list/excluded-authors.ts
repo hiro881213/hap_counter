@@ -8,6 +8,7 @@ import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { EMPTY, catchError, switchMap, tap } from 'rxjs';
+import { Toast } from '../../shared/toast';
 import { happingBarsUrl } from './store-record';
 
 type AuthorOptions = components['schemas']['BbsAuthorOptions'];
@@ -23,14 +24,15 @@ export class ExcludedAuthorsComponent {
   readonly storeId = input.required<string>();
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toast = inject(Toast);
   private readonly url = computed(() => `${happingBarsUrl}/${this.storeId()}/excluded-authors`);
   private readonly candidates = signal<string[]>([]);
   private readonly original = signal<string[]>([]);
   private readonly query = signal('');
   protected readonly selected = signal<string[]>([]);
   protected readonly error = signal('');
-  protected readonly state = signal<'loading' | 'ready' | 'saving' | 'refreshing' | 'saved' | 'loadFailed'>('loading');
-  protected readonly editable = computed(() => this.state() === 'ready' || this.state() === 'saved');
+  protected readonly state = signal<'loading' | 'ready' | 'saving' | 'refreshing' | 'loadFailed'>('loading');
+  protected readonly editable = computed(() => this.state() === 'ready');
   protected readonly saving = computed(() => this.state() === 'saving' || this.state() === 'refreshing');
 
   private readonly selectedNames = computed(() => new Set(this.selected()));
@@ -68,7 +70,7 @@ export class ExcludedAuthorsComponent {
         this.original.set(selected);
         this.selected.set(selected);
         this.candidates.set(candidates);
-        this.state.set(this.state() === 'refreshing' ? 'saved' : 'ready');
+        this.state.set('ready');
       }),
       catchError(() => {
         this.state.set('loadFailed');
@@ -127,6 +129,7 @@ export class ExcludedAuthorsComponent {
       .pipe(
         switchMap(() => {
           this.state.set('refreshing');
+          this.toast.success('保存');
           this.saveCompleted.emit();
           return this.fetchOptions();
         }),
@@ -136,6 +139,7 @@ export class ExcludedAuthorsComponent {
         error: () => {
           this.state.set('ready');
           this.error.set('除外投稿者名を保存できませんでした。もう一度お試しください。');
+          this.toast.failure('保存');
         },
       });
   }
