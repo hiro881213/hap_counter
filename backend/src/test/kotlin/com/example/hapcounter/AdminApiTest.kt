@@ -100,7 +100,7 @@ class AdminApiTest {
     }
 
     @Test
-    fun `posts are filtered by store and Japan date and ordered newest first`() {
+    fun `posts are filtered by store and Japan business day starting at 5am and ordered newest first`() {
         val id = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val other = UUID.fromString(createStore("店舗B").read<String>("$.id"))
         dataSource.connection.use { connection ->
@@ -112,9 +112,10 @@ class AdminApiTest {
                            CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
                            CASE WHEN n <> 1 THEN ts::timestamptz END
                     FROM (VALUES
-                        ('$id'::uuid, 1, '2026-12-01 15:00:00+00'),
-                        ('$id'::uuid, 9999999999999999, '2026-12-02 14:59:59+00'),
-                        ('$id'::uuid, 3, '2026-12-02 15:00:00+00'),
+                        ('$id'::uuid, 1, '2026-12-02 05:00:00+09'),
+                        ('$id'::uuid, 9999999999999999, '2026-12-03 04:59:59+09'),
+                        ('$id'::uuid, 3, '2026-12-03 05:00:00+09'),
+                        ('$id'::uuid, 5, '2026-12-02 04:59:59+09'),
                         ('$other'::uuid, 4, '2026-12-02 01:00:00+00')
                     ) AS posts(bar, n, ts)
                 """.trimIndent())
@@ -125,7 +126,7 @@ class AdminApiTest {
         val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
         assertEquals(listOf("9999999999999999", "1"), posts.read<List<String>>("$[*].internalNo"))
         assertEquals(
-            OffsetDateTime.parse("2026-12-02T14:59:59Z").toInstant(),
+            OffsetDateTime.parse("2026-12-02T19:59:59Z").toInstant(),
             OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
         )
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["postedAt"] == null)
@@ -142,6 +143,41 @@ class AdminApiTest {
         assertEquals("[]", empty.contentAsString)
         mvc.perform(get("$stores/$id/posts?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/posts?date=2026-12-02")).andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `posts are filtered by store and visit date and ordered by descending BBS number`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, number: Int, postedAt: String, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
+                        VALUES ('$post', '$store', $number, '投稿者', '', '', '$postedAt')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$post', '$it')")
+                    }
+                }
+                insert(id, 2, "2026-12-03 12:00+09", "2026-12-05")
+                insert(id, 10, "2026-12-01 12:00+09", "2026-12-05", "2026-12-06")
+                insert(id, 3, "2026-12-05 12:00+09", "2026-12-04")
+                insert(id, 4, "2026-12-05 13:00+09")
+                insert(other, 5, "2026-12-01 12:00+09", "2026-12-05")
+            }
+        }
+        fun search(query: String) = JsonPath.parse(
+            mvc.perform(get("$stores/$id/posts?date=2026-12-05$query"))
+                .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream(),
+        )
+        val visited = search("&dateType=VISITED")
+        assertEquals(listOf("10", "2"), visited.read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("2026-12-06", "2026-12-05"), visited.read<List<String>>("$[0].visits[*].visitDate"))
+        assertEquals(listOf("4", "3"), search("&dateType=POSTED").read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("4", "3"), search("").read<List<String>>("$[*].internalNo"))
+        mvc.perform(get("$stores/$id/posts?date=2026-12-05&dateType=invalid")).andExpect(status().isBadRequest)
     }
 
     @Test

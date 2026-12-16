@@ -10,6 +10,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -31,11 +32,12 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { Toast } from '../../shared/toast';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
+import { happingBarsUrl, type BbsPost, type BbsPostDateType, type HappingBar } from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -54,8 +56,9 @@ interface StoreBbsDetail extends AnalysisResult {
   loadFailed: boolean;
 }
 
-function todayInJapan(): Date {
-  const date = formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '+0900');
+// 投稿日付は日本時間の5:00に切り替わる。
+function currentPostDate(): Date {
+  const date = formatDate(Date.now() - 5 * 60 * 60 * 1000, 'yyyy-MM-dd', 'en-US', '+0900');
   return new Date(date + 'T00:00:00');
 }
 
@@ -80,6 +83,7 @@ const loading: StoreBbsDetail = {
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatRadioModule,
     MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
@@ -92,14 +96,16 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  protected readonly postDate = signal(todayInJapan());
-  protected readonly displayedDate = signal<Date | null>(null);
+  protected readonly searchDate = signal(currentPostDate());
+  protected readonly dateType = signal<BbsPostDateType>('POSTED');
+  protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
   protected readonly running = signal(false);
   protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
+  private readonly toast = inject(Toast);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
@@ -113,10 +119,13 @@ export class StoreBbsDetailComponent {
       startWith(undefined),
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
-        const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
+        const search = this.displayed() ?? { date: initialDate, dateType: 'POSTED' };
+        const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
+        const dateType = search.dateType;
+        const visitDate = dateType === 'VISITED' ? date : undefined;
         const posts = this.http
-          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date } })
-          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits) }))));
+          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } })
+          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits, visitDate) }))));
         // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
         const deletedIds = new Set<BbsPost['id']>();
         const deletions = this.deletedPost.pipe(
@@ -158,8 +167,14 @@ export class StoreBbsDetailComponent {
       .put<void>(`${this.postsUrl(storeId)}/${postId}/visits`, visit)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => editor.markSaved(visit),
-        error: () => editor.state.set('failed'),
+        next: () => {
+          editor.markSaved(visit);
+          this.toast.success('保存');
+        },
+        error: () => {
+          editor.state.set('failed');
+          this.toast.failure('保存');
+        },
       });
   }
 
@@ -181,13 +196,17 @@ export class StoreBbsDetailComponent {
         next: () => {
           this.deleteState.set('idle');
           this.deletedPost.next(post.id);
+          this.toast.success('削除');
         },
-        error: () => this.deleteState.set('failed'),
+        error: () => {
+          this.deleteState.set('failed');
+          this.toast.failure('削除');
+        },
       });
   }
 
   protected showPosts(): void {
-    this.displayedDate.set(this.postDate());
+    this.displayed.set({ date: this.searchDate(), dateType: this.dateType() });
     this.reloadPosts.next();
   }
 
@@ -195,9 +214,10 @@ export class StoreBbsDetailComponent {
     map(params => params.get('id')),
     distinctUntilChanged(),
     switchMap(storeId => {
-      const initialDate = todayInJapan();
-      this.postDate.set(initialDate);
-      this.displayedDate.set(null);
+      const initialDate = currentPostDate();
+      this.searchDate.set(initialDate);
+      this.dateType.set('POSTED');
+      this.displayed.set(null);
       const posts = this.loadPosts(storeId, initialDate);
       return this.actions.pipe(
         startWith({ type: 'refresh', result: initialAnalysis } as const),
@@ -252,6 +272,10 @@ export class StoreBbsDetailComponent {
         ),
         tap(() => this.reloadPosts.next()),
         switchMap(result => this.loadStore(storeId, result)),
+        tap(({ runFailed, skipped }) => {
+          if (runFailed) this.toast.failure('BBS解析');
+          else if (!skipped) this.toast.success('BBS解析');
+        }),
         finalize(() => {
           this.running.set(false);
           dialogRef.close();

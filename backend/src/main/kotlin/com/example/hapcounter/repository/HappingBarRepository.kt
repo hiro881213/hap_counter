@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
+import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -18,6 +19,7 @@ import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -79,12 +81,32 @@ internal class HappingBarRepository {
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
-    fun posts(id: UUID, date: LocalDate): List<BbsPost> = with(BbsPosts) {
-        val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
-        val sortTime = Coalesce(postedAt, createdAt)
+    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> {
+        // 深夜の投稿は前日の営業分として扱うため、投稿日付は5:00に切り替わる。
+        val start = date.atTime(5, 0).atZone(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
+        val sortTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
+        return posts(
+            id,
+            (sortTime greaterEq start) and (sortTime less start.plusDays(1)),
+            sortTime to SortOrder.DESC,
+            BbsPosts.internalNo to SortOrder.DESC,
+        )
+    }
+
+    fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
+        id,
+        BbsPosts.postId inSubQuery BbsVisits.select(BbsVisits.postId).where { BbsVisits.visitDate eq date },
+        BbsPosts.internalNo to SortOrder.DESC,
+    )
+
+    private fun posts(
+        id: UUID,
+        condition: Op<Boolean>,
+        vararg order: Pair<Expression<*>, SortOrder>,
+    ): List<BbsPost> = with(BbsPosts) {
         val posts = select(postId, internalNo, author, authorType, title, content, createdAt, postedAt)
-            .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
-            .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
+            .where { (storeId eq id) and condition }
+            .orderBy(*order)
             .toList()
         if (posts.isEmpty()) return emptyList()
         val visits = with(BbsVisits) {

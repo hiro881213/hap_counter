@@ -9,6 +9,7 @@ import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
+import { spyOnToasts } from '../../testing/toast';
 import { StoreListComponent } from './store-list';
 
 const storesUrl = '/api/admin/happing-bars';
@@ -22,12 +23,14 @@ describe('StoreListComponent', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   function mount() {
+    const toasts = spyOnToasts();
     const fixture = TestBed.createComponent(StoreListComponent);
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     return {
       page,
       fixture,
+      toasts,
       http: TestBed.inject(HttpTestingController),
       addButton: page.querySelector<HTMLButtonElement>('button[aria-label="店舗を追加"]')!,
     };
@@ -84,7 +87,7 @@ describe('StoreListComponent', () => {
   });
 
   it('posts the selected district, shows progress, and reloads after saving', () => {
-    const { page, fixture, http, addButton } = mount();
+    const { page, fixture, http, addButton, toasts } = mount();
     const places = [region, prefecture, district];
     http.expectOne(storesUrl).flush([]);
     http.expectOne(locationsUrl).flush(places);
@@ -100,7 +103,9 @@ describe('StoreListComponent', () => {
     const save = http.expectOne({ method: 'POST', url: storesUrl });
     expect(save.request.body).toEqual(body);
     const store = { id: 'store-a', ...body, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    expect(toasts()).toEqual([]);
     save.flush(store);
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
     http.expectOne({ method: 'GET', url: storesUrl }).flush([store]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
@@ -165,7 +170,7 @@ describe('StoreListComponent', () => {
   });
 
   it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
-    const { page, fixture, http } = mount();
+    const { page, fixture, http, toasts } = mount();
     const store = {
       id: 'store-a',
       name: '既存店舗',
@@ -202,6 +207,7 @@ describe('StoreListComponent', () => {
     expect(save.request.body).toEqual(body);
     const updated = { ...store, ...body, hpBbsUrl: null };
     save.flush(updated);
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
     http.expectOne(storesUrl).flush([updated]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
@@ -217,7 +223,7 @@ describe('StoreListComponent', () => {
   });
 
   it('opens the delete confirmation from the trash button and reloads after deletion', () => {
-    const { page, fixture, http } = mount();
+    const { page, fixture, http, toasts } = mount();
     const store = {
       id: 'store-a',
       name: '既存店舗',
@@ -242,6 +248,7 @@ describe('StoreListComponent', () => {
       }),
     );
     http.expectOne({ method: 'DELETE', url: `${storesUrl}/${store.id}` }).flush(null);
+    expect(toasts()).toEqual([['削除に成功しました', 'success-toast']]);
     http.expectOne({ method: 'GET', url: storesUrl }).flush([]);
     http.expectOne(locationsUrl).flush([]);
     fixture.detectChanges();

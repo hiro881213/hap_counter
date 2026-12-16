@@ -104,11 +104,22 @@ paths:
         - name: date
           in: query
           required: true
-          description: Posting date in Japan (registration date if posting time is unknown)
+          description: Date in Japan to match against the field selected by dateType
           schema: { type: string, format: date }
+        - name: dateType
+          in: query
+          required: false
+          description: >-
+            POSTED matches posts from 05:00 on the date until 05:00 the next day
+            (by registration time if posting time is unknown).
+            VISITED matches posts with a visit on the calendar date.
+          schema:
+            $ref: '#/components/schemas/BbsPostDateType'
       responses:
         '200':
-          description: Posts in descending posting order, using registration time for undated posts
+          description: >-
+            Posts in descending posting order (registration time for undated posts) for POSTED,
+            or in descending BBS number order for VISITED
           content:
             application/json:
               schema:
@@ -489,6 +500,10 @@ components:
         maleCount: { type: integer, minimum: 0 }
         femaleCount: { type: integer, minimum: 0 }
         unknownGenderCount: { type: integer, minimum: 0 }
+    BbsPostDateType:
+      type: string
+      enum: [POSTED, VISITED]
+      default: POSTED
     BbsPostInfo:
       type: object
       required: [id, internalNo, authorName, authorType, title, content, createdAt, visits]

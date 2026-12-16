@@ -6,15 +6,16 @@ type Visit = BbsPost['visits'][number];
 type Counts = Omit<Visit, 'visitDate'>;
 
 export class VisitEditor {
-  readonly state = signal<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
   readonly date = signal<Date | null>(null);
   readonly counts = signal<Counts>({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
   private readonly saved = new Map<string, Visit>();
 
-  constructor(visits: Visit[] = []) {
+  constructor(visits: Visit[] = [], preferredDate?: string) {
     for (const visit of visits) this.saved.set(visit.visitDate, visit);
-    if (visits.length) this.select(new Date(visits[0].visitDate + 'T00:00:00'));
+    const initial = visits.find(visit => visit.visitDate === preferredDate) ?? visits[0];
+    if (initial) this.select(new Date(initial.visitDate + 'T00:00:00'));
   }
 
   select(date: Date | null): void {
@@ -52,6 +53,6 @@ export class VisitEditor {
       if (latest) this.saved.delete(latest);
     }
     this.saved.set(visit.visitDate, visit);
-    this.state.set('saved');
+    this.state.set('idle');
   }
 }

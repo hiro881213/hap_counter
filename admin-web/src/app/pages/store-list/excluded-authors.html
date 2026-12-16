@@ -17,9 +17,7 @@
       <mat-option [value]="name">{{ name }}</mat-option>
     }
   </mat-autocomplete>
-  <mat-hint aria-live="polite">
-    {{ state() === 'saved' ? '保存しました。' : '候補を選択、または32文字以内で入力してEnterで追加' }}
-  </mat-hint>
+  <mat-hint>候補を選択、または32文字以内で入力してEnterで追加</mat-hint>
 </mat-form-field>
 <button mat-flat-button type="button" class="save-authors" [disabled]="!canSave()" (click)="save()">
   {{ saving() ? '保存中…' : '保存' }}

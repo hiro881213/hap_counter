@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spyOnToasts } from '../../testing/toast';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 
 describe('ExcludedAuthorsComponent', () => {
@@ -52,10 +53,10 @@ describe('ExcludedAuthorsComponent', () => {
     editor.fixture.detectChanges();
     expect(editor.field.disabled).toBe(false);
     expect(editor.chips()[0]).toContain('店長');
-    expect(editor.page.textContent).not.toContain('保存しました');
   });
 
   it('commits additions and removals together only when Save is clicked', () => {
+    const toasts = spyOnToasts();
     const editor = open(['店長', '公式']);
     expect(editor.save.disabled).toBe(true);
     editor.type(' スタッフ ');
@@ -73,7 +74,9 @@ describe('ExcludedAuthorsComponent', () => {
     expect(editor.page.querySelector('[role="progressbar"]')).not.toBeNull();
     const save = http.expectOne({ method: 'PATCH', url });
     expect(save.request.body).toEqual({ added: ['スタッフ'], removed: ['公式'] });
+    expect(toasts()).toEqual([]);
     save.flush(null);
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
     editor.fixture.detectChanges();
     expect(editor.page.querySelector('[role="progressbar"]')).not.toBeNull();
     http.expectOne({ method: 'GET', url }).flush({ selected: ['スタッフ', '店長'], candidates: [] });
@@ -82,7 +85,7 @@ describe('ExcludedAuthorsComponent', () => {
     expect(editor.page.querySelector('[role="progressbar"]')).toBeNull();
     editor.fixture.detectChanges();
     expect(editor.save.disabled).toBe(true);
-    expect(editor.page.textContent).toContain('保存しました');
+    expect(editor.page.textContent).not.toContain('保存しました');
     editor.fixture.destroy();
 
     const reopened = open(['スタッフ', '店長']);
@@ -149,6 +152,7 @@ describe('ExcludedAuthorsComponent', () => {
   });
 
   it('rejects invalid and duplicate names and keeps the input after a failed save', () => {
+    const toasts = spyOnToasts();
     const editor = open(['店長']);
     for (const name of ['　', 'あ'.repeat(33), '店長']) {
       editor.type(name);
@@ -164,5 +168,6 @@ describe('ExcludedAuthorsComponent', () => {
     expect(editor.chips()[1]).toContain('新人');
     expect(editor.save.disabled).toBe(false);
     expect(editor.page.querySelector('[role="alert"]')?.textContent).toContain('保存できません');
+    expect(toasts()).toEqual([['保存に失敗しました', 'error-toast']]);
   });
 });
