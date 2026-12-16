@@ -10,6 +10,8 @@
   </header>
   @if (result | async; as detail) {
     @if (detail.store; as store) {
+      @let list = detail.posts | async;
+      @let savingVisit = list?.saving() ?? false;
       @let status = store.bbsAnalyticsStatus ?? 'PENDING';
       @let statusLabel = statusLabels[status];
       @let executedAt = store.bbsAnalyticsLastExecutedAt;
@@ -46,7 +48,7 @@
               3分以内はスキップ
             </mat-slide-toggle>
             <button mat-flat-button type="button" class="manual-run-button"
-              [disabled]="running()" (click)="runManually(store.name, skipRecentSuccess.checked)">
+              [disabled]="running() || savingVisit" (click)="runManually(store.name, skipRecentSuccess.checked)">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
               </svg>
@@ -73,7 +75,6 @@
       </section>
       <section class="post-list" aria-labelledby="post-list-title">
         <h3 id="post-list-title">投稿内容リスト</h3>
-        @let list = detail.posts | async;
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
             <mat-label>投稿日</mat-label>
@@ -82,7 +83,7 @@
             <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日を選択" />
             <mat-datepicker #picker />
           </mat-form-field>
-          <button mat-flat-button type="button" (click)="showPosts()">表示</button>
+          <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
@@ -119,7 +120,7 @@
                   </svg>
                   <button appListDelete class="post-delete" matTooltip="投稿を削除"
                     [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                    [disabled]="deleteState() === 'deleting' || running()" (click)="deletePost(store.id, post)"></button>
+                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post)"></button>
                 </div>
                 <div class="post-body">
                   <div class="post-meta">
@@ -136,14 +137,26 @@
                       <h4>{{ post.title }}</h4>
                       <div class="post-content">{{ post.content }}</div>
                     </div>
+                    @let editor = post.editor;
+                    @let saving = editor.saving();
                     <div class="visit-controls">
                       <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
                         <mat-label>来店年月日</mat-label>
-                        <input matInput readonly [matDatepicker]="visitPicker" (click)="visitPicker.open()" />
+                        <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="saving"
+                          (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
                         <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
                         <mat-datepicker #visitPicker />
                       </mat-form-field>
-                      <app-visit-counts />
+                      <app-visit-counts [editor]="editor" />
+                      <button mat-flat-button type="button" [disabled]="!editor.date() || saving || running() || deleteState() === 'deleting'"
+                        (click)="saveVisit(store.id, post.id, editor)">
+                        {{ saving ? '保存中…' : '保存' }}
+                      </button>
+                      @if (editor.state() === 'saved') {
+                        <span role="status">保存しました。</span>
+                      } @else if (editor.state() === 'failed') {
+                        <span role="alert">保存できませんでした。もう一度お試しください。</span>
+                      }
                     </div>
                   </div>
                 </div>

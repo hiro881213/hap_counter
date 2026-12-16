@@ -438,6 +438,14 @@ h3 {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   container-type: inline-size;
+
+  > button {
+    justify-self: end;
+    @include mat.button-overrides((
+      filled-container-height: 2rem,
+      filled-horizontal-padding: 1rem,
+    ));
+  }
 }
 
 .visit-date {
@@ -447,6 +455,7 @@ h3 {
 }
 
 .post-bubble {
+  font-size: 0.9375em;
   position: relative;
   min-width: 0;
   box-sizing: border-box;
