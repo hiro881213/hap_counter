@@ -4,12 +4,15 @@ import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 
 type AccessBbs = (url: string) => Promise<string>;
 
+const pageFetcher = (url: URL, access: AccessBbs) => (page: number) =>
+  access(new URL(`/bbs-api/posts?page=${page}`, url).href);
+
 /**
  * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、新しい順に並ぶページから
  * その日の投稿がある最初のページを探し、その日の投稿がなくなるまで次のページを取得して返す。
  */
 export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string[]> {
-  const fetchPage = (page: number) => access(new URL(`/bbs-api/posts?page=${page}`, url).href);
+  const fetchPage = pageFetcher(url, access);
   const latest = await fetchPage(1);
   if (!targetDate) return [latest];
 
@@ -50,6 +53,27 @@ export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: 
   return pages;
 }
 
+/**
+ * 最新のページから、登録済みの投稿Noに届くまで次のページを取得して返す。
+ * 各ページの先頭にはその日で最も古い固定投稿が入るため、並び順ではなくページ内の番号で判定する。
+ * 登録済みの投稿が掲示板から削除されていても、それより古い番号が現れたページで止まる。
+ */
+export async function fetchHideOutTenUntil(url: URL, access: AccessBbs, latestSavedNo: string): Promise<string[]> {
+  const fetchPage = pageFetcher(url, access);
+  const pages: string[] = [];
+  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
+    const json = await fetchPage(page);
+    pages.push(json);
+    ({ totalPages } = pageInfo(json));
+    if (parsePage(json).posts.some(post => !isNewerNo(parseInternalNo(post?.number), latestSavedNo))) break;
+  }
+  return pages;
+}
+
+export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
+  return BigInt(internalNo) > BigInt(latestSavedNo);
+}
+
 function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / dayMs;
 }
@@ -65,19 +89,22 @@ function pageInfo(json: string): { dates: string[]; totalPages: number } {
   return { dates: dates.sort(), totalPages };
 }
 
-export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
+function parsePage(json: string) {
   // 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため原文を使う。
   const data = JSON.parse(json, (key, value, context?: { source?: string }) =>
     key === 'number' && typeof value === 'number' ? context?.source : value,
   );
   if (!Array.isArray(data?.posts)) throw new Error('掲示板の posts が不正です。');
+  return data as { posts: Array<Record<string, unknown> | null> };
+}
 
+export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
   const posts: BbsPost[] = [];
-  for (const post of data.posts) {
+  for (const post of parsePage(json).posts) {
     const authorName = eligibleAuthor(post?.nickname, excludedAuthors);
     if (!authorName) continue;
 
-    const { number, title, message, gender, createdAt } = post;
+    const { number, title, message, gender, createdAt } = post ?? {};
     const internalNo = parseInternalNo(number);
     if (typeof title !== 'string' || typeof message !== 'string') {
       throw new Error('掲示板のタイトルまたは本文が取得できません。');

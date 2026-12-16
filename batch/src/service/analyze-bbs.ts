@@ -1,5 +1,5 @@
 import { resolveAnalyzer } from '../analyzer/analyzer-registry.ts';
-import { findExcludedAuthors, saveBbsPosts } from '../repository/bbs-post-repository.ts';
+import { findExcludedAuthors, findLatestPostNo, saveBbsPosts } from '../repository/bbs-post-repository.ts';
 import { findAnalysisStore } from '../repository/store-repository.ts';
 import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
@@ -8,9 +8,12 @@ interface AnalyzeBbsOptions {
   skipRecentSuccess?: boolean;
   /** 取得する投稿の日付（YYYY-MM-DD、5:00区切り）。省略時は最新のページを取得する。 */
   targetDate?: string;
+  /** 登録済みの最大の投稿Noに届くまでページを遡り、それより新しい投稿を登録する。未登録なら最新のページを取得する。 */
+  untilSavedPost?: boolean;
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
   findExcluded?: typeof findExcludedAuthors;
+  findLatestNo?: typeof findLatestPostNo;
   savePosts?: typeof saveBbsPosts;
   saveResult?: typeof saveBbsAnalyticsResult;
 }
@@ -20,9 +23,11 @@ export async function analyzeBbs(
   {
     skipRecentSuccess: skipRecentExecution = true,
     targetDate,
+    untilSavedPost = false,
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
     findExcluded = findExcludedAuthors,
+    findLatestNo = findLatestPostNo,
     savePosts = saveBbsPosts,
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
@@ -40,12 +45,14 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
-    const pages = await analyzer.fetch(accessBbs, targetDate);
+    const range = untilSavedPost ? { latestSavedNo: await findLatestNo(id) } : { targetDate };
+    const pages = await analyzer.fetch(accessBbs, range);
     // 複数ページになるのは JSON の掲示板だけなので、原文のまま配列にまとめる。
     html = pages.length > 1 ? `[${pages.join(',\n')}]` : (pages[0] ?? '');
     if (pages.length) {
       const excludedAuthors = await findExcluded(id);
-      const posts = pages.flatMap(page => analyzer.parse(page, excludedAuthors, targetDate));
+      const posts = pages.flatMap(page => analyzer.parse(page, excludedAuthors, range));
+      // 途中で失敗して最大の投稿Noだけが進まないよう、全ページの取得後にまとめて登録する。
       if (posts.length) await savePosts(id, posts, executedAt);
     }
   } catch (error) {

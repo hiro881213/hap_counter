@@ -32,7 +32,7 @@ export async function handleBatchRequest(
   requestUrl = fetchPublicUrl,
   runAnalysis: (
     storeId: string,
-    options: { skipRecentSuccess?: boolean; targetDate?: string },
+    options: { skipRecentSuccess?: boolean; targetDate?: string; untilSavedPost?: boolean },
   ) => Promise<string | undefined> = analyzeBbs,
 ): Promise<void> {
   let field: 'storeId' | 'url';
@@ -80,15 +80,17 @@ export async function handleBatchRequest(
       return;
     }
 
-    const { skipRecentSuccess, targetDate } = fields;
+    const { skipRecentSuccess, targetDate, untilSavedPost } = fields;
     if (
       (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') ||
-      (targetDate !== undefined && !isCalendarDate(targetDate))
+      (targetDate !== undefined && !isCalendarDate(targetDate)) ||
+      (untilSavedPost !== undefined && typeof untilSavedPost !== 'boolean') ||
+      (untilSavedPost && targetDate !== undefined)
     ) {
       response.writeHead(400).end();
       return;
     }
-    const html = await runAnalysis(value, { skipRecentSuccess, targetDate });
+    const html = await runAnalysis(value, { skipRecentSuccess, targetDate, untilSavedPost });
     writeAnalysisResponse(response, html === undefined ? 204 : 200, html);
   } catch (error) {
     const html = field === 'storeId' && error instanceof BbsHttpError ? error.html : undefined;

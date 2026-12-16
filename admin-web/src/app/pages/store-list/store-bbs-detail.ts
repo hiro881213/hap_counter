@@ -113,7 +113,6 @@ export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  // 選択の表示だけを先に用意している。解析処理にはまだ渡さず、どちらを選んでも取得年月日で解析する。
   protected readonly analysisRange = signal<'DATE' | 'POST_NO'>('DATE');
   protected readonly analysisDate = signal(currentPostDate());
   protected readonly searchDate = signal(currentPostDate());
@@ -307,12 +306,15 @@ export class StoreBbsDetailComponent {
       disableClose: true,
     });
     this.running.set(true);
-    const targetDate = formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US');
+    const range =
+      this.analysisRange() === 'POST_NO'
+        ? { untilSavedPost: true }
+        : { targetDate: formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US') };
 
     return this.http
       .post<{ html: string } | null>(
         '/batch-api/analyze-bbs',
-        { storeId, skipRecentSuccess, targetDate },
+        { storeId, skipRecentSuccess, ...range },
         { timeout: 35_000 },
       )
       .pipe(

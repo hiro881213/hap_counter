@@ -16,8 +16,10 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     { id: failedId, identifier: 'RED_DRAGON_HONTEN', hpBbsUrl: 'https://example.org/missing/' },
   ];
   const targetDates: Array<string | undefined> = [];
-  const runAnalysis = (storeId: string, options: { skipRecentSuccess?: boolean; targetDate?: string }) => {
+  const untilSavedPosts: Array<boolean | undefined> = [];
+  const runAnalysis = (storeId: string, options: Parameters<typeof analyzeBbs>[1] = {}) => {
     targetDates.push(options.targetDate);
+    untilSavedPosts.push(options.untilSavedPost);
     return analyzeBbs(storeId, {
       ...options,
       findExcluded: async () => [],
@@ -67,11 +69,11 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.equal((await fetch(new URL('/batch-api/unknown', endpoint))).status, 404);
   assert.deepEqual(checkedUrls, ['https://example.org/bbs/', 'https://example.org/missing/']);
 
-  const analyze = (storeId: string, skipRecentSuccess?: unknown, targetDate?: unknown) =>
+  const analyze = (storeId: string, skipRecentSuccess?: unknown, targetDate?: unknown, untilSavedPost?: unknown) =>
     fetch(new URL('/batch-api/analyze-bbs', endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ storeId, skipRecentSuccess, targetDate }),
+      body: JSON.stringify({ storeId, skipRecentSuccess, targetDate, untilSavedPost }),
     });
   const success = await analyze(successId);
   assert.equal(success.status, 200);
@@ -100,6 +102,11 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.deepEqual(new Set(targetDates), new Set([undefined]));
   assert.equal((await analyze(successId, true, '2026-12-16')).status, 204);
   assert.equal(targetDates.at(-1), '2026-12-16');
+  assert.equal((await analyze(successId, true, undefined, 'true')).status, 400);
+  assert.equal((await analyze(successId, true, '2026-12-16', true)).status, 400);
+  assert.deepEqual(new Set(untilSavedPosts), new Set([undefined]));
+  assert.equal((await analyze(successId, true, undefined, true)).status, 204);
+  assert.equal(untilSavedPosts.at(-1), true);
   assert.deepEqual(savedResults.slice(2), [
     {
       storeId: failedId,

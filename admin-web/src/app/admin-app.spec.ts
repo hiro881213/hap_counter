@@ -659,12 +659,12 @@ describe('AdminAppComponent', () => {
     expect(value('.analysis-date')).toBe(initialValue);
   });
 
-  it('解析する範囲を選択でき、投稿Noまでの解析では取得年月日を変更できず、店舗を変えると初期値に戻る', async () => {
+  it('解析する範囲を選択でき、投稿Noまでの解析では取得年月日を送らず、店舗を変えると初期値に戻る', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
     ];
-    const { fixture, router, http, page, button, initialSearch } = await openBbsDetail(stores);
+    const { fixture, router, http, page, button } = await openBbsDetail(stores);
     const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
       MatRadioGroupHarness.with({ selector: '.analysis-range' }),
     );
@@ -683,11 +683,7 @@ describe('AdminAppComponent', () => {
     const radioInputs = Array.from(page.querySelectorAll<HTMLInputElement>('.analysis-range input'));
     expect(radioInputs.map(input => input.disabled)).toEqual([true, true]);
     const run = http.expectOne('/batch-api/analyze-bbs');
-    expect(run.request.body).toEqual({
-      storeId: 'store-a',
-      skipRecentSuccess: true,
-      targetDate: initialSearch.get('date'),
-    });
+    expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess: true, untilSavedPost: true });
     run.flush(null);
     postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush(stores);
