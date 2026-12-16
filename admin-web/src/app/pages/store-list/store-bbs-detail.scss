@@ -109,6 +109,7 @@ main {
   }
 }
 
+.analysis-date,
 .post-date,
 .visit-date {
   @include mat.form-field-overrides((
@@ -123,6 +124,7 @@ main {
   }
 }
 
+.analysis-date,
 .post-date {
   flex: 0 1 12rem;
 }
@@ -255,6 +257,7 @@ h3 {
 
 .analysis-actions {
   flex-basis: 100%;
+  min-inline-size: 0;
   gap: 0.875rem;
   padding-block-start: 0.875rem;
   border-block-start: 1px solid #dce3eb;
@@ -273,7 +276,7 @@ h3 {
 }
 
 .manual-run-button {
-  min-inline-size: 10.5rem;
+  inline-size: 100%;
 
   svg {
     vertical-align: middle;
@@ -301,12 +304,6 @@ h3 {
     label-text-line-height: var(--analysis-status-text-line-height),
     label-text-tracking: normal,
   ));
-}
-
-@media (max-width: 36rem) {
-  .manual-run-button {
-    inline-size: 100%;
-  }
 }
 
 .analysis-notes {
@@ -578,6 +575,13 @@ h3 {
   &[data-status='ERROR'] {
     background: #fee2e2;
     color: #b91c1c;
+  }
+}
+
+// 日付と切り替えが横に並ばない幅では、日付をボタンと同じ幅にそろえる。
+@container summary (max-width: 26rem) {
+  .analysis-date {
+    flex: 1 1 100%;
   }
 }
 

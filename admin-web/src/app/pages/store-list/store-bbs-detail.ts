@@ -113,6 +113,7 @@ export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
+  protected readonly analysisDate = signal(currentPostDate());
   protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
   protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
@@ -258,6 +259,7 @@ export class StoreBbsDetailComponent {
     distinctUntilChanged(),
     switchMap(storeId => {
       const initialDate = currentPostDate();
+      this.analysisDate.set(initialDate);
       this.searchDate.set(initialDate);
       this.dateType.set('POSTED');
       this.displayed.set(null);
@@ -302,9 +304,15 @@ export class StoreBbsDetailComponent {
       disableClose: true,
     });
     this.running.set(true);
+    // バッチ側は targetDate をまだ使わず、常に最新の掲示板を取得する。
+    const targetDate = formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US');
 
     return this.http
-      .post<{ html: string } | null>('/batch-api/analyze-bbs', { storeId, skipRecentSuccess }, { timeout: 35_000 })
+      .post<{ html: string } | null>(
+        '/batch-api/analyze-bbs',
+        { storeId, skipRecentSuccess, targetDate },
+        { timeout: 35_000 },
+      )
       .pipe(
         map(response => ({ runFailed: false, skipped: response === null, html: response?.html ?? '' })),
         catchError(error =>

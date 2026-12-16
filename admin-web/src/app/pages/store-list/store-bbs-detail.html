@@ -43,6 +43,13 @@
             }
           </div>
           <div class="analysis-actions">
+            <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>取得年月日</mat-label>
+              <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()" [disabled]="running()"
+                (click)="analysisPicker.open()" (dateChange)="analysisDate.set($event.value)" />
+              <mat-datepicker-toggle matIconSuffix [for]="analysisPicker" aria-label="取得年月日を選択" />
+              <mat-datepicker #analysisPicker />
+            </mat-form-field>
             <mat-slide-toggle #skipRecentSuccess class="skip-recent-success"
               [checked]="true" [disabled]="running()">
               3分以内はスキップ

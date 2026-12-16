@@ -622,6 +622,43 @@ describe('AdminAppComponent', () => {
     }
   });
 
+  it('取得年月日を選んで手動実行でき、投稿の検索日には影響せず、店舗を変えると初期値に戻る', async () => {
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B' },
+    ];
+    const { fixture, router, http, page, button, initialSearch } = await openBbsDetail(stores);
+    const initialDate = initialSearch.get('date')!;
+    const value = (selector: string) => page.querySelector<HTMLInputElement>(`${selector} input`)!.value;
+    const initialValue = value('.post-date');
+    expect(value('.analysis-date')).toBe(initialValue);
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.analysis-date' }),
+    );
+    await toggle.openCalendar();
+    const day = initialDate.endsWith('-01') ? 2 : 1;
+    await (await toggle.getCalendar()).selectCell({ text: `${day}日` });
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    expect(value('.post-date')).toBe(initialValue);
+
+    button.click();
+    const run = http.expectOne('/batch-api/analyze-bbs');
+    expect(run.request.body.targetDate).toBe(`${initialDate.slice(0, 8)}0${day}`);
+    run.flush(null);
+    const posts = postsRequest();
+    expect(posts.request.params.get('date')).toBe(initialDate);
+    posts.flush([]);
+    http.expectOne(happingBarsUrl).flush(stores);
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    loadDetailData('store-b');
+    fixture.detectChanges();
+    expect(value('.analysis-date')).toBe(initialValue);
+  });
+
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
@@ -633,7 +670,9 @@ describe('AdminAppComponent', () => {
     const [year, month, date] = japanDate.split('/').map(Number);
     const today = new Date(year, month - 1, date);
     expect(input().value).toBe(today.toLocaleDateString('ja-JP'));
-    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerToggleHarness);
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.post-date' }),
+    );
     await toggle.openCalendar();
     const calendar = await toggle.getCalendar();
     const day = today.getDate() === 1 ? 2 : 1;
@@ -867,7 +906,7 @@ describe('AdminAppComponent', () => {
         bbsAnalyticsStatus: previousBbsExecution.bbsAnalyticsStatus,
         bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
       };
-      const { fixture, router, http, page, button } = await openBbsDetail([store]);
+      const { fixture, router, http, page, button, initialSearch } = await openBbsDetail([store]);
       const toasts = spyOnToasts();
       const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
       expect(skipToggle.getAttribute('aria-checked')).toBe('true');
@@ -894,7 +933,10 @@ describe('AdminAppComponent', () => {
       expect(skipToggle.disabled).toBe(true);
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
       const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
-      expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess });
+      const targetDate = initialSearch.get('date');
+      expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess, targetDate });
+      const dateInput = page.querySelector<HTMLInputElement>('.analysis-date input')!;
+      expect(dateInput.disabled).toBe(true);
       button.click();
       http.expectNone('/batch-api/analyze-bbs');
       http.expectNone(happingBarsUrl);
@@ -925,6 +967,7 @@ describe('AdminAppComponent', () => {
       await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
       expect(button.disabled).toBe(false);
       expect(skipToggle.disabled).toBe(false);
+      expect(dateInput.disabled).toBe(false);
       expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
       if (html) {
