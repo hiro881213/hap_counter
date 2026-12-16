@@ -15,6 +15,7 @@
       @let status = store.bbsAnalyticsStatus ?? 'PENDING';
       @let statusLabel = statusLabels[status];
       @let executedAt = store.bbsAnalyticsLastExecutedAt;
+      @let range = store.hasBbsPosts ? (selectedRange() ?? 'POST_NO') : 'DATE';
       <h2 class="store-name">{{ store.name }}</h2>
       <section class="store-summary" aria-labelledby="analysis-title">
         <h3 id="analysis-title">BBS解析設定・実行</h3>
@@ -43,15 +44,15 @@
             }
           </div>
           <div class="analysis-actions">
-            <mat-radio-group class="analysis-range" aria-label="解析する範囲" [value]="analysisRange()"
-              [disabled]="running()" (change)="analysisRange.set($event.value)">
+            <mat-radio-group class="analysis-range" aria-label="解析する範囲" [value]="range"
+              [disabled]="running()" (change)="selectedRange.set($event.value)">
               <mat-radio-button value="DATE">取得年月日で解析</mat-radio-button>
               <mat-radio-button value="POST_NO" [disabled]="!store.hasBbsPosts">投稿Noまで繰り返し解析</mat-radio-button>
             </mat-radio-group>
             <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
               <mat-label>取得年月日</mat-label>
               <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()"
-                [disabled]="running() || analysisRange() === 'POST_NO'"
+                [disabled]="running() || range === 'POST_NO'"
                 (click)="analysisPicker.open()" (dateChange)="analysisDate.set($event.value)" />
               <mat-datepicker-toggle matIconSuffix [for]="analysisPicker" aria-label="取得年月日を選択" />
               <mat-datepicker #analysisPicker />
@@ -61,7 +62,7 @@
               3分以内はスキップ
             </mat-slide-toggle>
             <button mat-flat-button type="button" class="manual-run-button"
-              [disabled]="running() || savingVisit" (click)="runManually(store.name, skipRecentSuccess.checked)">
+              [disabled]="running() || savingVisit" (click)="runManually(store.name, skipRecentSuccess.checked, range)">
               <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
                 <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
               </svg>

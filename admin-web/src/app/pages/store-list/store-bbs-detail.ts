@@ -57,8 +57,16 @@ interface AnalysisResult {
 
 const initialAnalysis: AnalysisResult = { runFailed: false, skipped: false, html: '' };
 
-type DetailAction =
-  { type: 'refresh'; result: AnalysisResult } | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
+type AnalysisRange = 'DATE' | 'POST_NO';
+
+interface AnalyzeAction {
+  type: 'analyze';
+  storeName: string;
+  skipRecentSuccess: boolean;
+  range: AnalysisRange;
+}
+
+type DetailAction = { type: 'refresh'; result: AnalysisResult } | AnalyzeAction;
 
 type EditablePost = Omit<BbsPost, 'analysisStatus'> & {
   editor: VisitEditor;
@@ -113,7 +121,8 @@ export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  protected readonly analysisRange = signal<'DATE' | 'POST_NO'>('DATE');
+  /** 画面で選んだ解析範囲。未選択なら、保存済みの投稿の有無に応じた初期値を使う。 */
+  protected readonly selectedRange = signal<AnalysisRange | null>(null);
   protected readonly analysisDate = signal(currentPostDate());
   protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
@@ -262,7 +271,7 @@ export class StoreBbsDetailComponent {
     distinctUntilChanged(),
     switchMap(storeId => {
       const initialDate = currentPostDate();
-      this.analysisRange.set('DATE');
+      this.selectedRange.set(null);
       this.analysisDate.set(initialDate);
       this.searchDate.set(initialDate);
       this.dateType.set('POSTED');
@@ -273,9 +282,7 @@ export class StoreBbsDetailComponent {
         startWith({ type: 'refresh', result: initialAnalysis } as const),
         filter(() => !this.running()),
         switchMap(action =>
-          action.type === 'analyze'
-            ? this.executeAnalysis(storeId, action.storeName, action.skipRecentSuccess)
-            : this.loadStore(storeId, action.result),
+          action.type === 'analyze' ? this.executeAnalysis(storeId, action) : this.loadStore(storeId, action.result),
         ),
         scan(
           (previous, next) => ({
@@ -295,11 +302,11 @@ export class StoreBbsDetailComponent {
     this.actions.next({ type: 'refresh', result: { runFailed, html, skipped: false } });
   }
 
-  protected runManually(storeName: string, skipRecentSuccess: boolean): void {
-    this.actions.next({ type: 'analyze', storeName, skipRecentSuccess });
+  protected runManually(storeName: string, skipRecentSuccess: boolean, range: AnalysisRange): void {
+    this.actions.next({ type: 'analyze', storeName, skipRecentSuccess, range });
   }
 
-  private executeAnalysis(storeId: string | null, storeName: string, skipRecentSuccess: boolean) {
+  private executeAnalysis(storeId: string | null, { storeName, skipRecentSuccess, range }: AnalyzeAction) {
     const dialogRef = this.dialog.open(this.progressDialog(), {
       ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
@@ -308,15 +315,15 @@ export class StoreBbsDetailComponent {
       disableClose: true,
     });
     this.running.set(true);
-    const range =
-      this.analysisRange() === 'POST_NO'
+    const target =
+      range === 'POST_NO'
         ? { untilSavedPost: true }
         : { targetDate: formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US') };
 
     return this.http
       .post<{ html: string } | null>(
         '/batch-api/analyze-bbs',
-        { storeId, skipRecentSuccess, ...range },
+        { storeId, skipRecentSuccess, ...target },
         { timeout: 35_000 },
       )
       .pipe(
@@ -349,10 +356,6 @@ export class StoreBbsDetailComponent {
         message: '店舗が見つかりません。',
         loadFailed: false,
       })),
-      tap(({ store }) => {
-        // 起点になる投稿がない店舗では「投稿Noまで繰り返し解析」を選べない。
-        if (!store?.hasBbsPosts) this.analysisRange.set('DATE');
-      }),
       catchError(() =>
         of({
           ...analysisResult,
