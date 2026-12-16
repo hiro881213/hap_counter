@@ -33,9 +33,10 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
-import { postAvatars, visitGroups } from './post-avatars';
+import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
+import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
 import { happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
 
@@ -88,6 +89,7 @@ const loading: StoreBbsDetail = {
     MatTooltipModule,
     RouterLink,
     VisitCountsComponent,
+    VisitSummaryComponent,
   ],
   providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
   styleUrl: './store-bbs-detail.scss',
@@ -95,7 +97,6 @@ const loading: StoreBbsDetail = {
 })
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
-  protected readonly visitGroups = visitGroups;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
@@ -156,12 +157,8 @@ export class StoreBbsDetailComponent {
         return this.http
           .get<BbsVisit>(`${happingBarsUrl}/${storeId}/visit-summary`, { params: { date: visitDate } })
           .pipe(
-            map(counts => ({
-              visitDate,
-              counts,
-              total: counts.maleCount + counts.femaleCount + counts.unknownGenderCount,
-            })),
-            catchError(() => of({ visitDate, counts: null, total: null })),
+            map((counts): VisitSummary => ({ visitDate, counts })),
+            catchError(() => of<VisitSummary>({ visitDate, counts: null })),
           );
       }),
     );

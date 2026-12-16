@@ -60,9 +60,11 @@ main {
   align-self: start;
 
   // 投稿が多いときも、解析の設定と実行をすぐに操作できるようにする。
-  @media (min-width: 48.01rem) and (min-height: 54rem) {
+  @media (min-width: 48.01rem) and (min-height: 60rem) {
     position: sticky;
     top: 1rem;
+    max-block-size: calc(100dvh - 2rem);
+    overflow-y: auto;
   }
 }
 
@@ -107,90 +109,6 @@ main {
   }
 }
 
-.visit-summary {
-  margin-block-start: 1rem;
-  padding: 0.875rem 1rem;
-  border: 1px solid #dce3eb;
-  border-radius: 0.75rem;
-  font-size: var(--font-size-control);
-
-  h4,
-  dl,
-  dd {
-    margin: 0;
-  }
-
-  h4 {
-    color: #203956;
-    font-size: inherit;
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.75rem clamp(0.75rem, 3cqi, 1.5rem);
-    max-inline-size: 34rem;
-    margin: 1rem auto 0.25rem;
-
-    > div {
-      padding: 0.5rem;
-      border-radius: 0.625rem;
-      background: #eef1f4;
-      text-align: center;
-    }
-
-    > .visit-summary-total {
-      background: #e3f4e8;
-    }
-
-    > [data-group='maleCount'] {
-      background: #e3f0ff;
-    }
-
-    > [data-group='femaleCount'] {
-      background: #ffe8f0;
-    }
-  }
-
-  dt {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.25rem;
-    color: #475569;
-    font-size: var(--font-size-meta);
-    font-weight: 600;
-  }
-
-  dd {
-    color: #203956;
-    font-size: 1.375rem;
-    font-weight: 700;
-    line-height: 1.4;
-    font-variant-numeric: tabular-nums;
-  }
-
-  small {
-    margin-inline-start: 0.125rem;
-    font-size: var(--font-size-meta);
-    font-weight: 600;
-  }
-}
-
-.visit-summary-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 0.75rem;
-
-  span {
-    color: #475569;
-    font-size: var(--font-size-meta);
-    font-variant-numeric: tabular-nums;
-  }
-}
-
 .post-date,
 .visit-date {
   @include mat.form-field-overrides((
@@ -198,12 +116,15 @@ main {
     container-vertical-padding: 0.625rem,
   ));
 
-  flex: 0 1 12rem;
   min-inline-size: 0;
 
   input {
     cursor: pointer;
   }
+}
+
+.post-date {
+  flex: 0 1 12rem;
 }
 
 .post-list p[role='alert'],
@@ -638,10 +559,6 @@ h3 {
 }
 
 @container posts (max-width: 33rem) {
-  .visit-summary dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .post-date-type {
     flex-basis: 100%;
   }

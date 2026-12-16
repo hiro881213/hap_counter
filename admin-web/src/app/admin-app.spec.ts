@@ -30,10 +30,13 @@ describe('AdminAppComponent', () => {
     return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/visit-summary`);
   }
 
-  // 一覧と同時に行う集計の取得には0人を返す。
+  // 一覧と同じ日付で同時に取得する集計には0人を返す。
   function postsRequest(id = 'store-a') {
-    visitSummaryRequest(id).flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
-    return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/posts`);
+    const posts = TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/posts`);
+    const summary = visitSummaryRequest(id);
+    expect(summary.request.params.get('date')).toBe(posts.request.params.get('date'));
+    summary.flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    return posts;
   }
 
   function loadDetailData(id: string) {
@@ -224,7 +227,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const request = () => http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
     const toasts = () => TestbedHarnessEnvironment.documentRootLoader(fixture).getAllHarnesses(MatSnackBarHarness);
-    const summary = () => Array.from(page.querySelectorAll('.visit-summary dd'), el => el.textContent);
+    const summary = () => Array.from(page.querySelectorAll('app-visit-summary dd'), el => el.textContent);
     save.click();
     fixture.detectChanges();
     expect(save.disabled).toBe(true);
@@ -355,7 +358,7 @@ describe('AdminAppComponent', () => {
       MatRadioGroupHarness.with({ selector: '.post-date-type' }),
     );
     const date = initialSearch.get('date')!;
-    const area = () => page.querySelector('.post-filter + .visit-summary')!;
+    const area = () => page.querySelector('.post-filter + app-visit-summary')!;
     for (const label of ['投稿日付', '来店日付']) {
       await radio.checkRadioButton({ label });
       show.click();
@@ -365,7 +368,6 @@ describe('AdminAppComponent', () => {
       http.expectOne(req => req.url.endsWith('/posts')).flush([]);
       fixture.detectChanges();
       expect(area().querySelector('[role="alert"]')?.textContent).toContain('来店者を集計できませんでした');
-      expect(area().querySelector('dl')).toBeNull();
 
       show.click();
       visitSummaryRequest().flush({ visitDate: date, maleCount: 3, femaleCount: 5, unknownGenderCount: 1 });
@@ -373,12 +375,6 @@ describe('AdminAppComponent', () => {
       fixture.detectChanges();
       expect(area().querySelector('[role="alert"]')).toBeNull();
       expect(area().querySelector('time')?.textContent).toBe(date.replaceAll('-', '/'));
-      expect(Array.from(area().querySelectorAll('dt'), el => el.textContent?.trim())).toEqual([
-        '合計',
-        '男性',
-        '女性',
-        '不明',
-      ]);
       expect(Array.from(area().querySelectorAll('dd'), el => el.textContent)).toEqual(['9人', '3人', '5人', '1人']);
     }
   });

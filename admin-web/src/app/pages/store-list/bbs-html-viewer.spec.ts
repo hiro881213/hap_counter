@@ -80,3 +80,11 @@ it('投稿一覧のJSONを整形し、原文に切り替えられる', async () 
   fixture.detectChanges();
   expect(editor().state.doc.toString()).toBe(original);
 });
+
+it('HTMLがない間だけ表示欄を小さくする', async () => {
+  const { page, fixture } = await mount('');
+  expect(page.classList.contains('empty')).toBe(true);
+  fixture.componentRef.setInput('source', '<p>投稿</p>');
+  fixture.detectChanges();
+  expect(page.classList.contains('empty')).toBe(false);
+});

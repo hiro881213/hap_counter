@@ -96,35 +96,7 @@
           </mat-form-field>
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
-        @let summary = detail.visitSummary | async;
-        <section class="visit-summary" aria-labelledby="visit-summary-title">
-          <div class="visit-summary-header">
-            <h4 id="visit-summary-title">来店者の集計</h4>
-            @if (summary) {
-              <span>来店日 <time [attr.datetime]="summary.visitDate">{{ summary.visitDate | date:'yyyy/MM/dd' }}</time></span>
-            }
-          </div>
-          @if (summary && !summary.counts) {
-            <span role="alert">来店者を集計できませんでした。もう一度「表示」を押してください。</span>
-          } @else {
-            <dl>
-              <div class="visit-summary-total">
-                <dt>合計</dt>
-                <dd>{{ summary?.total ?? '-' }}<small>人</small></dd>
-              </div>
-              @for (group of visitGroups; track group.key) {
-                <div [attr.data-group]="group.key">
-                  <dt>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"
-                      [style.color]="group.color"><path [attr.d]="group.path" /></svg>
-                    {{ group.label }}
-                  </dt>
-                  <dd>{{ summary?.counts?.[group.key] ?? '-' }}<small>人</small></dd>
-                </div>
-              }
-            </dl>
-          }
-        </section>
+        <app-visit-summary [summary]="detail.visitSummary | async" />
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
         } @else if (list && !list.items.length) {

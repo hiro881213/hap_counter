@@ -1,0 +1,27 @@
+<section aria-labelledby="visit-summary-title">
+  @let current = summary();
+  <header>
+    <h4 id="visit-summary-title">来店者の集計</h4>
+    @if (current) {
+      <span>来店日 <time [attr.datetime]="current.visitDate">{{ current.visitDate | date:'yyyy/MM/dd' }}</time></span>
+    }
+  </header>
+  @if (current && !current.counts) {
+    <span role="alert">来店者を集計できませんでした。もう一度「表示」を押してください。</span>
+  } @else {
+    <dl>
+      @for (item of items(); track item.key) {
+        <div [attr.data-group]="item.key">
+          <dt>
+            @if (item.path) {
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"
+                [style.color]="item.color"><path [attr.d]="item.path" /></svg>
+            }
+            {{ item.label }}
+          </dt>
+          <dd>{{ item.count ?? '-' }}<small>人</small></dd>
+        </div>
+      }
+    </dl>
+  }
+</section>
