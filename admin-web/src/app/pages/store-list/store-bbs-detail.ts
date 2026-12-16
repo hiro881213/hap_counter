@@ -96,10 +96,9 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  protected readonly postDate = signal(currentPostDate());
+  protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
-  protected readonly displayedDate = signal<Date | null>(null);
-  private readonly displayedDateType = signal<BbsPostDateType>('POSTED');
+  protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
   protected readonly running = signal(false);
   protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
@@ -120,8 +119,9 @@ export class StoreBbsDetailComponent {
       startWith(undefined),
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
-        const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
-        const dateType = this.displayedDateType();
+        const search = this.displayed() ?? { date: initialDate, dateType: 'POSTED' };
+        const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
+        const dateType = search.dateType;
         const visitDate = dateType === 'VISITED' ? date : undefined;
         const posts = this.http
           .get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } })
@@ -206,8 +206,7 @@ export class StoreBbsDetailComponent {
   }
 
   protected showPosts(): void {
-    this.displayedDate.set(this.postDate());
-    this.displayedDateType.set(this.dateType());
+    this.displayed.set({ date: this.searchDate(), dateType: this.dateType() });
     this.reloadPosts.next();
   }
 
@@ -216,10 +215,9 @@ export class StoreBbsDetailComponent {
     distinctUntilChanged(),
     switchMap(storeId => {
       const initialDate = currentPostDate();
-      this.postDate.set(initialDate);
-      this.displayedDate.set(null);
+      this.searchDate.set(initialDate);
       this.dateType.set('POSTED');
-      this.displayedDateType.set('POSTED');
+      this.displayed.set(null);
       const posts = this.loadPosts(storeId, initialDate);
       return this.actions.pipe(
         startWith({ type: 'refresh', result: initialAnalysis } as const),

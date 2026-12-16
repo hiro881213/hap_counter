@@ -1,7 +1,7 @@
 import { type HttpErrorResponse } from '@angular/common/http';
 import { computed, inject, signal, type Signal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { Toast } from '../toast';
+import { Toast, type ToastAction } from '../toast';
 
 export interface AdminListViewState {
   readonly records: Signal<readonly unknown[] | null>;
@@ -28,11 +28,7 @@ export function createAdminListState<T>(load: () => Observable<readonly T[]>) {
     });
   }
 
-  function update(
-    request: Observable<unknown>,
-    action: '保存' | '削除',
-    errorMessage: (status: number) => string,
-  ): void {
+  function update(request: Observable<unknown>, action: ToastAction, errorMessage: (status: number) => string): void {
     if (busy()) return;
 
     updating.set(true);

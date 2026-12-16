@@ -31,10 +31,12 @@ describe('AdminAppComponent', () => {
   }
 
   function loadDetailData(id: string) {
-    postsRequest(id).flush([]);
+    const posts = postsRequest(id);
+    posts.flush([]);
     TestBed.inject(HttpTestingController)
       .expectOne(`${happingBarsUrl}/${id}/excluded-authors`)
       .flush({ selected: [], candidates: [] });
+    return posts.request.params;
   }
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
@@ -520,10 +522,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
-    const initial = postsRequest('store-b');
-    expect(initial.request.params.get('dateType')).toBe('POSTED');
-    initial.flush([]);
-    http.expectOne(`${happingBarsUrl}/store-b/excluded-authors`).flush({ selected: [], candidates: [] });
+    expect(loadDetailData('store-b').get('dateType')).toBe('POSTED');
     fixture.detectChanges();
     expect(label()).toBe('投稿日付');
   });
@@ -534,22 +533,9 @@ describe('AdminAppComponent', () => {
   ])('投稿日付の初期表示を%sにする', async (_, now, expected) => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
     try {
-      const fixture = TestBed.createComponent(AdminAppComponent);
-      fixture.detectChanges();
-      await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
-      fixture.detectChanges();
-      TestBed.inject(HttpTestingController)
-        .expectOne(happingBarsUrl)
-        .flush([{ id: 'store-a', name: '店舗A' }]);
-      fixture.detectChanges();
-      const request = postsRequest();
-      expect(request.request.params.get('date')).toBe(expected);
-      request.flush([]);
-      TestBed.inject(HttpTestingController)
-        .expectOne(`${happingBarsUrl}/store-a/excluded-authors`)
-        .flush({ selected: [], candidates: [] });
-      fixture.detectChanges();
-      const input = fixture.nativeElement.querySelector('.post-date input') as HTMLInputElement;
+      const { page, initialSearch } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+      expect(initialSearch.get('date')).toBe(expected);
+      const input = page.querySelector<HTMLInputElement>('.post-date input')!;
       expect(input.value).toBe(new Date(`${expected}T00:00:00`).toLocaleDateString('ja-JP'));
     } finally {
       clock.mockRestore();
@@ -665,10 +651,10 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
-    loadDetailData('store-a');
+    const initialSearch = loadDetailData('store-a');
 
     const button = page.querySelector<HTMLButtonElement>('.manual-run-button')!;
-    return { fixture, router, http, page, button };
+    return { fixture, router, http, page, button, initialSearch };
   }
 
   it('スキップ時は再取得方法を案内し、同じ店舗で取得済みのJSONを維持する', async () => {

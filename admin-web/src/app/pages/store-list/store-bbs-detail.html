@@ -84,8 +84,8 @@
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ dateLabel }}</mat-label>
-            <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
-              (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
+            <input matInput readonly [matDatepicker]="picker" [value]="searchDate()"
+              (click)="picker.open()" (dateChange)="searchDate.set($event.value)" />
             <mat-datepicker-toggle matIconSuffix [for]="picker" [aria-label]="dateLabel + 'を選択'" />
             <mat-datepicker #picker />
           </mat-form-field>
@@ -95,8 +95,8 @@
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
         } @else if (list && !list.items.length) {
           <p class="post-thread" role="status">
-            @if (displayedDate(); as date) {
-              {{ date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
+            @if (displayed(); as search) {
+              {{ search.date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
             } @else {
               表示できる投稿がありません。
             }
