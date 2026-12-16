@@ -584,6 +584,33 @@ class AdminApiTest {
     }
 
     @Test
+    fun `store list tells whether each store has any saved BBS posts`() {
+        val withPosts = createStore("投稿あり店舗").read<String>("$.id")
+        val withoutPosts = createStore("投稿なし店舗").read<String>("$.id")
+        val posts = List(2) { UUID.randomUUID() }
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                posts.forEachIndexed { index, post ->
+                    sql.executeUpdate("""
+                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                        VALUES ('$post', '$withPosts', $index, '投稿者', '', '')
+                    """.trimIndent())
+                }
+            }
+        }
+        fun hasPosts(): Map<Any?, Any?> {
+            val response = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response
+            return JsonPath.parse(response.contentAsString).read<List<Map<String, Any?>>>("$")
+                .associate { it["id"] to it["hasBbsPosts"] }
+        }
+        assertEquals(mapOf<Any?, Any?>(withPosts to true, withoutPosts to false), hasPosts())
+        mvc.perform(delete("$stores/$withPosts/posts/${posts[0]}")).andExpect(status().isNoContent)
+        assertEquals(true, hasPosts()[withPosts])
+        mvc.perform(delete("$stores/$withPosts/posts/${posts[1]}")).andExpect(status().isNoContent)
+        assertEquals(false, hasPosts()[withPosts])
+    }
+
+    @Test
     fun `deleting a store removes only its own BBS analysis results`() {
         val removed = UUID.fromString(createStore("削除する店舗").read<String>("$.id"))
         val retained = UUID.fromString(createStore("残す店舗").read<String>("$.id"))

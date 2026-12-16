@@ -2,11 +2,11 @@ import { mdiAccountQuestion, mdiFaceMan, mdiFaceWoman, mdiHeart } from '@mdi/js'
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDatepickerToggleHarness } from '@angular/material/datepicker/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuHarness } from '@angular/material/menu/testing';
-import { MatRadioGroupHarness } from '@angular/material/radio/testing';
+import { MatRadioButtonHarness, MatRadioGroupHarness } from '@angular/material/radio/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -408,8 +408,13 @@ describe('AdminAppComponent', () => {
     }
   });
 
+  const postNoRadio = (fixture: ComponentFixture<unknown>) =>
+    TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatRadioButtonHarness.with({ label: '投稿Noまで繰り返し解析' }),
+    );
+
   async function openPostList() {
-    const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A', hasBbsPosts: true }]);
     const { fixture, page, http } = detail;
     const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
     show.click();
@@ -495,16 +500,23 @@ describe('AdminAppComponent', () => {
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
   });
 
-  it('連続削除で最後の投稿を消すと再取得せず0件を表示し、手動更新で最新の投稿を表示する', async () => {
-    const { fixture, page, respond, deletion, show, posts, progress } = await openPostList();
+  it('連続削除で最後の投稿を消すと投稿は再取得せず0件を表示して店舗情報だけ更新し、手動更新で最新の投稿を表示する', async () => {
+    const { fixture, page, http, respond, deletion, show, posts, progress } = await openPostList();
+    const radio = await postNoRadio(fixture);
+    await radio.check();
     await respond('OK');
     deletion('post-b').flush(null);
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
     await respond('OK', 1);
+    expect(await radio.isDisabled()).toBe(false);
     deletion('post-a').flush(null);
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts: false }]);
     fixture.detectChanges();
+    expect(await radio.isDisabled()).toBe(true);
+    expect(await radio.isChecked()).toBe(false);
+    expect(page.querySelector<HTMLInputElement>('.analysis-date input')!.disabled).toBe(false);
     expect(progress()).toBeNull();
     expect(page.querySelector('.post-thread[role="status"]')?.textContent).toContain('表示できる投稿がありません');
     show.click();
@@ -661,7 +673,7 @@ describe('AdminAppComponent', () => {
 
   it('解析する範囲を選択でき、投稿Noまでの解析では取得年月日を送らず、店舗を変えると初期値に戻る', async () => {
     const stores = [
-      { id: 'store-a', name: '店舗A' },
+      { id: 'store-a', name: '店舗A', hasBbsPosts: true },
       { id: 'store-b', name: '店舗B' },
     ];
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
@@ -706,6 +718,24 @@ describe('AdminAppComponent', () => {
     );
     expect(await nextStoreRadio.getCheckedValue()).toBe('DATE');
     expect(page.querySelector<HTMLInputElement>('.analysis-date input')!.disabled).toBe(false);
+  });
+
+  it('保存済みの投稿がない店舗では投稿Noまでの解析を選択できず、解析で投稿が保存されると選択できる', async () => {
+    const { fixture, http, page, button, initialSearch } = await openBbsDetail([
+      { id: 'store-a', name: '店舗A', hasBbsPosts: false },
+    ]);
+    const radio = await postNoRadio(fixture);
+    expect(await radio.isDisabled()).toBe(true);
+    expect(page.querySelectorAll('.analysis-range input:disabled')).toHaveLength(1);
+
+    button.click();
+    const run = http.expectOne('/batch-api/analyze-bbs');
+    expect(run.request.body.targetDate).toBe(initialSearch.get('date'));
+    run.flush({ html: '' });
+    postsRequest().flush([]);
+    http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts: true }]);
+    fixture.detectChanges();
+    expect(await radio.isDisabled()).toBe(false);
   });
 
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
@@ -807,7 +837,10 @@ describe('AdminAppComponent', () => {
   };
 
   async function openBbsDetail(
-    stores: readonly Pick<HappingBar, 'id' | 'name' | 'bbsAnalyticsStatus' | 'bbsAnalyticsLastExecutedAt'>[],
+    stores: readonly Pick<
+      HappingBar,
+      'id' | 'name' | 'bbsAnalyticsStatus' | 'bbsAnalyticsLastExecutedAt' | 'hasBbsPosts'
+    >[],
   ) {
     const fixture = TestBed.createComponent(AdminAppComponent);
     const router = TestBed.inject(Router);

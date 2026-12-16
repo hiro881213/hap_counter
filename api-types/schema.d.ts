@@ -368,6 +368,8 @@ export interface components {
              * @description Execution time of the latest BBS analysis result, if available.
              */
             bbsAnalyticsLastExecutedAt?: string | null;
+            /** @description Whether any BBS posts are saved for the store, included in the store list response. */
+            hasBbsPosts?: boolean;
             /** Format: uuid */
             locationId?: string | null;
             /** Format: date-time */

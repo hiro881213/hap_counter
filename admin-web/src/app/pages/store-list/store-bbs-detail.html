@@ -46,7 +46,7 @@
             <mat-radio-group class="analysis-range" aria-label="解析する範囲" [value]="analysisRange()"
               [disabled]="running()" (change)="analysisRange.set($event.value)">
               <mat-radio-button value="DATE">取得年月日で解析</mat-radio-button>
-              <mat-radio-button value="POST_NO">投稿Noまで繰り返し解析</mat-radio-button>
+              <mat-radio-button value="POST_NO" [disabled]="!store.hasBbsPosts">投稿Noまで繰り返し解析</mat-radio-button>
             </mat-radio-group>
             <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
               <mat-label>取得年月日</mat-label>
@@ -145,7 +145,7 @@
                   </svg>
                   <button appListDelete class="post-delete" matTooltip="投稿を削除"
                     [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post)"></button>
+                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list!.items.length === 1 ? detail : null)"></button>
                 </div>
                 <div class="post-body">
                   <div class="post-meta">

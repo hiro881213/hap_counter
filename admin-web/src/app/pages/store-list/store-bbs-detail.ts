@@ -222,7 +222,8 @@ export class StoreBbsDetailComponent {
       });
   }
 
-  protected deletePost(storeId: string, post: EditablePost): void {
+  /** 一覧の最後の投稿を削除する場合は、保存済みの投稿が残っているかを確認し直すため detail を渡す。 */
+  protected deletePost(storeId: string, post: EditablePost, detail: StoreBbsDetail | null): void {
     confirmDelete(this.dialog, {
       title: '投稿を削除',
       name: `No.${post.internalNo} ${post.authorName} ／ ${post.title}`,
@@ -240,6 +241,7 @@ export class StoreBbsDetailComponent {
         next: () => {
           this.deleteState.set('idle');
           this.deletedPost.next(post.id);
+          if (detail) this.refresh(detail);
           this.reloadVisitSummary.next();
           this.toast.success('削除');
         },
@@ -347,6 +349,10 @@ export class StoreBbsDetailComponent {
         message: '店舗が見つかりません。',
         loadFailed: false,
       })),
+      tap(({ store }) => {
+        // 起点になる投稿がない店舗では「投稿Noまで繰り返し解析」を選べない。
+        if (!store?.hasBbsPosts) this.analysisRange.set('DATE');
+      }),
       catchError(() =>
         of({
           ...analysisResult,

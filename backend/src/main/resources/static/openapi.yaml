@@ -593,6 +593,9 @@ components:
           format: date-time
           nullable: true
           description: Execution time of the latest BBS analysis result, if available.
+        hasBbsPosts:
+          type: boolean
+          description: Whether any BBS posts are saved for the store, included in the store list response.
         locationId:
           type: string
           format: uuid

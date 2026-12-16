@@ -21,6 +21,7 @@ internal data class HappingBar(
     val updatedAt: OffsetDateTime,
     val bbsAnalyticsStatus: BbsAnalyticsStatus? = null,
     val bbsAnalyticsLastExecutedAt: OffsetDateTime? = null,
+    val hasBbsPosts: Boolean? = null,
 )
 
 internal data class HappingBarFields(
