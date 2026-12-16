@@ -22,8 +22,20 @@
 }
 
 main {
+  @include mat.button-overrides((
+    filled-container-color: #0369a1,
+    filled-label-text-color: #fff,
+    filled-container-shape: 0.5rem,
+    filled-label-text-weight: 650,
+  ));
+  @include mat.form-field-overrides((
+    outlined-container-shape: 0.75rem,
+    outlined-outline-color: #c5d2dc,
+    outlined-label-text-color: #475569,
+  ));
+
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   column-gap: 1.5rem;
   max-inline-size: 91.5rem;
   padding-block-start: clamp(0.75rem, 2.5vw, 1.5rem);
@@ -43,23 +55,52 @@ main {
   }
 }
 
+.store-summary {
+  container: summary / inline-size;
+  align-self: start;
+
+  // 投稿が多いときも、解析の設定と実行をすぐに操作できるようにする。
+  @media (min-width: 48.01rem) and (min-height: 54rem) {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
 .post-list {
-  container-type: inline-size;
+  container: posts / inline-size;
+}
+
+.post-list-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.post-count {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: var(--font-size-meta);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }
 
 .post-date-type {
   display: flex;
+  flex: 1 0 auto;
   flex-wrap: wrap;
-  column-gap: 0.75rem;
-  margin-block-start: 0.5rem;
+  column-gap: 0.5rem;
   margin-inline-start: -0.625rem;
 }
 
 .post-filter {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  margin-block-start: 0.5rem;
+  gap: 0.5rem 0.75rem;
+  margin-block-start: 1rem;
+  padding: 0.75rem 1rem;
 
   button {
     flex: none;
@@ -69,12 +110,11 @@ main {
 .post-date,
 .visit-date {
   @include mat.form-field-overrides((
-    outlined-container-shape: 0.75rem,
-    outlined-outline-color: #c5d2dc,
-    outlined-label-text-color: #475569,
+    container-height: 2.75rem,
+    container-vertical-padding: 0.625rem,
   ));
 
-  inline-size: 14rem;
+  flex: 0 1 12rem;
   min-inline-size: 0;
 
   input {
@@ -83,6 +123,7 @@ main {
 }
 
 .post-list p[role='alert'],
+.post-filter,
 .analysis-status {
   border-radius: 0.75rem;
   background: #f4f7fb;
@@ -114,7 +155,7 @@ main {
 .store-summary,
 .post-list {
   box-sizing: border-box;
-  padding: clamp(1.25rem, 4vw, 2rem);
+  padding: clamp(1.125rem, 2.5vw, 1.75rem);
   border: 1px solid #e1e7ef;
   border-radius: 1rem;
   background: #fff;
@@ -128,7 +169,7 @@ main {
 
 h3 {
   margin: 0;
-  font-size: var(--font-size-section-title);
+  font-size: 1.125rem;
 }
 
 .store-name,
@@ -148,7 +189,7 @@ h3 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1rem;
-  margin-block-start: 1.375rem;
+  margin-block-start: 1rem;
   padding: 0.875rem 1rem;
   color: var(--analysis-status-text-color);
   font-weight: var(--analysis-status-text-weight);
@@ -224,17 +265,6 @@ h3 {
 .analysis-timestamp-empty {
   color: #64748b;
   text-align: center;
-}
-
-.post-filter button,
-.manual-run-button {
-  @include mat.button-overrides((
-    filled-container-color: #0369a1,
-    filled-label-text-color: #fff,
-    filled-container-shape: 0.5rem,
-    filled-container-height: 2.5rem,
-    filled-label-text-weight: 650,
-  ));
 }
 
 .manual-run-button {
@@ -343,7 +373,7 @@ h3 {
 
 .post-thread {
   position: relative;
-  margin-block-start: 1.375rem;
+  margin-block-start: 1rem;
   padding: 1.125rem clamp(0.75rem, 3cqi, 1.25rem);
   border-radius: 0.875rem;
   background: #f0f6f3;
@@ -419,15 +449,11 @@ h3 {
 }
 
 .post-message {
+  container: message / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 0.875rem;
+  gap: 0.625rem;
   margin-block-start: 0.5rem;
-
-  @container (min-width: 32rem) {
-    grid-template-columns: minmax(0, 1fr) clamp(18rem, 52cqi, 21rem);
-  }
 }
 
 @include row-actions.buttons('.post');
@@ -444,22 +470,30 @@ h3 {
 .visit-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.625rem;
   container-type: inline-size;
+  padding: 0.75rem;
+  border: 1px solid #d7e5df;
+  border-radius: 0.875rem;
+  background: #fff;
 
   > button {
     justify-self: end;
     @include mat.button-overrides((
-      filled-container-height: 2rem,
+      filled-container-height: 2.25rem,
       filled-horizontal-padding: 1rem,
     ));
   }
-}
 
-.visit-date {
-  inline-size: 100%;
-  border-radius: var(--mat-form-field-outlined-container-shape, 4px);
-  background: #fff;
+  > [role='alert'] {
+    grid-column: 1 / -1;
+    font-size: var(--font-size-control);
+  }
+
+  @container message (min-width: 35rem) {
+    grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr) auto;
+  }
 }
 
 .post-bubble {
@@ -519,33 +553,38 @@ h3 {
   }
 }
 
-@container (max-width: 16rem) {
-  .post-filter {
-    flex-direction: column;
-    align-items: stretch;
+@container posts (max-width: 33rem) {
+  .post-date-type {
+    flex-basis: 100%;
   }
 
   .post-date {
-    inline-size: 100%;
+    flex: 1 1 9rem;
   }
 }
 
-@container (max-width: 23rem) {
+@container posts (max-width: 23rem) {
   .post {
-    grid-template-columns: 2rem minmax(0, 1fr);
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: center;
   }
 
+  .post-author-actions,
   .post-body {
     display: contents;
+  }
+
+  .post-delete {
+    grid-area: 1 / 3;
+  }
+
+  .post-meta {
+    grid-area: 1 / 2;
   }
 
   .post-message {
     grid-column: 1 / -1;
     margin-block-start: 0;
-  }
-
-  .post-meta {
-    align-content: center;
   }
 
   .post-bubble::before {

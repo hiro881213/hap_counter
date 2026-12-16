@@ -90,6 +90,7 @@ async function formatHtml(source: string): Promise<string> {
 
 @Component({
   selector: 'app-bbs-html-viewer',
+  host: { '[class.empty]': '!source()' },
   imports: [MatButtonModule],
   template: `
     <div class="toolbar">
@@ -115,6 +116,9 @@ async function formatHtml(source: string): Promise<string> {
       display: block;
       min-width: 0;
       margin-top: 1.5rem;
+    }
+    :host(.empty) {
+      --bbs-html-height: 6rem;
     }
     .toolbar {
       display: flex;
@@ -179,7 +183,7 @@ export class BbsHtmlViewerComponent {
           EditorView.theme({
             '&': { color: '#334155', backgroundColor: '#fff', fontSize: 'var(--font-size-meta)' },
             '.cm-scroller': {
-              height: 'clamp(16rem, 48vh, 36rem)',
+              height: 'var(--bbs-html-height, clamp(16rem, 48vh, 36rem))',
               overflow: 'auto',
               fontFamily: 'ui-monospace, monospace',
               lineHeight: '1.65',

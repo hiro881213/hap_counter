@@ -381,6 +381,7 @@ describe('AdminAppComponent', () => {
     expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
     expect(target.disabled).toBe(true);
     expect(page.querySelectorAll('.post-delete:disabled')).toHaveLength(2);
+    expect(page.querySelector('.post-count')?.textContent).toBe('2件');
     expect(toasts()).toEqual([]);
     deletion('post-b').flush(null, { status: 500, statusText: 'Error' });
     expect(toasts()).toEqual([['削除に失敗しました', 'error-toast']]);
@@ -395,6 +396,7 @@ describe('AdminAppComponent', () => {
     http.expectNone(req => req.url === url);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(1);
+    expect(page.querySelector('.post-count')?.textContent).toBe('1件');
     expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
     expect(progress()).toBeNull();
     expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
@@ -457,6 +459,7 @@ describe('AdminAppComponent', () => {
     postsRequest().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('投稿を取得できませんでした');
+    expect(page.querySelector('.post-count')).toBeNull();
     show.click();
     postsRequest().flush([]);
     fixture.detectChanges();
