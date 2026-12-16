@@ -36,6 +36,7 @@ internal class AdminHappingBarController(
             BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
+                .analysisStatus(it.analysisStatus?.let(BbsPostInfo.AnalysisStatusEnum::valueOf))
                 .visits(it.visits.map(::visitInfo))
         })
 

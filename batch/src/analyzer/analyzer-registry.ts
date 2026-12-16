@@ -1,15 +1,26 @@
 import type { BbsPost } from '../model/bbs-post.ts';
+import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
-import { parseHideOutTen } from './hide-out-ten.ts';
+import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
-  requestUrl?: (url: URL) => string;
-  parse: (html: string, excludedAuthors: readonly string[]) => BbsPost[];
+  /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
+  fetch?: (url: URL, access: (url: string) => Promise<string>, targetDate?: string) => Promise<string[]>;
+  parse: (html: string, excludedAuthors: readonly string[], targetDate?: string) => BbsPost[];
 }
 
 const analyzers = new Map<string, BbsAnalyzer>([
-  ['HIDE_OUT_TEN', { parse: parseHideOutTen, requestUrl: url => new URL('/bbs-api/posts?page=1', url).href }],
+  [
+    'HIDE_OUT_TEN',
+    {
+      fetch: fetchHideOutTen,
+      parse: (json, excludedAuthors, targetDate) =>
+        parseHideOutTen(json, excludedAuthors).filter(
+          ({ postedAt }) => !targetDate || (postedAt && businessDate(postedAt) === targetDate),
+        ),
+    },
+  ],
   [
     'RED_DRAGON_HONTEN',
     {
@@ -27,5 +38,9 @@ export function resolveAnalyzer(identifier: string, url: string) {
   if (!url) throw new Error('店舗の掲示板URLが設定されていません。');
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');
-  return { requestUrl: analyzer.requestUrl?.(parsed) ?? url, parse: analyzer.parse };
+  return {
+    fetch: async (access: (url: string) => Promise<string>, targetDate?: string) =>
+      analyzer.fetch ? analyzer.fetch(parsed, access, targetDate) : [await access(url)],
+    parse: analyzer.parse,
+  };
 }

@@ -116,7 +116,7 @@ internal class HappingBarRepository {
         condition: Op<Boolean>,
         vararg order: Pair<Expression<*>, SortOrder>,
     ): List<BbsPost> = with(BbsPosts) {
-        val posts = select(postId, internalNo, author, authorType, title, content, createdAt, postedAt)
+        val posts = select(postId, internalNo, author, authorType, title, content, createdAt, postedAt, analysisStatus)
             .where { (storeId eq id) and condition }
             .orderBy(*order)
             .toList()
@@ -138,6 +138,7 @@ internal class HappingBarRepository {
                 content = row[content],
                 createdAt = row[createdAt],
                 postedAt = row[postedAt],
+                analysisStatus = row[analysisStatus],
                 visits = visits[row[postId]].orEmpty(),
             )
         }

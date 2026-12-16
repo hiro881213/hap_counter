@@ -557,6 +557,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        analysisStatus:
+          type: string
+          nullable: true
+          enum: [ERROR, AUTO_AI, MANUAL]
+          description: How the visits were determined, null if not set
     HappingBarInfo:
       type: object
       required: [id, name, createdAt, updatedAt]

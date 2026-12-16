@@ -219,6 +219,26 @@ class AdminApiTest {
     }
 
     @Test
+    fun `post list returns each stored analysis status and null when it is not set`() {
+        val id = createStore("店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status)
+                    SELECT gen_random_uuid(), '$id', n, '投稿者', '', '', '2026-12-02 12:00+09', status
+                    FROM unnest(enum_range(NULL::bbs_analysis_status) || NULL::bbs_analysis_status)
+                        WITH ORDINALITY AS statuses(status, n)
+                """.trimIndent())
+            }
+        }
+        val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
+            .andExpect(status().isOk).andReturn().response
+        val posts = JsonPath.parse(response.contentAsString).read<List<Map<String, Any?>>>("$")
+        assertEquals(listOf(null, "MANUAL", "AUTO_AI", "ERROR"), posts.map { it["analysisStatus"] })
+    }
+
+    @Test
     fun `post list returns each stored author type for the same author name`() {
         val id = createStore("店舗A").read<String>("$.id")
         dataSource.connection.use { connection ->

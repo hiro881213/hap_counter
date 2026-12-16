@@ -1,0 +1,13 @@
+const hourMs = 60 * 60 * 1000;
+export const dayMs = 24 * hourMs;
+
+// 日本時間の5:00に日付が切り替わるため、UTC+9 から5時間を引いた日付を使う。
+export function businessDate(time: Date): string {
+  return new Date(time.getTime() + 4 * hourMs).toISOString().slice(0, 10);
+}
+
+export function isCalendarDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(value);
+  return Number.isFinite(time) && new Date(time).toISOString().startsWith(value);
+}

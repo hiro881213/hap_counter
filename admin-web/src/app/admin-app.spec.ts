@@ -316,6 +316,35 @@ describe('AdminAppComponent', () => {
     expect(counts()).toEqual(['0', '1', '1', '0', '0', '0']);
   });
 
+  it('投稿ごとに解析方法を表示し、来店情報の保存に成功したら手動に変える', async () => {
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const visits = [{ visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 }];
+    const labels = () => Array.from(page.querySelectorAll('.post-analysis'), el => el.textContent);
+    expect(labels()).toEqual(['解析：未設定', '解析：未設定']);
+    show.click();
+    postsRequest().flush(
+      ['AUTO_AI', 'MANUAL', 'ERROR', null].map((analysisStatus, id) => ({
+        ...posts[0],
+        id: String(id),
+        analysisStatus,
+        visits,
+      })),
+    );
+    fixture.detectChanges();
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定']);
+
+    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
+    saveButtons[3].click();
+    http.expectOne(url + '/3/visits').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(labels()[3]).toBe('解析：未設定');
+    saveButtons[3].click();
+    http.expectOne(url + '/3/visits').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush(visits[0]);
+    fixture.detectChanges();
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動']);
+  });
+
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
     const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();
@@ -593,6 +622,43 @@ describe('AdminAppComponent', () => {
     }
   });
 
+  it('取得年月日を選んで手動実行でき、投稿の検索日には影響せず、店舗を変えると初期値に戻る', async () => {
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B' },
+    ];
+    const { fixture, router, http, page, button, initialSearch } = await openBbsDetail(stores);
+    const initialDate = initialSearch.get('date')!;
+    const value = (selector: string) => page.querySelector<HTMLInputElement>(`${selector} input`)!.value;
+    const initialValue = value('.post-date');
+    expect(value('.analysis-date')).toBe(initialValue);
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.analysis-date' }),
+    );
+    await toggle.openCalendar();
+    const day = initialDate.endsWith('-01') ? 2 : 1;
+    await (await toggle.getCalendar()).selectCell({ text: `${day}日` });
+    await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
+    expect(value('.post-date')).toBe(initialValue);
+
+    button.click();
+    const run = http.expectOne('/batch-api/analyze-bbs');
+    expect(run.request.body.targetDate).toBe(`${initialDate.slice(0, 8)}0${day}`);
+    run.flush(null);
+    const posts = postsRequest();
+    expect(posts.request.params.get('date')).toBe(initialDate);
+    posts.flush([]);
+    http.expectOne(happingBarsUrl).flush(stores);
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    loadDetailData('store-b');
+    fixture.detectChanges();
+    expect(value('.analysis-date')).toBe(initialValue);
+  });
+
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
@@ -604,7 +670,9 @@ describe('AdminAppComponent', () => {
     const [year, month, date] = japanDate.split('/').map(Number);
     const today = new Date(year, month - 1, date);
     expect(input().value).toBe(today.toLocaleDateString('ja-JP'));
-    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatDatepickerToggleHarness);
+    const toggle = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatDatepickerToggleHarness.with({ ancestor: '.post-date' }),
+    );
     await toggle.openCalendar();
     const calendar = await toggle.getCalendar();
     const day = today.getDate() === 1 ? 2 : 1;
@@ -838,7 +906,7 @@ describe('AdminAppComponent', () => {
         bbsAnalyticsStatus: previousBbsExecution.bbsAnalyticsStatus,
         bbsAnalyticsLastExecutedAt: previousBbsExecution.bbsAnalyticsLastExecutedAt,
       };
-      const { fixture, router, http, page, button } = await openBbsDetail([store]);
+      const { fixture, router, http, page, button, initialSearch } = await openBbsDetail([store]);
       const toasts = spyOnToasts();
       const skipToggle = page.querySelector<HTMLButtonElement>('[role="switch"]')!;
       expect(skipToggle.getAttribute('aria-checked')).toBe('true');
@@ -865,7 +933,10 @@ describe('AdminAppComponent', () => {
       expect(skipToggle.disabled).toBe(true);
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
       const run = http.expectOne({ method: 'POST', url: '/batch-api/analyze-bbs' });
-      expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess });
+      const targetDate = initialSearch.get('date');
+      expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess, targetDate });
+      const dateInput = page.querySelector<HTMLInputElement>('.analysis-date input')!;
+      expect(dateInput.disabled).toBe(true);
       button.click();
       http.expectNone('/batch-api/analyze-bbs');
       http.expectNone(happingBarsUrl);
@@ -896,6 +967,7 @@ describe('AdminAppComponent', () => {
       await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
       expect(button.disabled).toBe(false);
       expect(skipToggle.disabled).toBe(false);
+      expect(dateInput.disabled).toBe(false);
       expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe(label);
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(timestamp);
       if (html) {

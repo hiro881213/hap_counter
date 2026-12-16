@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseHideOutTen } from './hide-out-ten.ts';
+import { dayMs } from '../shared/business-date.ts';
+import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
 
 const post = { nickname: '担当者', title: '題', message: '本文', number: 1 };
 const parse = (fields: object) => parseHideOutTen(JSON.stringify({ posts: [{ ...post, ...fields }] }), [])[0];
@@ -27,7 +28,10 @@ test('16桁の数値を丸めず、文字列の投稿番号も桁数と形式を
 });
 
 test('日時の時差とミリ秒を保持し、欠落・不明の場合は null にする', () => {
-  assert.deepEqual(parse({ createdAt: '2026-12-14T07:00:00.437+09:00' })?.postedAt, new Date('2026-12-13T22:00:00.437Z'));
+  assert.deepEqual(
+    parse({ createdAt: '2026-12-14T07:00:00.437+09:00' })?.postedAt,
+    new Date('2026-12-13T22:00:00.437Z'),
+  );
   for (const createdAt of [undefined, null, '不明']) assert.equal(parse({ createdAt })?.postedAt, null);
 });
 
@@ -43,3 +47,80 @@ test('不正なレスポンスや必須項目の欠落はエラーにする', ()
   assert.throws(() => parse({ title: null }), /タイトル/);
   assert.throws(() => parse({ message: undefined }), /本文/);
 });
+
+test('取得日付を省略すると最新のページだけを取得する', async () => {
+  const { urls, fetchPages } = board(['2026-12-16'], ['2026-12-16']);
+  assert.deepEqual(await fetchPages(), [1]);
+  assert.deepEqual(urls, ['https://example.org/bbs-api/posts?page=1']);
+});
+
+test('取得日付の投稿がなくなるまで次のページを取得する', async () => {
+  const pages = [
+    ['2026-12-16'],
+    ['2026-12-16', '2026-12-15'],
+    ['2026-12-15'],
+    ['2026-12-15'],
+    ['2026-12-15', '2026-12-12'],
+    ['2026-12-11'],
+    ['2026-12-07'],
+    ['2026-12-07'],
+  ];
+  for (const [date, expected] of [
+    ['2026-12-17', []],
+    ['2026-12-16', [1, 2]],
+    ['2026-12-15', [2, 3, 4, 5]],
+    ['2026-12-14', []],
+    ['2026-12-12', [5]],
+    ['2026-12-11', [6]],
+    ['2026-12-09', []],
+    ['2026-12-07', [7, 8]],
+    ['2020-01-01', []],
+  ] as const) {
+    const { urls, fetchPages } = board(...pages);
+    assert.deepEqual(await fetchPages(date), expected, date);
+    assert.equal(new Set(urls).size, urls.length);
+    assert.ok(urls.every(url => Number(new URL(url).searchParams.get('page')) <= pages.length));
+  }
+});
+
+test('毎日1ページの掲示板では、離れた日付も前後のページの確認だけで取得する', async () => {
+  const pages = Array.from({ length: 60 }, (_, index) => [
+    new Date(Date.UTC(2026, 11, 16 - index)).toISOString().slice(0, 10),
+  ]);
+  const { urls, fetchPages } = board(...pages);
+  assert.deepEqual(await fetchPages(pages[40][0]), [41]);
+  assert.deepEqual(
+    urls.map(url => new URL(url).search),
+    ['?page=1', '?page=41', '?page=40', '?page=42'],
+  );
+});
+
+test('取得日付の検索中にページ情報が不正ならエラーにし、投稿がなければ対象なしとする', async () => {
+  const url = new URL('https://example.org/bbs');
+  for (const json of ['null', '{"posts":[]}', '{"totalPages":3}']) {
+    await assert.rejects(
+      fetchHideOutTen(url, async () => json, '2026-12-16'),
+      /ページ情報/,
+    );
+  }
+  assert.deepEqual(await fetchHideOutTen(url, async () => '{"posts":[],"totalPages":1}', '2026-12-16'), []);
+});
+
+// 各ページにある投稿の日付を指定する。5:00区切りのため、翌日4:59の投稿も前日に含む。
+function board(...pages: string[][]) {
+  const urls: string[] = [];
+  const access = async (url: string) => {
+    urls.push(url);
+    const page = Number(new URL(url).searchParams.get('page'));
+    const posts = pages[page - 1].flatMap(date => {
+      const start = Date.parse(`${date}T05:00:00+09:00`);
+      return [start + dayMs - 60_000, start].map(time => ({ createdAt: new Date(time).toISOString() }));
+    });
+    return JSON.stringify({ page, totalPages: pages.length, posts });
+  };
+  const fetchPages = async (targetDate?: string) => {
+    const jsons = await fetchHideOutTen(new URL('https://example.org/bbs'), access, targetDate);
+    return jsons.map(json => JSON.parse(json).page);
+  };
+  return { urls, fetchPages };
+}

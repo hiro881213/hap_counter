@@ -317,3 +317,99 @@ test('HIDE_OUT_TEN は後続の投稿が不正なら先頭の投稿も保存せ�
     [[id, 'ERROR', identifier]],
   );
 });
+
+test('取得日付の投稿だけを保存し、その日のページがなければ投稿を保存せず空の内容で成功とする', async t => {
+  const identifier = 'HIDE_OUT_TEN';
+  const post = { nickname: '投稿者', title: '題', message: '本文' };
+  const html = JSON.stringify({
+    totalPages: 1,
+    posts: [
+      { ...post, number: 3, createdAt: '2026-12-17T04:59:00+09:00' },
+      { ...post, number: 2, createdAt: '2026-12-16T05:00:00+09:00' },
+      { ...post, number: 1, createdAt: '2026-12-16T04:59:00+09:00' },
+    ],
+  });
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const run = (targetDate: string) =>
+    analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier }),
+      accessBbs: async () => html,
+      savePosts,
+      saveResult,
+      targetDate,
+    });
+  assert.equal(await run('2026-12-16'), html);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['3', '2']],
+  );
+  assert.equal(await run('2026-12-10'), '');
+  assert.equal(savePosts.mock.callCount(), 1);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments),
+    [
+      [id, 'SUCCESS', identifier],
+      [id, 'SUCCESS', identifier],
+    ],
+  );
+});
+
+test('取得日付の投稿が複数ページにある場合は、全ページの投稿をまとめて保存し、JSONの配列を返す', async t => {
+  const post = { nickname: '投稿者', title: '題', message: '本文' };
+  const page = (posts: Array<[number, string]>) =>
+    JSON.stringify({
+      totalPages: 3,
+      posts: posts.map(([number, createdAt]) => ({ ...post, number, createdAt: `${createdAt}+09:00` })),
+    });
+  const pages = [
+    page([[4, '2026-12-16T20:00:00']]),
+    page([
+      [3, '2026-12-16T06:00:00'],
+      [2, '2026-12-15T20:00:00'],
+    ]),
+    page([[1, '2026-12-15T06:00:00']]),
+  ];
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const html = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'HIDE_OUT_TEN' }),
+    accessBbs: async url => pages[Number(new URL(url).searchParams.get('page')) - 1],
+    savePosts,
+    saveResult: async () => {},
+    targetDate: '2026-12-16',
+  });
+  assert.deepEqual(JSON.parse(html ?? ''), [JSON.parse(pages[0]), JSON.parse(pages[1])]);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['4', '3']],
+  );
+});
+
+test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
+  const html = [2, 1]
+    .map(
+      number => `<div class="art"><strong>予定</strong>
+        <div class="art-info"><b>山田</b><span class="num">${number}</span></div>
+        <img src="./cmn/time.png"> 2026/12/${number}(Tue) 20:00
+        <p><span style="color:#123456">行きます</span></p></div>`,
+    )
+    .join('');
+  const accessBbs = t.mock.fn(async () => html);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => store,
+    accessBbs,
+    savePosts,
+    saveResult: async () => {},
+    targetDate: '2026-12-01',
+  });
+  assert.equal(result, html);
+  assert.deepEqual(
+    accessBbs.mock.calls.map(call => call.arguments),
+    [[hpBbsUrl]],
+  );
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['2']],
+  );
+});

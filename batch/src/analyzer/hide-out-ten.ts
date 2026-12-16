@@ -1,5 +1,69 @@
 import type { BbsPost } from '../model/bbs-post.ts';
+import { businessDate, dayMs } from '../shared/business-date.ts';
 import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
+
+type AccessBbs = (url: string) => Promise<string>;
+
+/**
+ * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、新しい順に並ぶページから
+ * その日の投稿がある最初のページを探し、その日の投稿がなくなるまで次のページを取得して返す。
+ */
+export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string[]> {
+  const fetchPage = (page: number) => access(new URL(`/bbs-api/posts?page=${page}`, url).href);
+  const latest = await fetchPage(1);
+  if (!targetDate) return [latest];
+
+  const { dates: latestDates, totalPages } = pageInfo(latest);
+  const latestDate = latestDates.at(-1);
+  if (!latestDate || latestDate < targetDate) return [];
+
+  const pages: string[] = [];
+  let nextPage = 2;
+  if (latestDates.includes(targetDate)) {
+    pages.push(latest);
+  } else {
+    let first = 2;
+    let last = totalPages;
+    // 通常は1日分が1ページのため、日数の差から見当をつけて探し始める。
+    let page = Math.min(last, 1 + daysBetween(targetDate, latestDate));
+    while (first <= last) {
+      const json = await fetchPage(page);
+      const { dates } = pageInfo(json);
+      if (dates.includes(targetDate)) {
+        if (!pages.length) nextPage = page + 1;
+        pages.unshift(json);
+        // 同じ日の投稿が直前のページにもないかを確認する。
+        last = --page;
+        continue;
+      }
+      if ((dates.at(-1) ?? '') > targetDate) first = page + 1;
+      else last = page - 1;
+      page = Math.floor((first + last) / 2);
+    }
+  }
+
+  for (; pages.length && nextPage <= totalPages; nextPage++) {
+    const json = await fetchPage(nextPage);
+    if (!pageInfo(json).dates.includes(targetDate)) break;
+    pages.push(json);
+  }
+  return pages;
+}
+
+function daysBetween(from: string, to: string): number {
+  return (Date.parse(to) - Date.parse(from)) / dayMs;
+}
+
+/** ページ内の投稿日付を古い順に返す。 */
+function pageInfo(json: string): { dates: string[]; totalPages: number } {
+  const { posts, totalPages } = JSON.parse(json) ?? {};
+  if (!Array.isArray(posts) || !Number.isInteger(totalPages)) throw new Error('掲示板のページ情報が不正です。');
+  const dates = posts
+    .map(post => new Date(post?.createdAt ?? Number.NaN))
+    .filter(time => Number.isFinite(time.getTime()))
+    .map(businessDate);
+  return { dates: dates.sort(), totalPages };
+}
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
   // 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため原文を使う。

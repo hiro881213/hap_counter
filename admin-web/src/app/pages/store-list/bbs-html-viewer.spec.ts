@@ -71,8 +71,11 @@ it('整形上限を超えたときは理由と原文を表示する', async () =
   expect(editor().state.doc.toString()).toBe(source);
 });
 
-it('投稿一覧のJSONを整形し、原文に切り替えられる', async () => {
-  const data = { posts: [{ message: '<b>投稿</b>  本文' }], page: 1 };
+const postPage = { posts: [{ message: '<b>投稿</b>  本文' }], page: 1 };
+it.each([
+  ['1ページ', postPage],
+  ['複数ページ', [postPage, { ...postPage, page: 2 }]],
+])('投稿一覧のJSON（%s）を整形し、原文に切り替えられる', async (_, data) => {
   const original = JSON.stringify(data);
   const { page, editor, fixture } = await mount(original);
   expect(editor().state.doc.toString()).toBe(JSON.stringify(data, null, 2));
