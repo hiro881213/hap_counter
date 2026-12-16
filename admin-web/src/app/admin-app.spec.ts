@@ -659,6 +659,59 @@ describe('AdminAppComponent', () => {
     expect(value('.analysis-date')).toBe(initialValue);
   });
 
+  it('解析の起点を選択でき、BBS NOでは取得年月日を変更できず、店舗を変えると初期値に戻る', async () => {
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B' },
+    ];
+    const { fixture, router, http, page, button, initialSearch } = await openBbsDetail(stores);
+    const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatRadioGroupHarness.with({ selector: '.analysis-basis' }),
+    );
+    const dateInput = page.querySelector<HTMLInputElement>('.analysis-date input')!;
+    const initialValue = dateInput.value;
+    expect(await radio.getCheckedValue()).toBe('DATE');
+    expect(dateInput.disabled).toBe(false);
+
+    await radio.checkRadioButton({ label: 'BBS NOから解析' });
+    expect(await radio.getCheckedValue()).toBe('BBS_NO');
+    expect(dateInput.disabled).toBe(true);
+    expect(dateInput.value).toBe(initialValue);
+
+    button.click();
+    fixture.detectChanges();
+    const radioInputs = Array.from(page.querySelectorAll<HTMLInputElement>('.analysis-basis input'));
+    expect(radioInputs.map(input => input.disabled)).toEqual([true, true]);
+    const run = http.expectOne('/batch-api/analyze-bbs');
+    expect(run.request.body).toEqual({
+      storeId: 'store-a',
+      skipRecentSuccess: true,
+      targetDate: initialSearch.get('date'),
+    });
+    run.flush(null);
+    postsRequest().flush([]);
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    expect(radioInputs.map(input => input.disabled)).toEqual([false, false]);
+    expect(await radio.getCheckedValue()).toBe('BBS_NO');
+
+    await radio.checkRadioButton({ label: '取得年月日で解析' });
+    expect(dateInput.disabled).toBe(false);
+    await radio.checkRadioButton({ label: 'BBS NOから解析' });
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    loadDetailData('store-b');
+    fixture.detectChanges();
+    const nextStoreRadio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatRadioGroupHarness.with({ selector: '.analysis-basis' }),
+    );
+    expect(await nextStoreRadio.getCheckedValue()).toBe('DATE');
+    expect(page.querySelector<HTMLInputElement>('.analysis-date input')!.disabled).toBe(false);
+  });
+
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },

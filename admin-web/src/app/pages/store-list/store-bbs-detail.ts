@@ -113,6 +113,8 @@ export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
+  // 選択の表示だけを先に用意している。解析処理にはまだ渡さず、どちらを選んでも取得年月日で解析する。
+  protected readonly analysisBasis = signal<'DATE' | 'BBS_NO'>('DATE');
   protected readonly analysisDate = signal(currentPostDate());
   protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
@@ -259,6 +261,7 @@ export class StoreBbsDetailComponent {
     distinctUntilChanged(),
     switchMap(storeId => {
       const initialDate = currentPostDate();
+      this.analysisBasis.set('DATE');
       this.analysisDate.set(initialDate);
       this.searchDate.set(initialDate);
       this.dateType.set('POSTED');

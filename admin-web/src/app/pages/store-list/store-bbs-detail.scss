@@ -88,12 +88,17 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.analysis-basis,
 .post-date-type {
   display: flex;
   flex: 1 0 auto;
   flex-wrap: wrap;
   column-gap: 0.5rem;
   margin-inline-start: -0.625rem;
+}
+
+.analysis-basis {
+  flex: 1 1 100%;
 }
 
 .post-filter {

@@ -43,9 +43,15 @@
             }
           </div>
           <div class="analysis-actions">
+            <mat-radio-group class="analysis-basis" aria-label="解析の起点" [value]="analysisBasis()"
+              [disabled]="running()" (change)="analysisBasis.set($event.value)">
+              <mat-radio-button value="DATE">取得年月日で解析</mat-radio-button>
+              <mat-radio-button value="BBS_NO">BBS NOから解析</mat-radio-button>
+            </mat-radio-group>
             <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
               <mat-label>取得年月日</mat-label>
-              <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()" [disabled]="running()"
+              <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()"
+                [disabled]="running() || analysisBasis() === 'BBS_NO'"
                 (click)="analysisPicker.open()" (dateChange)="analysisDate.set($event.value)" />
               <mat-datepicker-toggle matIconSuffix [for]="analysisPicker" aria-label="取得年月日を選択" />
               <mat-datepicker #analysisPicker />
