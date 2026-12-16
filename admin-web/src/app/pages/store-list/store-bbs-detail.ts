@@ -162,10 +162,17 @@ export class StoreBbsDetailComponent {
       .subscribe({
         next: () => {
           editor.markSaved(visit);
-          this.snackBar.open('保存に成功しました', undefined, { duration: 3000, verticalPosition: 'top' });
+          this.showToast('保存に成功しました', 'success-toast');
         },
-        error: () => editor.state.set('failed'),
+        error: () => {
+          editor.state.set('failed');
+          this.showToast('保存に失敗しました', 'error-toast');
+        },
       });
+  }
+
+  private showToast(message: string, panelClass: 'success-toast' | 'error-toast'): void {
+    this.snackBar.open(message, undefined, { duration: 3000, verticalPosition: 'top', panelClass });
   }
 
   protected deletePost(storeId: string, post: BbsPost): void {

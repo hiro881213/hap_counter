@@ -223,15 +223,19 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(show.disabled).toBe(false);
     expect(page.querySelector('.visit-controls [role="alert"]')).toBeTruthy();
-    expect(await toasts()).toHaveLength(0);
+    const [failureToast] = await toasts();
+    expect(await failureToast.getMessage()).toBe('保存に失敗しました');
+    expect(await (await failureToast.host()).hasClass('error-toast')).toBe(true);
     save.click();
     const retry = request();
     expect(retry.request.body).toEqual(visit);
     retry.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(page.querySelector('.visit-controls [role="status"], .visit-controls [role="alert"]')).toBeNull();
-    const [toast] = await toasts();
+    const visibleToasts = await toasts();
+    const toast = visibleToasts[visibleToasts.length - 1];
     expect(await toast.getMessage()).toBe('保存に成功しました');
+    expect(await (await toast.host()).hasClass('success-toast')).toBe(true);
     expect(document.querySelector('.cdk-global-overlay-wrapper:has(mat-snack-bar-container)')).toHaveProperty(
       'style.alignItems',
       'flex-start',

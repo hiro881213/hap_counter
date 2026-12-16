@@ -34,6 +34,20 @@ body {
   line-height: 1.65;
 }
 
+.success-toast {
+  @include mat.snack-bar-overrides((
+    container-color: #166534,
+    supporting-text-color: #fff,
+  ));
+}
+
+.error-toast {
+  @include mat.snack-bar-overrides((
+    container-color: #b91c1c,
+    supporting-text-color: #fff,
+  ));
+}
+
 .navigation-trigger,
 .admin-navigation-menu {
   box-sizing: border-box;
