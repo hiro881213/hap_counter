@@ -15,7 +15,14 @@ export function parseRedDragonHonten(html: string, excludedAuthors: readonly str
     const authorName = eligibleAuthor(info.find('b').first().text().trim(), excludedAuthors);
     if (!authorName) continue;
 
-    const internalNo = parseInternalNo(info.find('span.num').first().text().trim().replace(/^No\.?\s*/i, ''));
+    const internalNo = parseInternalNo(
+      info
+        .find('span.num')
+        .first()
+        .text()
+        .trim()
+        .replace(/^No\.?\s*/i, ''),
+    );
     const title = article.children('strong').first();
     const body = article
       .find('> p > span[style]')

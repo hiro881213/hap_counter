@@ -17,9 +17,10 @@ export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: 
   const latestDate = latestDates.at(-1);
   if (!latestDate || latestDate < targetDate) return [];
 
-  const matched = new Map<number, string>();
+  const pages: string[] = [];
+  let nextPage = 2;
   if (latestDates.includes(targetDate)) {
-    matched.set(1, latest);
+    pages.push(latest);
   } else {
     let first = 2;
     let last = totalPages;
@@ -28,19 +29,21 @@ export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: 
     while (first <= last) {
       const json = await fetchPage(page);
       const { dates } = pageInfo(json);
-      const found = dates.includes(targetDate);
-      if (found) matched.set(page, json);
-      if (!found && (dates.at(-1) ?? '') > targetDate) first = page + 1;
+      if (dates.includes(targetDate)) {
+        if (!pages.length) nextPage = page + 1;
+        pages.unshift(json);
+        // 同じ日の投稿が直前のページにもないかを確認する。
+        last = --page;
+        continue;
+      }
+      if ((dates.at(-1) ?? '') > targetDate) first = page + 1;
       else last = page - 1;
-      // 見つかった場合は、同じ日の投稿が直前のページにもないかを確認する。
-      page = found ? last : Math.floor((first + last) / 2);
+      page = Math.floor((first + last) / 2);
     }
   }
-  if (!matched.size) return [];
 
-  const pages: string[] = [];
-  for (let page = Math.min(...matched.keys()); page <= totalPages; page++) {
-    const json = matched.get(page) ?? (await fetchPage(page));
+  for (; pages.length && nextPage <= totalPages; nextPage++) {
+    const json = await fetchPage(nextPage);
     if (!pageInfo(json).dates.includes(targetDate)) break;
     pages.push(json);
   }

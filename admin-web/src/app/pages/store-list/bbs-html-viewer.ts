@@ -66,7 +66,7 @@ function indentHtml(source: string): string {
 }
 
 async function formatHtml(source: string): Promise<string> {
-  if (source.trimStart().startsWith('{')) {
+  if (/^\s*[{[]/.test(source)) {
     try {
       return JSON.stringify(JSON.parse(source), null, 2);
     } catch {

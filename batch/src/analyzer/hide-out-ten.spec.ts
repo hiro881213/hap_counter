@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { dayMs } from '../shared/business-date.ts';
 import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
 
 const post = { nickname: '担当者', title: '題', message: '本文', number: 1 };
@@ -77,7 +78,7 @@ test('取得日付の投稿がなくなるまで次のページを取得する',
   ] as const) {
     const { urls, fetchPages } = board(...pages);
     assert.deepEqual(await fetchPages(date), expected, date);
-    assert.ok(new Set(urls).size <= pages.length);
+    assert.equal(new Set(urls).size, urls.length);
     assert.ok(urls.every(url => Number(new URL(url).searchParams.get('page')) <= pages.length));
   }
 });
@@ -113,7 +114,7 @@ function board(...pages: string[][]) {
     const page = Number(new URL(url).searchParams.get('page'));
     const posts = pages[page - 1].flatMap(date => {
       const start = Date.parse(`${date}T05:00:00+09:00`);
-      return [start + 24 * 60 * 60 * 1000 - 60_000, start].map(time => ({ createdAt: new Date(time).toISOString() }));
+      return [start + dayMs - 60_000, start].map(time => ({ createdAt: new Date(time).toISOString() }));
     });
     return JSON.stringify({ page, totalPages: pages.length, posts });
   };

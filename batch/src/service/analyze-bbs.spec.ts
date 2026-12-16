@@ -384,3 +384,32 @@ test('取得日付の投稿が複数ページにある場合は、全ページ�
     [['4', '3']],
   );
 });
+
+test('RED_DRAGON_HONTEN は取得日付を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
+  const html = [2, 1]
+    .map(
+      number => `<div class="art"><strong>予定</strong>
+        <div class="art-info"><b>山田</b><span class="num">${number}</span></div>
+        <img src="./cmn/time.png"> 2026/12/${number}(Tue) 20:00
+        <p><span style="color:#123456">行きます</span></p></div>`,
+    )
+    .join('');
+  const accessBbs = t.mock.fn(async () => html);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => store,
+    accessBbs,
+    savePosts,
+    saveResult: async () => {},
+    targetDate: '2026-12-01',
+  });
+  assert.equal(result, html);
+  assert.deepEqual(
+    accessBbs.mock.calls.map(call => call.arguments),
+    [[hpBbsUrl]],
+  );
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['2']],
+  );
+});
