@@ -46,17 +46,27 @@
           <div class="analysis-actions">
             <mat-radio-group class="analysis-range" aria-label="解析する範囲" [value]="range"
               [disabled]="running()" (change)="selectedRange.set($event.value)">
-              <mat-radio-button value="DATE">取得年月日で解析</mat-radio-button>
-              <mat-radio-button value="POST_NO" [disabled]="!store.hasBbsPosts">投稿Noまで繰り返し解析</mat-radio-button>
+              <div class="range-option" [class.selected]="range === 'POST_NO'">
+                <mat-radio-button value="POST_NO" [disabled]="!store.hasBbsPosts"
+                  [aria-describedby]="store.hasBbsPosts ? '' : 'post-no-unavailable'">投稿Noまで繰り返し解析</mat-radio-button>
+                @if (!store.hasBbsPosts) {
+                  <span id="post-no-unavailable" class="range-note">保存済みの投稿がないため選べません</span>
+                }
+              </div>
+              <div class="range-option" [class.selected]="range === 'DATE'">
+                <mat-radio-button value="DATE">取得年月日で解析</mat-radio-button>
+                @if (range === 'DATE') {
+                  <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
+                    <mat-label>取得年月日</mat-label>
+                    <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()"
+                      [disabled]="running()" (click)="analysisPicker.open()"
+                      (dateChange)="analysisDate.set($event.value)" />
+                    <mat-datepicker-toggle matIconSuffix [for]="analysisPicker" aria-label="取得年月日を選択" />
+                    <mat-datepicker #analysisPicker />
+                  </mat-form-field>
+                }
+              </div>
             </mat-radio-group>
-            <mat-form-field class="analysis-date" appearance="outline" subscriptSizing="dynamic">
-              <mat-label>取得年月日</mat-label>
-              <input matInput readonly [matDatepicker]="analysisPicker" [value]="analysisDate()"
-                [disabled]="running() || range === 'POST_NO'"
-                (click)="analysisPicker.open()" (dateChange)="analysisDate.set($event.value)" />
-              <mat-datepicker-toggle matIconSuffix [for]="analysisPicker" aria-label="取得年月日を選択" />
-              <mat-datepicker #analysisPicker />
-            </mat-form-field>
             <mat-slide-toggle #skipRecentSuccess class="skip-recent-success"
               [checked]="true" [disabled]="running()">
               3分以内はスキップ

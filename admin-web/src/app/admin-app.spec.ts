@@ -680,9 +680,9 @@ describe('AdminAppComponent', () => {
     const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
       MatRadioGroupHarness.with({ selector: '.analysis-range' }),
     );
-    const dateInput = page.querySelector<HTMLInputElement>('.analysis-date input')!;
+    const dateInput = () => page.querySelector<HTMLInputElement>('.analysis-date input');
     expect(await radio.getCheckedValue()).toBe('POST_NO');
-    expect(dateInput.disabled).toBe(true);
+    expect(dateInput()).toBeNull();
 
     button.click();
     fixture.detectChanges();
@@ -698,7 +698,7 @@ describe('AdminAppComponent', () => {
     expect(await radio.getCheckedValue()).toBe('POST_NO');
 
     await radio.checkRadioButton({ label: '取得年月日で解析' });
-    expect(dateInput.disabled).toBe(false);
+    expect(dateInput()?.disabled).toBe(false);
     await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
     button.click();
     const dateRun = http.expectOne('/batch-api/analyze-bbs');
@@ -723,7 +723,7 @@ describe('AdminAppComponent', () => {
       MatRadioGroupHarness.with({ selector: '.analysis-range' }),
     );
     expect(await nextStoreRadio.getCheckedValue()).toBe('POST_NO');
-    expect(page.querySelector<HTMLInputElement>('.analysis-date input')!.disabled).toBe(true);
+    expect(dateInput()).toBeNull();
   });
 
   it('保存済みの投稿がない店舗では投稿Noまでの解析を選択できず、解析で投稿が保存されると初期値になる', async () => {
@@ -733,6 +733,9 @@ describe('AdminAppComponent', () => {
     const radio = await postNoRadio(fixture);
     expect(await radio.isDisabled()).toBe(true);
     expect(page.querySelectorAll('.analysis-range input:disabled')).toHaveLength(1);
+    const unavailable = page.querySelector('.range-note')!;
+    expect(unavailable.textContent).toBe('保存済みの投稿がないため選べません');
+    expect(page.querySelector('.analysis-range input:disabled')?.getAttribute('aria-describedby')).toBe(unavailable.id);
 
     button.click();
     const run = http.expectOne('/batch-api/analyze-bbs');
@@ -743,6 +746,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(await radio.isDisabled()).toBe(false);
     expect(await radio.isChecked()).toBe(true);
+    expect(page.querySelector('.range-note')).toBeNull();
   });
 
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {

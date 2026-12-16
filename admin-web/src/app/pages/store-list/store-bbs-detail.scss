@@ -56,7 +56,6 @@ main {
 }
 
 .store-summary {
-  container: summary / inline-size;
   align-self: start;
 
   // 投稿が多いときも、解析の設定と実行をすぐに操作できるようにする。
@@ -88,7 +87,6 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
-.analysis-range,
 .post-date-type {
   display: flex;
   flex: 1 0 auto;
@@ -98,7 +96,40 @@ main {
 }
 
 .analysis-range {
+  display: grid;
   flex: 1 1 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.range-option {
+  display: flex;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  // 取得年月日の欄を表示しても高さが変わらないようにする。
+  min-block-size: 3.75rem;
+  padding: 0.4375rem 0.75rem;
+  border: 1px solid #dce3eb;
+  border-radius: 0.75rem;
+  background: #fff;
+
+  &.selected {
+    border-color: #0369a1;
+    background: #f0f9ff;
+  }
+
+  mat-radio-button {
+    margin-inline-start: -0.625rem;
+  }
+}
+
+.range-note {
+  color: #64748b;
+  font-size: var(--font-size-caption);
+  font-weight: 400;
 }
 
 .post-filter {
@@ -129,7 +160,10 @@ main {
   }
 }
 
-.analysis-date,
+.analysis-date {
+  flex: 1 1 10rem;
+}
+
 .post-date {
   flex: 0 1 12rem;
 }
@@ -580,13 +614,6 @@ h3 {
   &[data-status='ERROR'] {
     background: #fee2e2;
     color: #b91c1c;
-  }
-}
-
-// 日付と切り替えが横に並ばない幅では、日付をボタンと同じ幅にそろえる。
-@container summary (max-width: 26rem) {
-  .analysis-date {
-    flex: 1 1 100%;
   }
 }
 

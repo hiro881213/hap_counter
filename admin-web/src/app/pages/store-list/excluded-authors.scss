@@ -11,26 +11,15 @@ mat-chip-row {
 
 :host {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
   margin-block-start: 1.5rem;
 }
 
 .save-authors {
+  justify-self: end;
   margin-block-start: 0.5rem;
   min-inline-size: 5rem;
   padding-inline: 0.875rem;
-
-  @container summary (max-width: 20rem) {
-    grid-column: 1 / -1;
-    justify-self: end;
-  }
-}
-
-mat-progress-bar,
-[role="alert"] {
-  grid-column: 1 / -1;
 }
 
 mat-progress-bar {
@@ -39,10 +28,6 @@ mat-progress-bar {
 
 mat-form-field {
   min-inline-size: 0;
-
-  @container summary (max-width: 20rem) {
-    grid-column: 1 / -1;
-  }
 }
 
 mat-hint {
