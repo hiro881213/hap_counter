@@ -113,7 +113,7 @@
                 <dd>{{ summary?.total ?? '-' }}<small>人</small></dd>
               </div>
               @for (group of visitGroups; track group.key) {
-                <div>
+                <div [attr.data-group]="group.key">
                   <dt>
                     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"
                       [style.color]="group.color"><path [attr.d]="group.path" /></svg>
