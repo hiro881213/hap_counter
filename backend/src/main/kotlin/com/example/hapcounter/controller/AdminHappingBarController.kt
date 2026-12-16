@@ -36,11 +36,11 @@ internal class AdminHappingBarController(
             BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
-                .visits(it.visits.map { visit ->
-                    BbsVisitInfo().visitDate(visit.visitDate).maleCount(visit.maleCount)
-                        .femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
-                })
+                .visits(it.visits.map(::visitInfo))
         })
+
+    override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =
+        ResponseEntity.ok(visitInfo(service.visitSummary(id, date)))
 
     override fun saveBbsVisit(id: UUID, postId: UUID, request: BbsVisitInfo): ResponseEntity<Void> {
         fun count(value: Int?) = value?.takeIf { it >= 0 } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)
@@ -106,6 +106,12 @@ internal class AdminHappingBarController(
         if (values == null) throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         return values.mapTo(linkedSetOf()) { validator.checked(AuthorInput(it?.trim().orEmpty())).name }
     }
+
+    private fun visitInfo(visit: BbsVisit): BbsVisitInfo = BbsVisitInfo()
+        .visitDate(visit.visitDate)
+        .maleCount(visit.maleCount)
+        .femaleCount(visit.femaleCount)
+        .unknownGenderCount(visit.unknownGenderCount)
 
     private fun storeInfo(model: HappingBar): HappingBarInfo = HappingBarInfo()
         .id(model.id)

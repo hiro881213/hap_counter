@@ -26,7 +26,13 @@ describe('AdminAppComponent', () => {
     });
   });
 
+  function visitSummaryRequest(id = 'store-a') {
+    return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/visit-summary`);
+  }
+
+  // 一覧と同時に行う集計の取得には0人を返す。
   function postsRequest(id = 'store-a') {
+    visitSummaryRequest(id).flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/posts`);
   }
 
@@ -180,6 +186,7 @@ describe('AdminAppComponent', () => {
     page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')[1].click();
     await respond('OK', 1);
     deletion('post-a').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
     const date = () => page.querySelector<HTMLInputElement>('.visit-date input')!.value;
     const women = () => page.querySelector('output[aria-label="女性の人数"]')!.textContent;
@@ -217,6 +224,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const request = () => http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
     const toasts = () => TestbedHarnessEnvironment.documentRootLoader(fixture).getAllHarnesses(MatSnackBarHarness);
+    const summary = () => Array.from(page.querySelectorAll('.visit-summary dd'), el => el.textContent);
     save.click();
     fixture.detectChanges();
     expect(save.disabled).toBe(true);
@@ -234,8 +242,11 @@ describe('AdminAppComponent', () => {
     const retry = request();
     expect(retry.request.body).toEqual(visit);
     retry.flush(null, { status: 204, statusText: 'No Content' });
+    expect(summary()).toEqual(['0人', '0人', '0人', '0人']);
+    visitSummaryRequest().flush(visit);
     fixture.detectChanges();
     expect(page.querySelector('.visit-controls [role="status"], .visit-controls [role="alert"]')).toBeNull();
+    expect(summary()).toEqual(['4人', '1人', '2人', '1人']);
     const visibleToasts = await toasts();
     const toast = visibleToasts[visibleToasts.length - 1];
     expect(await toast.getMessage()).toBe('保存に成功しました');
@@ -276,6 +287,7 @@ describe('AdminAppComponent', () => {
     const update = http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
     expect(update.request.body).toEqual({ ...visit, visitDate: '2026-12-02' });
     update.flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush({ ...visit, maleCount: 0 });
   });
 
   it('投稿ごとに男性・女性・不明の人数を独立して増減し、連続操作でも0人を下回らない', async () => {
@@ -336,6 +348,41 @@ describe('AdminAppComponent', () => {
     ]);
   });
 
+  it('検索する日付の種類にかかわらず、表示中の日付を来店日として集計し、失敗時は表示ボタンで再試行できる', async () => {
+    const { fixture, page, http, initialSearch } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
+    const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
+    const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatRadioGroupHarness.with({ selector: '.post-date-type' }),
+    );
+    const date = initialSearch.get('date')!;
+    const area = () => page.querySelector('.post-filter + .visit-summary')!;
+    for (const label of ['投稿日付', '来店日付']) {
+      await radio.checkRadioButton({ label });
+      show.click();
+      const failed = visitSummaryRequest();
+      expect(failed.request.params.get('date')).toBe(date);
+      failed.flush(null, { status: 500, statusText: 'Server Error' });
+      http.expectOne(req => req.url.endsWith('/posts')).flush([]);
+      fixture.detectChanges();
+      expect(area().querySelector('[role="alert"]')?.textContent).toContain('来店者を集計できませんでした');
+      expect(area().querySelector('dl')).toBeNull();
+
+      show.click();
+      visitSummaryRequest().flush({ visitDate: date, maleCount: 3, femaleCount: 5, unknownGenderCount: 1 });
+      http.expectOne(req => req.url.endsWith('/posts')).flush([]);
+      fixture.detectChanges();
+      expect(area().querySelector('[role="alert"]')).toBeNull();
+      expect(area().querySelector('time')?.textContent).toBe(date.replaceAll('-', '/'));
+      expect(Array.from(area().querySelectorAll('dt'), el => el.textContent?.trim())).toEqual([
+        '合計',
+        '男性',
+        '女性',
+        '不明',
+      ]);
+      expect(Array.from(area().querySelectorAll('dd'), el => el.textContent)).toEqual(['9人', '3人', '5人', '1人']);
+    }
+  });
+
   async function openPostList() {
     const detail = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     const { fixture, page, http } = detail;
@@ -392,6 +439,7 @@ describe('AdminAppComponent', () => {
     expect(target.disabled).toBe(false);
     await respond('OK');
     deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     expect(toasts().at(-1)).toEqual(['削除に成功しました', 'success-toast']);
     http.expectNone(req => req.url === url);
     fixture.detectChanges();
@@ -419,15 +467,18 @@ describe('AdminAppComponent', () => {
     expect(progress()?.style.top).toBe('100px');
     bounds.mockRestore();
     deletion('post-b').flush(null);
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
   });
 
   it('連続削除で最後の投稿を消すと再取得せず0件を表示し、手動更新で最新の投稿を表示する', async () => {
     const { fixture, page, respond, deletion, show, posts, progress } = await openPostList();
     await respond('OK');
     deletion('post-b').flush(null);
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
     await respond('OK', 1);
     deletion('post-a').flush(null);
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
     expect(progress()).toBeNull();
     expect(page.querySelector('.post-thread[role="status"]')?.textContent).toContain('表示できる投稿がありません');
@@ -444,6 +495,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const pending = postsRequest();
     deletion('post-b').flush(null);
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     pending.flush(posts);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(1);

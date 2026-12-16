@@ -128,6 +128,29 @@ paths:
                   $ref: '#/components/schemas/BbsPostInfo'
         '404':
           description: Happing bar not found
+  /api/admin/happing-bars/{id}/visit-summary:
+    get:
+      tags: [AdminHappingBars]
+      operationId: getBbsVisitSummary
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          required: true
+          description: Visit date to total
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Total saved visitor counts for the visit date, zero when there are no visits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BbsVisitInfo'
+        '404':
+          description: Happing bar not found
   /api/admin/happing-bars/{id}/posts/{postId}/visits:
     put:
       tags: [AdminHappingBars]

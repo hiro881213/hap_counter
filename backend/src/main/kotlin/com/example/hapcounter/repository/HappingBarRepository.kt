@@ -22,6 +22,7 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
+import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -98,6 +99,17 @@ internal class HappingBarRepository {
         BbsPosts.postId inSubQuery BbsVisits.select(BbsVisits.postId).where { BbsVisits.visitDate eq date },
         BbsPosts.internalNo to SortOrder.DESC,
     )
+
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = with(BbsVisits) {
+        val male = maleCount.sum()
+        val female = femaleCount.sum()
+        val unknown = unknownGenderCount.sum()
+        val storePosts = BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq id }
+        val total = select(male, female, unknown)
+            .where { (visitDate eq date) and (postId inSubQuery storePosts) }
+            .single()
+        BbsVisit(date, total[male] ?: 0, total[female] ?: 0, total[unknown] ?: 0)
+    }
 
     private fun posts(
         id: UUID,
