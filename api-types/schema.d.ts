@@ -521,7 +521,7 @@ export interface operations {
             query: {
                 /** @description Date in Japan to match against the field selected by dateType */
                 date: string;
-                /** @description POSTED matches the posting date (registration date if posting time is unknown). VISITED matches posts with a visit on the date. */
+                /** @description POSTED matches posts from 05:00 on the date until 05:00 the next day (by registration time if posting time is unknown). VISITED matches posts with a visit on the calendar date. */
                 dateType?: components["schemas"]["BbsPostDateType"];
             };
             header?: never;

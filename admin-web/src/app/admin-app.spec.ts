@@ -528,6 +528,34 @@ describe('AdminAppComponent', () => {
     expect(label()).toBe('投稿日付');
   });
 
+  it.each([
+    ['5:00より前は前日', '2026-12-17T04:59:59+09:00', '2026-12-16'],
+    ['5:00以降は当日', '2026-12-17T05:00:00+09:00', '2026-12-17'],
+  ])('投稿日付の初期表示を%sにする', async (_, now, expected) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+    try {
+      const fixture = TestBed.createComponent(AdminAppComponent);
+      fixture.detectChanges();
+      await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+      fixture.detectChanges();
+      TestBed.inject(HttpTestingController)
+        .expectOne(happingBarsUrl)
+        .flush([{ id: 'store-a', name: '店舗A' }]);
+      fixture.detectChanges();
+      const request = postsRequest();
+      expect(request.request.params.get('date')).toBe(expected);
+      request.flush([]);
+      TestBed.inject(HttpTestingController)
+        .expectOne(`${happingBarsUrl}/store-a/excluded-authors`)
+        .flush({ selected: [], candidates: [] });
+      fixture.detectChanges();
+      const input = fixture.nativeElement.querySelector('.post-date input') as HTMLInputElement;
+      expect(input.value).toBe(new Date(`${expected}T00:00:00`).toLocaleDateString('ja-JP'));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
@@ -535,7 +563,7 @@ describe('AdminAppComponent', () => {
     ];
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
     const input = () => page.querySelector<HTMLInputElement>('.post-date input')!;
-    const japanDate = new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
+    const japanDate = new Date(Date.now() - 5 * 60 * 60 * 1000).toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
     const [year, month, date] = japanDate.split('/').map(Number);
     const today = new Date(year, month - 1, date);
     expect(input().value).toBe(today.toLocaleDateString('ja-JP'));

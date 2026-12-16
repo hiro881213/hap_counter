@@ -100,7 +100,7 @@ class AdminApiTest {
     }
 
     @Test
-    fun `posts are filtered by store and Japan date and ordered newest first`() {
+    fun `posts are filtered by store and Japan business day starting at 5am and ordered newest first`() {
         val id = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val other = UUID.fromString(createStore("店舗B").read<String>("$.id"))
         dataSource.connection.use { connection ->
@@ -112,9 +112,10 @@ class AdminApiTest {
                            CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
                            CASE WHEN n <> 1 THEN ts::timestamptz END
                     FROM (VALUES
-                        ('$id'::uuid, 1, '2026-12-01 15:00:00+00'),
-                        ('$id'::uuid, 9999999999999999, '2026-12-02 14:59:59+00'),
-                        ('$id'::uuid, 3, '2026-12-02 15:00:00+00'),
+                        ('$id'::uuid, 1, '2026-12-02 05:00:00+09'),
+                        ('$id'::uuid, 9999999999999999, '2026-12-03 04:59:59+09'),
+                        ('$id'::uuid, 3, '2026-12-03 05:00:00+09'),
+                        ('$id'::uuid, 5, '2026-12-02 04:59:59+09'),
                         ('$other'::uuid, 4, '2026-12-02 01:00:00+00')
                     ) AS posts(bar, n, ts)
                 """.trimIndent())
@@ -125,7 +126,7 @@ class AdminApiTest {
         val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
         assertEquals(listOf("9999999999999999", "1"), posts.read<List<String>>("$[*].internalNo"))
         assertEquals(
-            OffsetDateTime.parse("2026-12-02T14:59:59Z").toInstant(),
+            OffsetDateTime.parse("2026-12-02T19:59:59Z").toInstant(),
             OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
         )
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["postedAt"] == null)

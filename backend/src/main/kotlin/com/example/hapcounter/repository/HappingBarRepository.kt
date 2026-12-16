@@ -82,7 +82,8 @@ internal class HappingBarRepository {
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
     fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> {
-        val start = date.atStartOfDay(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
+        // 深夜の投稿は前日の営業分として扱うため、投稿日付は5:00に切り替わる。
+        val start = date.atTime(5, 0).atZone(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
         val sortTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
         return posts(
             id,

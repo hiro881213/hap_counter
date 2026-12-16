@@ -56,8 +56,9 @@ interface StoreBbsDetail extends AnalysisResult {
   loadFailed: boolean;
 }
 
-function todayInJapan(): Date {
-  const date = formatDate(new Date(), 'yyyy-MM-dd', 'en-US', '+0900');
+// 投稿日付は日本時間の5:00に切り替わる。
+function currentPostDate(): Date {
+  const date = formatDate(Date.now() - 5 * 60 * 60 * 1000, 'yyyy-MM-dd', 'en-US', '+0900');
   return new Date(date + 'T00:00:00');
 }
 
@@ -95,7 +96,7 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
-  protected readonly postDate = signal(todayInJapan());
+  protected readonly postDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
   protected readonly displayedDate = signal<Date | null>(null);
   private readonly displayedDateType = signal<BbsPostDateType>('POSTED');
@@ -214,7 +215,7 @@ export class StoreBbsDetailComponent {
     map(params => params.get('id')),
     distinctUntilChanged(),
     switchMap(storeId => {
-      const initialDate = todayInJapan();
+      const initialDate = currentPostDate();
       this.postDate.set(initialDate);
       this.displayedDate.set(null);
       this.dateType.set('POSTED');

@@ -110,8 +110,9 @@ paths:
           in: query
           required: false
           description: >-
-            POSTED matches the posting date (registration date if posting time is unknown).
-            VISITED matches posts with a visit on the date.
+            POSTED matches posts from 05:00 on the date until 05:00 the next day
+            (by registration time if posting time is unknown).
+            VISITED matches posts with a visit on the calendar date.
           schema:
             $ref: '#/components/schemas/BbsPostDateType'
       responses:
