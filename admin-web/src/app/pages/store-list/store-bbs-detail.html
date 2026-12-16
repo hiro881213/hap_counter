@@ -142,6 +142,8 @@
                     } @else {
                       <span>投稿日時不明</span>
                     }
+                    @let analysis = post.analysisStatus();
+                    <span class="post-analysis" [attr.data-status]="analysis">解析：{{ analysis ? postAnalysisLabels[analysis] : '未設定' }}</span>
                     <span>No.{{ post.internalNo }}</span>
                   </div>
                   <div class="post-message">
@@ -161,7 +163,7 @@
                       </mat-form-field>
                       <app-visit-counts [editor]="editor" />
                       <button mat-flat-button type="button" [disabled]="!editor.date() || saving || running() || deleteState() === 'deleting'"
-                        (click)="saveVisit(store.id, post.id, editor)">
+                        (click)="saveVisit(store.id, post)">
                         {{ saving ? '保存中…' : '保存' }}
                       </button>
                       @if (editor.state() === 'failed') {

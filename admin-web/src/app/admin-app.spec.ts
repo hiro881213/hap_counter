@@ -316,6 +316,35 @@ describe('AdminAppComponent', () => {
     expect(counts()).toEqual(['0', '1', '1', '0', '0', '0']);
   });
 
+  it('投稿ごとに解析方法を表示し、来店情報の保存に成功したら手動に変える', async () => {
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const visits = [{ visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 }];
+    const labels = () => Array.from(page.querySelectorAll('.post-analysis'), el => el.textContent);
+    expect(labels()).toEqual(['解析：未設定', '解析：未設定']);
+    show.click();
+    postsRequest().flush(
+      ['AUTO_AI', 'MANUAL', 'ERROR', null].map((analysisStatus, id) => ({
+        ...posts[0],
+        id: String(id),
+        analysisStatus,
+        visits,
+      })),
+    );
+    fixture.detectChanges();
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定']);
+
+    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
+    saveButtons[3].click();
+    http.expectOne(url + '/3/visits').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(labels()[3]).toBe('解析：未設定');
+    saveButtons[3].click();
+    http.expectOne(url + '/3/visits').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush(visits[0]);
+    fixture.detectChanges();
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動']);
+  });
+
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
     const { fixture, page } = await openBbsDetail([{ id: 'store-a', name: '店舗A' }]);
     page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!.click();

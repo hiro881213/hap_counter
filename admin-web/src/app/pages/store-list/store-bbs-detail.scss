@@ -558,6 +558,29 @@ h3 {
   }
 }
 
+.post-analysis {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-weight: 600;
+
+  &[data-status='AUTO_AI'] {
+    background: #ede9fe;
+    color: #5b21b6;
+  }
+
+  &[data-status='MANUAL'] {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  &[data-status='ERROR'] {
+    background: #fee2e2;
+    color: #b91c1c;
+  }
+}
+
 @container posts (max-width: 33rem) {
   .post-date-type {
     flex-basis: 100%;

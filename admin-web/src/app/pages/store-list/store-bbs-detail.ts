@@ -1,7 +1,16 @@
 import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal, type TemplateRef, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  type TemplateRef,
+  viewChild,
+  type WritableSignal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
@@ -51,6 +60,11 @@ const initialAnalysis: AnalysisResult = { runFailed: false, skipped: false, html
 type DetailAction =
   { type: 'refresh'; result: AnalysisResult } | { type: 'analyze'; storeName: string; skipRecentSuccess: boolean };
 
+type EditablePost = Omit<BbsPost, 'analysisStatus'> & {
+  editor: VisitEditor;
+  analysisStatus: WritableSignal<BbsPost['analysisStatus']>;
+};
+
 interface StoreBbsDetail extends AnalysisResult {
   store: HappingBar | undefined;
   message: string;
@@ -97,6 +111,7 @@ const loading: StoreBbsDetail = {
 })
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
+  protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly searchDate = signal(currentPostDate());
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
@@ -126,9 +141,15 @@ export class StoreBbsDetailComponent {
         const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
         const dateType = search.dateType;
         const visitDate = dateType === 'VISITED' ? date : undefined;
-        const posts = this.http
-          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } })
-          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits, visitDate) }))));
+        const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } }).pipe(
+          map(items =>
+            items.map(post => ({
+              ...post,
+              analysisStatus: signal(post.analysisStatus),
+              editor: new VisitEditor(post.visits, visitDate),
+            })),
+          ),
+        );
         // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
         const deletedIds = new Set<BbsPost['id']>();
         const deletions = this.deletedPost.pipe(
@@ -178,16 +199,17 @@ export class StoreBbsDetailComponent {
     return (visibleTop + visibleBottom) / 2 - top;
   }
 
-  protected saveVisit(storeId: string, postId: string, editor: VisitEditor): void {
+  protected saveVisit(storeId: string, { id, editor, analysisStatus }: EditablePost): void {
     const visit = editor.value();
     if (!visit || editor.saving()) return;
     editor.state.set('saving');
     this.http
-      .put<void>(`${this.postsUrl(storeId)}/${postId}/visits`, visit)
+      .put<void>(`${this.postsUrl(storeId)}/${id}/visits`, visit)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           editor.markSaved(visit);
+          analysisStatus.set('MANUAL');
           this.reloadVisitSummary.next();
           this.toast.success('保存');
         },
@@ -198,7 +220,7 @@ export class StoreBbsDetailComponent {
       });
   }
 
-  protected deletePost(storeId: string, post: BbsPost): void {
+  protected deletePost(storeId: string, post: EditablePost): void {
     confirmDelete(this.dialog, {
       title: '投稿を削除',
       name: `No.${post.internalNo} ${post.authorName} ／ ${post.title}`,

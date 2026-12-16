@@ -13,6 +13,7 @@ internal data class BbsPost(
     val content: String,
     val createdAt: OffsetDateTime,
     val postedAt: OffsetDateTime?,
+    val analysisStatus: String?,
     val visits: List<BbsVisit>,
 )
 
