@@ -12,9 +12,10 @@ export class VisitEditor {
   readonly counts = signal<Counts>({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
   private readonly saved = new Map<string, Visit>();
 
-  constructor(visits: Visit[] = []) {
+  constructor(visits: Visit[] = [], preferredDate?: string) {
     for (const visit of visits) this.saved.set(visit.visitDate, visit);
-    if (visits.length) this.select(new Date(visits[0].visitDate + 'T00:00:00'));
+    const initial = visits.find(visit => visit.visitDate === preferredDate) ?? visits[0];
+    if (initial) this.select(new Date(initial.visitDate + 'T00:00:00'));
   }
 
   select(date: Date | null): void {

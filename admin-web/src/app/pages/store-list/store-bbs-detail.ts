@@ -10,6 +10,7 @@ import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -36,7 +37,7 @@ import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { happingBarsUrl, type BbsPost, type HappingBar } from './store-record';
+import { happingBarsUrl, type BbsPost, type BbsPostDateType, type HappingBar } from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -81,6 +82,7 @@ const loading: StoreBbsDetail = {
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
+    MatRadioModule,
     MatSlideToggleModule,
     MatTooltipModule,
     RouterLink,
@@ -94,7 +96,9 @@ export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
   protected readonly postDate = signal(todayInJapan());
+  protected readonly dateType = signal<BbsPostDateType>('POSTED');
   protected readonly displayedDate = signal<Date | null>(null);
+  private readonly displayedDateType = signal<BbsPostDateType>('POSTED');
   protected readonly running = signal(false);
   protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
@@ -116,9 +120,11 @@ export class StoreBbsDetailComponent {
       switchMap(() => {
         if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const date = formatDate(this.displayedDate() ?? initialDate, 'yyyy-MM-dd', 'en-US');
+        const dateType = this.displayedDateType();
+        const visitDate = dateType === 'VISITED' ? date : undefined;
         const posts = this.http
-          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date } })
-          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits) }))));
+          .get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } })
+          .pipe(map(items => items.map(post => ({ ...post, editor: new VisitEditor(post.visits, visitDate) }))));
         // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
         const deletedIds = new Set<BbsPost['id']>();
         const deletions = this.deletedPost.pipe(
@@ -200,6 +206,7 @@ export class StoreBbsDetailComponent {
 
   protected showPosts(): void {
     this.displayedDate.set(this.postDate());
+    this.displayedDateType.set(this.dateType());
     this.reloadPosts.next();
   }
 
@@ -210,6 +217,8 @@ export class StoreBbsDetailComponent {
       const initialDate = todayInJapan();
       this.postDate.set(initialDate);
       this.displayedDate.set(null);
+      this.dateType.set('POSTED');
+      this.displayedDateType.set('POSTED');
       const posts = this.loadPosts(storeId, initialDate);
       return this.actions.pipe(
         startWith({ type: 'refresh', result: initialAnalysis } as const),

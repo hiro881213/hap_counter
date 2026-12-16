@@ -75,12 +75,18 @@
       </section>
       <section class="post-list" aria-labelledby="post-list-title">
         <h3 id="post-list-title">投稿内容リスト</h3>
+        @let dateLabel = dateType() === 'VISITED' ? '来店日付' : '投稿日付';
+        <mat-radio-group class="post-date-type" aria-label="検索する日付の種類"
+          [value]="dateType()" (change)="dateType.set($event.value)">
+          <mat-radio-button value="POSTED">投稿日付</mat-radio-button>
+          <mat-radio-button value="VISITED">来店日付</mat-radio-button>
+        </mat-radio-group>
         <div class="post-filter">
           <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>投稿日</mat-label>
+            <mat-label>{{ dateLabel }}</mat-label>
             <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
               (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
-            <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日を選択" />
+            <mat-datepicker-toggle matIconSuffix [for]="picker" [aria-label]="dateLabel + 'を選択'" />
             <mat-datepicker #picker />
           </mat-form-field>
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>

@@ -3,6 +3,7 @@ package com.example.hapcounter.controller
 import com.example.hapcounter.api.AdminHappingBarsApi
 import com.example.hapcounter.api.model.AuthorExclusionRequest
 import com.example.hapcounter.api.model.BbsAuthorOptions
+import com.example.hapcounter.api.model.BbsPostDateType
 import com.example.hapcounter.api.model.BbsPostInfo
 import com.example.hapcounter.api.model.BbsVisitInfo
 import com.example.hapcounter.api.model.CreateHappingBarRequest
@@ -30,8 +31,8 @@ internal class AdminHappingBarController(
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> =
         ResponseEntity.ok(service.list().map(::storeInfo))
 
-    override fun listBbsPosts(id: UUID, date: LocalDate): ResponseEntity<List<BbsPostInfo>> =
-        ResponseEntity.ok(service.posts(id, date).map {
+    override fun listBbsPosts(id: UUID, date: LocalDate, dateType: BbsPostDateType?): ResponseEntity<List<BbsPostInfo>> =
+        ResponseEntity.ok(service.posts(id, date, byVisitDate = dateType == BbsPostDateType.VISITED).map {
             BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)

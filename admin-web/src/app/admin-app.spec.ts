@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDatepickerToggleHarness } from '@angular/material/datepicker/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -463,13 +464,77 @@ describe('AdminAppComponent', () => {
     );
   });
 
+  it('来店日付を選んで表示すると来店日付で検索し、検索した来店日の人数を表示する', async () => {
+    const stores = [
+      { id: 'store-a', name: '店舗A' },
+      { id: 'store-b', name: '店舗B' },
+    ];
+    const { fixture, router, http, page, button } = await openBbsDetail(stores);
+    const radio = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatRadioGroupHarness.with({ selector: '.post-date-type' }),
+    );
+    const label = () => page.querySelector('.post-date mat-label')?.textContent;
+    const show = page.querySelector<HTMLButtonElement>('.post-filter button[mat-flat-button]')!;
+    expect(await radio.getCheckedValue()).toBe('POSTED');
+    expect(label()).toBe('投稿日付');
+    show.click();
+    const posted = postsRequest();
+    expect(posted.request.params.get('dateType')).toBe('POSTED');
+    posted.flush([]);
+
+    await radio.checkRadioButton({ label: '来店日付' });
+    expect(label()).toBe('来店日付');
+    http.expectNone(req => req.url.endsWith('/posts'));
+    button.click();
+    http.expectOne('/batch-api/analyze-bbs').flush(null);
+    const reloaded = postsRequest();
+    expect(reloaded.request.params.get('dateType')).toBe('POSTED');
+    reloaded.flush([]);
+    http.expectOne(happingBarsUrl).flush(stores);
+
+    show.click();
+    const visited = postsRequest();
+    expect(visited.request.params.get('dateType')).toBe('VISITED');
+    const date = visited.request.params.get('date')!;
+    const counts = { femaleCount: 0, unknownGenderCount: 0 };
+    visited.flush([
+      {
+        id: 'post-a',
+        internalNo: '1',
+        authorName: '常連',
+        title: '予定',
+        content: '本文',
+        visits: [
+          { visitDate: '2099-01-01', maleCount: 5, ...counts },
+          { visitDate: date, maleCount: 2, ...counts },
+        ],
+      },
+    ]);
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('.visit-date input')!.value).toBe(
+      page.querySelector<HTMLInputElement>('.post-date input')!.value,
+    );
+    expect(page.querySelector('app-visit-counts output')?.textContent).toBe('2');
+
+    await router.navigateByUrl('/stores/store-b/bbs-analysis');
+    fixture.detectChanges();
+    http.expectOne(happingBarsUrl).flush(stores);
+    fixture.detectChanges();
+    const initial = postsRequest('store-b');
+    expect(initial.request.params.get('dateType')).toBe('POSTED');
+    initial.flush([]);
+    http.expectOne(`${happingBarsUrl}/store-b/excluded-authors`).flush({ selected: [], candidates: [] });
+    fixture.detectChanges();
+    expect(label()).toBe('投稿日付');
+  });
+
   it('投稿内容リストのカレンダーで投稿日を変更できる', async () => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
     ];
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
-    const input = () => page.querySelector<HTMLInputElement>('.post-list input')!;
+    const input = () => page.querySelector<HTMLInputElement>('.post-date input')!;
     const japanDate = new Date().toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo' });
     const [year, month, date] = japanDate.split('/').map(Number);
     const today = new Date(year, month - 1, date);

@@ -145,6 +145,41 @@ class AdminApiTest {
     }
 
     @Test
+    fun `posts are filtered by store and visit date and ordered by descending BBS number`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, number: Int, postedAt: String, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
+                        VALUES ('$post', '$store', $number, '投稿者', '', '', '$postedAt')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$post', '$it')")
+                    }
+                }
+                insert(id, 2, "2026-12-03 12:00+09", "2026-12-05")
+                insert(id, 10, "2026-12-01 12:00+09", "2026-12-05", "2026-12-06")
+                insert(id, 3, "2026-12-05 12:00+09", "2026-12-04")
+                insert(id, 4, "2026-12-05 13:00+09")
+                insert(other, 5, "2026-12-01 12:00+09", "2026-12-05")
+            }
+        }
+        fun search(query: String) = JsonPath.parse(
+            mvc.perform(get("$stores/$id/posts?date=2026-12-05$query"))
+                .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream(),
+        )
+        val visited = search("&dateType=VISITED")
+        assertEquals(listOf("10", "2"), visited.read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("2026-12-06", "2026-12-05"), visited.read<List<String>>("$[0].visits[*].visitDate"))
+        assertEquals(listOf("4", "3"), search("&dateType=POSTED").read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("4", "3"), search("").read<List<String>>("$[*].internalNo"))
+        mvc.perform(get("$stores/$id/posts?date=2026-12-05&dateType=invalid")).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `post list returns each stored author type for the same author name`() {
         val id = createStore("店舗A").read<String>("$.id")
         dataSource.connection.use { connection ->

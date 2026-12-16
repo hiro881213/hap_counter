@@ -25,8 +25,8 @@ internal class HappingBarService(
         block()
     }
 
-    fun posts(id: UUID, date: LocalDate) = withStore(id) {
-        stores.posts(id, date)
+    fun posts(id: UUID, date: LocalDate, byVisitDate: Boolean) = withStore(id) {
+        if (byVisitDate) stores.postsByVisitDate(id, date) else stores.postsByPostedDate(id, date)
     }
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {

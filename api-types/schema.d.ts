@@ -309,6 +309,11 @@ export interface components {
             femaleCount: number;
             unknownGenderCount: number;
         };
+        /**
+         * @default POSTED
+         * @enum {string}
+         */
+        BbsPostDateType: "POSTED" | "VISITED";
         BbsPostInfo: {
             /** @description Visits ordered by descending visit date */
             visits: components["schemas"]["BbsVisitInfo"][];
@@ -514,8 +519,10 @@ export interface operations {
     listBbsPosts: {
         parameters: {
             query: {
-                /** @description Posting date in Japan (registration date if posting time is unknown) */
+                /** @description Date in Japan to match against the field selected by dateType */
                 date: string;
+                /** @description POSTED matches the posting date (registration date if posting time is unknown). VISITED matches posts with a visit on the date. */
+                dateType?: components["schemas"]["BbsPostDateType"];
             };
             header?: never;
             path: {
@@ -525,7 +532,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Posts in descending posting order, using registration time for undated posts */
+            /** @description Posts in descending posting order (registration time for undated posts) for POSTED, or in descending BBS number order for VISITED */
             200: {
                 headers: {
                     [name: string]: unknown;
