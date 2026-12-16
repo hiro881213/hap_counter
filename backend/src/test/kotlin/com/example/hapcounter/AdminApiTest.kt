@@ -6,6 +6,7 @@ import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
+import jakarta.servlet.ServletException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
@@ -217,6 +218,10 @@ class AdminApiTest {
                 }
                 save(other, "2026-12-01", 1).andExpect(status().isNotFound)
                 save(store, "2026-12-01", -1).andExpect(status().isBadRequest)
+                // テスト専用の制約で来店情報の書き込みを失敗させ、投稿側もロールバックされることを確認する。
+                sql.executeUpdate("ALTER TABLE bbs_visit_info ADD CONSTRAINT test_limit CHECK (male_count < 10)")
+                val failure = assertThrows(ServletException::class.java) { save(store, "2026-12-02", 10) }
+                assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is SQLException && it.sqlState == "23514" })
                 checkStatus("AUTO_AI")
                 save(store, "2026-12-02", 1).andExpect(status().isNoContent)
                 checkStatus("MANUAL")
@@ -240,6 +245,36 @@ class AdminApiTest {
                 assertEquals(3, posts.read<Int>("$[0].visits[0].unknownGenderCount"))
             }
         }
+    }
+
+    @Test
+    fun `manual save prefers the same date then replaces only the latest visit`() {
+        val store = createStore("店舗").read<String>("$.id")
+        val post = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, posted_at)
+                    VALUES ('$post', 1, '投稿者', '', '', '$store', '2026-12-01 12:00+09')
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES
+                    ('$post', '2026-12-01'), ('$post', '2026-12-03')
+                """.trimIndent())
+            }
+        }
+        fun save(date: String, count: Int) {
+            mvc.perform(jsonRequest(put("$stores/$store/posts/$post/visits"),
+                "visitDate" to date, "maleCount" to count, "femaleCount" to 0, "unknownGenderCount" to 0,
+            )).andExpect(status().isNoContent)
+        }
+        save("2026-12-01", 1)
+        save("2026-12-02", 2)
+        val response = mvc.perform(get("$stores/$store/posts?date=2026-12-01"))
+            .andExpect(status().isOk).andReturn().response
+        val posts = JsonPath.parse(response.contentAsByteArray.inputStream())
+        assertEquals(listOf("2026-12-02", "2026-12-01"), posts.read<List<String>>("$[0].visits[*].visitDate"))
+        assertEquals(listOf(2, 1), posts.read<List<Int>>("$[0].visits[*].maleCount"))
     }
 
     @Test

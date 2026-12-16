@@ -22,7 +22,7 @@ import { postAvatars } from './post-avatars';
         <button
           type="button"
           [attr.aria-label]="group.label + 'を1人減らす'"
-          [disabled]="editor().state() === 'saving' || editor().counts()[group.key] === 0"
+          [disabled]="editor().saving() || editor().counts()[group.key] === 0"
           (click)="editor().change(group.key, -1)"
         >
           −
@@ -31,7 +31,7 @@ import { postAvatars } from './post-avatars';
         <button
           type="button"
           [attr.aria-label]="group.label + 'を1人増やす'"
-          [disabled]="editor().state() === 'saving'"
+          [disabled]="editor().saving()"
           (click)="editor().change(group.key, 1)"
         >
           +

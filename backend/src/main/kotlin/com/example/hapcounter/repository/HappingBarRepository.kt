@@ -22,11 +22,11 @@ import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
 
@@ -86,6 +86,7 @@ internal class HappingBarRepository {
             .where { (storeId eq id) and (sortTime greaterEq start) and (sortTime less start.plusDays(1)) }
             .orderBy(sortTime to SortOrder.DESC, internalNo to SortOrder.DESC)
             .toList()
+        if (posts.isEmpty()) return emptyList()
         val visits = with(BbsVisits) {
             selectAll().where { postId inList posts.map { it[BbsPosts.postId] } }
                 .orderBy(visitDate to SortOrder.DESC)
@@ -113,26 +114,29 @@ internal class HappingBarRepository {
             it[analysisStatus] = "MANUAL"
         }
         if (updated == 0) return false
-        // 投稿の更新で行ロックを取得してから、同日の記録、なければ一覧の先頭の記録を更新する。
+        // 投稿の行ロックを取得した後で、同日を優先し、なければ最新の来店日を選ぶ。
         with(BbsVisits) {
-            val dates = select(visitDate).where { BbsVisits.postId eq postId }.map { it[visitDate] }
-            val targetDate = dates.find { it == visit.visitDate } ?: dates.maxOrNull()
-            fun setVisit(statement: UpdateBuilder<*>) {
-                statement[visitDate] = visit.visitDate
-                statement[maleCount] = visit.maleCount
-                statement[femaleCount] = visit.femaleCount
-                statement[unknownGenderCount] = visit.unknownGenderCount
-            }
+            val targetDate = select(visitDate)
+                .where { BbsVisits.postId eq postId }
+                .orderBy((visitDate eq visit.visitDate) to SortOrder.DESC, visitDate to SortOrder.DESC)
+                .limit(1).singleOrNull()?.get(visitDate)
             if (targetDate == null) {
                 insert {
                     it[BbsVisits.postId] = postId
-                    setVisit(it)
+                    it.setVisit(visit)
                 }
             } else {
-                update({ (BbsVisits.postId eq postId) and (visitDate eq targetDate) }) { setVisit(it) }
+                update({ (BbsVisits.postId eq postId) and (visitDate eq targetDate) }) { it.setVisit(visit) }
             }
         }
         return true
+    }
+
+    private fun UpdateBuilder<*>.setVisit(visit: BbsVisit) {
+        this[BbsVisits.visitDate] = visit.visitDate
+        this[BbsVisits.maleCount] = visit.maleCount
+        this[BbsVisits.femaleCount] = visit.femaleCount
+        this[BbsVisits.unknownGenderCount] = visit.unknownGenderCount
     }
 
     fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {

@@ -139,9 +139,10 @@ test(
         const startedAt = new Date();
         assert.equal(await analyzeBbs(storeId, { accessBbs }), originalHtml);
         assert.equal(await analyzeBbs(storeId, { accessBbs }), undefined);
+        await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bar_id = $1", [storeId]);
         assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), html);
         const posts = await client.query(
-          'SELECT bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, created_at FROM single_bbs_info',
+          'SELECT bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, created_at, analysis_status FROM single_bbs_info',
         );
         const createdAt = posts.rows[0].created_at;
         assert.ok(createdAt >= startedAt && createdAt <= new Date());
@@ -151,6 +152,7 @@ test(
             bbs_internal_no: '9999999999999999',
             author_name: '常連',
             author_type: 'WOMAN',
+            analysis_status: 'MANUAL',
             posted_at: new Date('2026-12-13T20:04:00+09:00'),
             created_at: createdAt,
             title: '今日 & 明日',
@@ -210,20 +212,21 @@ test(
             }),
         });
         const posts = await client.query(
-          `SELECT bbs_internal_no, author_name, title, content, author_type, posted_at, created_at
+          `SELECT bbs_internal_no, author_name, title, content, author_type, posted_at, created_at, analysis_status
            FROM single_bbs_info WHERE bar_id = $1 ORDER BY bbs_internal_no DESC`,
           [id],
         );
         for (const row of posts.rows) assert.ok(row.created_at >= startedAt && row.created_at <= new Date());
         assert.deepEqual(posts.rows[0].created_at, posts.rows[1].created_at);
         assert.deepEqual(
-          posts.rows.map(({ created_at, ...fields }) => fields),
+          posts.rows.map(({ created_at: _createdAt, ...fields }) => fields),
           ['42', '41', '40'].map(internalNo => ({
             bbs_internal_no: internalNo,
             author_name: post.nickname,
             title: post.title,
             content: post.message,
             author_type: 'WOMAN',
+            analysis_status: null,
             posted_at: new Date(post.createdAt),
           })),
         );

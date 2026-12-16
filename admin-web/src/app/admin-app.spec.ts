@@ -214,8 +214,12 @@ describe('AdminAppComponent', () => {
     save.click();
     fixture.detectChanges();
     expect(save.disabled).toBe(true);
+    expect(show.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('.manual-run-button')!.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('.post-delete')!.disabled).toBe(true);
     request().flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
+    expect(show.disabled).toBe(false);
     expect(page.querySelector('.visit-controls [role="alert"]')).toBeTruthy();
     save.click();
     const retry = request();
