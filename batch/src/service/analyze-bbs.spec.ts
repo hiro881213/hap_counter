@@ -354,3 +354,33 @@ test('取得日付の投稿だけを保存し、その日のページがなけ�
     ],
   );
 });
+
+test('取得日付の投稿が複数ページにある場合は、全ページの投稿をまとめて保存し、JSONの配列を返す', async t => {
+  const post = { nickname: '投稿者', title: '題', message: '本文' };
+  const page = (posts: Array<[number, string]>) =>
+    JSON.stringify({
+      totalPages: 3,
+      posts: posts.map(([number, createdAt]) => ({ ...post, number, createdAt: `${createdAt}+09:00` })),
+    });
+  const pages = [
+    page([[4, '2026-12-16T20:00:00']]),
+    page([
+      [3, '2026-12-16T06:00:00'],
+      [2, '2026-12-15T20:00:00'],
+    ]),
+    page([[1, '2026-12-15T06:00:00']]),
+  ];
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const html = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'HIDE_OUT_TEN' }),
+    accessBbs: async url => pages[Number(new URL(url).searchParams.get('page')) - 1],
+    savePosts,
+    saveResult: async () => {},
+    targetDate: '2026-12-16',
+  });
+  assert.deepEqual(JSON.parse(html ?? ''), [JSON.parse(pages[0]), JSON.parse(pages[1])]);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['4', '3']],
+  );
+});

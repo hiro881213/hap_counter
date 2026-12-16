@@ -5,8 +5,8 @@ import { fetchHideOutTen, parseHideOutTen } from './hide-out-ten.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
-  /** 対象日のページがない場合は undefined を返す。省略時は掲示板URLをそのまま取得する。 */
-  fetch?: (url: URL, access: (url: string) => Promise<string>, targetDate?: string) => Promise<string | undefined>;
+  /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
+  fetch?: (url: URL, access: (url: string) => Promise<string>, targetDate?: string) => Promise<string[]>;
   parse: (html: string, excludedAuthors: readonly string[], targetDate?: string) => BbsPost[];
 }
 
@@ -21,7 +21,15 @@ const analyzers = new Map<string, BbsAnalyzer>([
         ),
     },
   ],
-  ['RED_DRAGON_HONTEN', { parse: parseRedDragonHonten }],
+  [
+    'RED_DRAGON_HONTEN',
+    {
+      parse(html, excludedAuthors) {
+        const post = parseRedDragonHonten(html, excludedAuthors);
+        return post ? [post] : [];
+      },
+    },
+  ],
 ]);
 
 export function resolveAnalyzer(identifier: string, url: string) {
@@ -31,8 +39,8 @@ export function resolveAnalyzer(identifier: string, url: string) {
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');
   return {
-    fetch: (access: (url: string) => Promise<string>, targetDate?: string) =>
-      analyzer.fetch ? analyzer.fetch(parsed, access, targetDate) : access(url),
+    fetch: async (access: (url: string) => Promise<string>, targetDate?: string) =>
+      analyzer.fetch ? analyzer.fetch(parsed, access, targetDate) : [await access(url)],
     parse: analyzer.parse,
   };
 }

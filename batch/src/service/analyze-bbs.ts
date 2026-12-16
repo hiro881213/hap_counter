@@ -40,10 +40,12 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
-    const page = await analyzer.fetch(accessBbs, targetDate);
-    html = page ?? '';
-    if (page !== undefined) {
-      const posts = analyzer.parse(page, await findExcluded(id), targetDate);
+    const pages = await analyzer.fetch(accessBbs, targetDate);
+    // 複数ページになるのは JSON の掲示板だけなので、原文のまま配列にまとめる。
+    html = pages.length > 1 ? `[${pages.join(',\n')}]` : (pages[0] ?? '');
+    if (pages.length) {
+      const excludedAuthors = await findExcluded(id);
+      const posts = pages.flatMap(page => analyzer.parse(page, excludedAuthors, targetDate));
       if (posts.length) await savePosts(id, posts, executedAt);
     }
   } catch (error) {

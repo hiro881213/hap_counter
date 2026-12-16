@@ -48,32 +48,50 @@ test('不正なレスポンスや必須項目の欠落はエラーにする', ()
 });
 
 test('取得日付を省略すると最新のページだけを取得する', async () => {
-  const { urls, fetchPage } = board(['2026-12-16', '2026-12-15']);
-  assert.equal((await fetchPage())?.page, 1);
+  const { urls, fetchPages } = board(['2026-12-16'], ['2026-12-16']);
+  assert.deepEqual(await fetchPages(), [1]);
   assert.deepEqual(urls, ['https://example.org/bbs-api/posts?page=1']);
 });
 
-test('投稿のない日があっても、取得日付のページを見つける', async () => {
-  const dates = ['2026-12-16', '2026-12-15', '2026-12-12', '2026-12-11', '2026-12-07', '2026-12-01', '2026-11-30'];
-  for (const [index, date] of dates.entries()) {
-    const { urls, fetchPage } = board(dates);
-    assert.equal((await fetchPage(date))?.page, index + 1);
-    assert.equal(new Set(urls).size, urls.length);
-  }
-  for (const date of ['2026-12-17', '2026-12-14', '2026-12-13', '2026-12-05', '2026-11-29', '2020-01-01']) {
-    const { urls, fetchPage } = board(dates);
-    assert.equal(await fetchPage(date), undefined);
-    assert.equal(new Set(urls).size, urls.length);
+test('取得日付の投稿がなくなるまで次のページを取得する', async () => {
+  const pages = [
+    ['2026-12-16'],
+    ['2026-12-16', '2026-12-15'],
+    ['2026-12-15'],
+    ['2026-12-15'],
+    ['2026-12-15', '2026-12-12'],
+    ['2026-12-11'],
+    ['2026-12-07'],
+    ['2026-12-07'],
+  ];
+  for (const [date, expected] of [
+    ['2026-12-17', []],
+    ['2026-12-16', [1, 2]],
+    ['2026-12-15', [2, 3, 4, 5]],
+    ['2026-12-14', []],
+    ['2026-12-12', [5]],
+    ['2026-12-11', [6]],
+    ['2026-12-09', []],
+    ['2026-12-07', [7, 8]],
+    ['2020-01-01', []],
+  ] as const) {
+    const { urls, fetchPages } = board(...pages);
+    assert.deepEqual(await fetchPages(date), expected, date);
+    assert.ok(new Set(urls).size <= pages.length);
+    assert.ok(urls.every(url => Number(new URL(url).searchParams.get('page')) <= pages.length));
   }
 });
 
-test('毎日投稿がある掲示板では、離れた日付も2回の取得で見つける', async () => {
-  const dates = Array.from({ length: 60 }, (_, index) =>
+test('毎日1ページの掲示板では、離れた日付も前後のページの確認だけで取得する', async () => {
+  const pages = Array.from({ length: 60 }, (_, index) => [
     new Date(Date.UTC(2026, 11, 16 - index)).toISOString().slice(0, 10),
+  ]);
+  const { urls, fetchPages } = board(...pages);
+  assert.deepEqual(await fetchPages(pages[40][0]), [41]);
+  assert.deepEqual(
+    urls.map(url => new URL(url).search),
+    ['?page=1', '?page=41', '?page=40', '?page=42'],
   );
-  const { urls, fetchPage } = board(dates);
-  assert.equal((await fetchPage(dates[40]))?.page, 41);
-  assert.equal(urls.length, 2);
 });
 
 test('取得日付の検索中にページ情報が不正ならエラーにし、投稿がなければ対象なしとする', async () => {
@@ -84,24 +102,24 @@ test('取得日付の検索中にページ情報が不正ならエラーにし�
       /ページ情報/,
     );
   }
-  assert.equal(await fetchHideOutTen(url, async () => '{"posts":[],"totalPages":1}', '2026-12-16'), undefined);
+  assert.deepEqual(await fetchHideOutTen(url, async () => '{"posts":[],"totalPages":1}', '2026-12-16'), []);
 });
 
-// 5:00区切りの1日分を1ページとする掲示板。翌日4:59の投稿も前日のページに含む。
-function board(dates: string[]) {
+// 各ページにある投稿の日付を指定する。5:00区切りのため、翌日4:59の投稿も前日に含む。
+function board(...pages: string[][]) {
   const urls: string[] = [];
   const access = async (url: string) => {
     urls.push(url);
     const page = Number(new URL(url).searchParams.get('page'));
-    const start = Date.parse(`${dates[page - 1]}T05:00:00+09:00`);
-    const posts = [start, start + 24 * 60 * 60 * 1000 - 60_000].map(time => ({
-      createdAt: new Date(time).toISOString(),
-    }));
-    return JSON.stringify({ page, totalPages: dates.length, posts });
+    const posts = pages[page - 1].flatMap(date => {
+      const start = Date.parse(`${date}T05:00:00+09:00`);
+      return [start + 24 * 60 * 60 * 1000 - 60_000, start].map(time => ({ createdAt: new Date(time).toISOString() }));
+    });
+    return JSON.stringify({ page, totalPages: pages.length, posts });
   };
-  const fetchPage = async (targetDate?: string) => {
-    const json = await fetchHideOutTen(new URL('https://example.org/bbs'), access, targetDate);
-    return json && JSON.parse(json);
+  const fetchPages = async (targetDate?: string) => {
+    const jsons = await fetchHideOutTen(new URL('https://example.org/bbs'), access, targetDate);
+    return jsons.map(json => JSON.parse(json).page);
   };
-  return { urls, fetchPage };
+  return { urls, fetchPages };
 }

@@ -5,49 +5,61 @@ import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
 type AccessBbs = (url: string) => Promise<string>;
 
 /**
- * 掲示板は5:00区切りの1日分を1ページとして新しい順に返す。投稿のない日はページがないため、
- * 日数の差から対象ページの範囲を絞り込む。対象日のページがない場合は undefined を返す。
+ * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、新しい順に並ぶページから
+ * その日の投稿がある最初のページを探し、その日の投稿がなくなるまで次のページを取得して返す。
  */
-export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string | undefined> {
+export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string[]> {
   const fetchPage = (page: number) => access(new URL(`/bbs-api/posts?page=${page}`, url).href);
   const latest = await fetchPage(1);
-  if (!targetDate) return latest;
+  if (!targetDate) return [latest];
 
-  const { date: latestDate, totalPages } = pageInfo(latest);
-  if (latestDate === targetDate) return latest;
-  if (!latestDate || latestDate < targetDate) return;
-  let first = 2;
-  let last = Math.min(totalPages, 1 + daysBetween(targetDate, latestDate));
-  let page = last;
-  while (first <= last) {
-    const json = await fetchPage(page);
-    const { date } = pageInfo(json);
-    if (date === targetDate) return json;
-    if (!date) return;
-    if (date < targetDate) {
-      first = Math.max(first, page - daysBetween(date, targetDate));
-      last = page - 1;
-      page = first;
-    } else {
-      first = page + 1;
-      last = Math.min(last, page + daysBetween(targetDate, date));
-      page = last;
+  const { dates: latestDates, totalPages } = pageInfo(latest);
+  const latestDate = latestDates.at(-1);
+  if (!latestDate || latestDate < targetDate) return [];
+
+  const matched = new Map<number, string>();
+  if (latestDates.includes(targetDate)) {
+    matched.set(1, latest);
+  } else {
+    let first = 2;
+    let last = totalPages;
+    // 通常は1日分が1ページのため、日数の差から見当をつけて探し始める。
+    let page = Math.min(last, 1 + daysBetween(targetDate, latestDate));
+    while (first <= last) {
+      const json = await fetchPage(page);
+      const { dates } = pageInfo(json);
+      const found = dates.includes(targetDate);
+      if (found) matched.set(page, json);
+      if (!found && (dates.at(-1) ?? '') > targetDate) first = page + 1;
+      else last = page - 1;
+      // 見つかった場合は、同じ日の投稿が直前のページにもないかを確認する。
+      page = found ? last : Math.floor((first + last) / 2);
     }
   }
+  if (!matched.size) return [];
+
+  const pages: string[] = [];
+  for (let page = Math.min(...matched.keys()); page <= totalPages; page++) {
+    const json = matched.get(page) ?? (await fetchPage(page));
+    if (!pageInfo(json).dates.includes(targetDate)) break;
+    pages.push(json);
+  }
+  return pages;
 }
 
 function daysBetween(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / dayMs;
 }
 
-function pageInfo(json: string): { date: string | undefined; totalPages: number } {
+/** ページ内の投稿日付を古い順に返す。 */
+function pageInfo(json: string): { dates: string[]; totalPages: number } {
   const { posts, totalPages } = JSON.parse(json) ?? {};
   if (!Array.isArray(posts) || !Number.isInteger(totalPages)) throw new Error('掲示板のページ情報が不正です。');
   const dates = posts
     .map(post => new Date(post?.createdAt ?? Number.NaN))
     .filter(time => Number.isFinite(time.getTime()))
     .map(businessDate);
-  return { date: dates.sort().at(-1), totalPages };
+  return { dates: dates.sort(), totalPages };
 }
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
