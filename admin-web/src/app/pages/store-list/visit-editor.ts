@@ -6,7 +6,7 @@ type Visit = BbsPost['visits'][number];
 type Counts = Omit<Visit, 'visitDate'>;
 
 export class VisitEditor {
-  readonly state = signal<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
   readonly date = signal<Date | null>(null);
   readonly counts = signal<Counts>({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
@@ -52,6 +52,6 @@ export class VisitEditor {
       if (latest) this.saved.delete(latest);
     }
     this.saved.set(visit.visitDate, visit);
-    this.state.set('saved');
+    this.state.set('idle');
   }
 }

@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDatepickerToggleHarness } from '@angular/material/datepicker/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatSnackBarHarness } from '@angular/material/snack-bar/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -211,6 +212,7 @@ describe('AdminAppComponent', () => {
     }
     fixture.detectChanges();
     const request = () => http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
+    const toasts = () => TestbedHarnessEnvironment.documentRootLoader(fixture).getAllHarnesses(MatSnackBarHarness);
     save.click();
     fixture.detectChanges();
     expect(save.disabled).toBe(true);
@@ -221,12 +223,19 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(show.disabled).toBe(false);
     expect(page.querySelector('.visit-controls [role="alert"]')).toBeTruthy();
+    expect(await toasts()).toHaveLength(0);
     save.click();
     const retry = request();
     expect(retry.request.body).toEqual(visit);
     retry.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
-    expect(page.querySelector('.visit-controls [role="status"]')?.textContent).toContain('保存しました');
+    expect(page.querySelector('.visit-controls [role="status"], .visit-controls [role="alert"]')).toBeNull();
+    const [toast] = await toasts();
+    expect(await toast.getMessage()).toBe('保存に成功しました');
+    expect(document.querySelector('.cdk-global-overlay-wrapper:has(mat-snack-bar-container)')).toHaveProperty(
+      'style.alignItems',
+      'flex-start',
+    );
     show.click();
     fixture.detectChanges();
     postsRequest().flush([{ ...posts[0], visits: [visit] }, posts[1]]);

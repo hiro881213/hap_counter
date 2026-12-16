@@ -11,6 +11,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
@@ -100,6 +101,7 @@ export class StoreBbsDetailComponent {
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
+  private readonly snackBar = inject(MatSnackBar);
   private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
@@ -158,7 +160,10 @@ export class StoreBbsDetailComponent {
       .put<void>(`${this.postsUrl(storeId)}/${postId}/visits`, visit)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => editor.markSaved(visit),
+        next: () => {
+          editor.markSaved(visit);
+          this.snackBar.open('保存に成功しました', undefined, { duration: 3000, verticalPosition: 'top' });
+        },
         error: () => editor.state.set('failed'),
       });
   }

@@ -152,9 +152,7 @@
                         (click)="saveVisit(store.id, post.id, editor)">
                         {{ saving ? '保存中…' : '保存' }}
                       </button>
-                      @if (editor.state() === 'saved') {
-                        <span role="status">保存しました。</span>
-                      } @else if (editor.state() === 'failed') {
+                      @if (editor.state() === 'failed') {
                         <span role="alert">保存できませんでした。もう一度お試しください。</span>
                       }
                     </div>
