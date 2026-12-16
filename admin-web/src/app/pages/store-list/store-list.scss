@@ -2,28 +2,37 @@
 @use 'store-actions';
 
 :host {
-  --list-table-width: 71.5rem;
+  --list-table-width: 76rem;
   --list-heading-color: #1e3a5f;
-  --list-action-border: #c7daef;
-  --list-line: #dbe5f1;
+  --list-action-border: #dce3eb;
+  --list-line: #e1e7ef;
   --list-muted: #475569;
-  --list-track-color: #d9eafd;
-  --list-header-background: #edf4fc;
-  --list-row-hover: #f3f8fe;
+  --list-track-color: #e0f2fe;
+  --list-header-background: #f4f7fb;
+  --list-row-hover: #f0f9ff;
   --list-ink: #182537;
-  --list-shadow-color: #244b7830;
+  --list-shadow-color: #1e3a5f26;
+}
+
+table {
+  inline-size: 100%;
+  min-inline-size: 72rem;
 }
 
 .store-name-column {
-  inline-size: 12rem;
+  inline-size: 15rem;
 }
 
-.store-identifier-column {
+.store-analysis-column {
+  inline-size: 10rem;
+}
+
+.store-links-column {
   inline-size: 11rem;
 }
 
-.store-identifier {
-  overflow-wrap: anywhere;
+.list-actions-column {
+  inline-size: 6rem;
 }
 
 .store-row {
@@ -31,50 +40,38 @@
 }
 
 .store-detail-link {
-  color: var(--list-action-color);
-}
+  display: block;
+  color: var(--list-heading-color);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
 
-.store-link-column {
-  inline-size: 3rem;
-}
-
-.store-link-cell {
-  padding-inline: 0.5rem;
-}
-
-.list-actions-column {
-  inline-size: 5.5rem;
-}
-
-.store-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.store-link {
-  display: grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border-radius: 0.625rem;
-  color: var(--list-action-color);
-
-  &:hover {
-    background: var(--list-action-hover);
+  .store-row:hover &,
+  &:focus-visible {
+    color: var(--list-action-color);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   &:focus-visible {
+    border-radius: 0.25rem;
     outline: 2px solid var(--list-action-focus);
     outline-offset: 2px;
   }
 }
 
-.store-edit {
-  border: 1px solid #779dca;
+.store-identifier,
+.store-analysis-time {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--list-muted);
+  font-size: var(--font-size-caption);
+}
 
-  &:hover {
-    background: var(--list-track-color);
-  }
+.store-analysis-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .store-place-path,
@@ -91,10 +88,122 @@
 
 .store-place-name {
   min-inline-size: 0;
-  background: #e0f2fe;
-  color: #365775;
+  color: var(--list-muted);
+}
+
+// 一番細かい分類の地区を目立たせる。
+.store-place-step:last-child .store-place-name {
+  color: var(--list-ink);
+  font-weight: 650;
 }
 
 .store-place-separator {
-  color: var(--list-muted);
+  color: #94a3b8;
+}
+
+.store-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.store-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid #c7daef;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--list-action-color);
+  font-size: var(--font-size-caption);
+  font-weight: 650;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--list-track-color);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--list-action-focus);
+    outline-offset: 2px;
+  }
+}
+
+.store-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.store-edit {
+  border: 1px solid #779dca;
+
+  &:hover {
+    background: var(--list-track-color);
+  }
+}
+
+// 狭い画面では横スクロールさせず、1店舗を1枚のカードとして縦に並べる。
+@media (max-width: 48rem) {
+  table,
+  tbody {
+    display: block;
+    min-inline-size: 0;
+  }
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .store-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem 1rem;
+    padding: 1rem;
+
+    & + & {
+      border-block-start: 1px solid var(--list-line);
+    }
+  }
+
+  td {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: 0;
+
+    &[data-label] {
+      display: grid;
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      align-items: center;
+      gap: 0.5rem;
+
+      &::before {
+        content: attr(data-label);
+        color: var(--list-muted);
+        font-size: var(--font-size-caption);
+      }
+    }
+  }
+
+  .store-heading {
+    grid-column: 1;
+  }
+
+  .list-row-actions {
+    grid-area: 1 / 2;
+    padding: 0;
+  }
+
+  .store-analysis app-analysis-status {
+    justify-self: start;
+  }
+
+  .store-analysis-time {
+    grid-column: 2;
+    margin-block-start: 0;
+  }
 }

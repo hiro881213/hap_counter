@@ -1,7 +1,12 @@
 <main>
   @let list = state();
   <header class="page-header">
-    <h1>{{ title() }}</h1>
+    <div class="list-heading">
+      <h1>{{ title() }}</h1>
+      @if (showCount() && list.records(); as records) {
+        <span class="list-count">{{ records.length }}件</span>
+      }
+    </div>
     <div class="list-actions">
       @let addHint = !list.busy() && addDisabled() ? addDisabledHint() : '';
       <span class="add-action" [class.has-hint]="addHint" [attr.tabindex]="addHint ? 0 : null"

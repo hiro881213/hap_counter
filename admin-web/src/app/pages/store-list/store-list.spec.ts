@@ -48,7 +48,7 @@ describe('StoreListComponent', () => {
     expect(document.getElementById(descriptionId!)?.textContent).toContain('地区が登録されていません');
   });
 
-  it('displays store identifiers after location breadcrumbs and shows the saved dates', () => {
+  it('displays the store count, identifiers under names, location breadcrumbs, and saved dates', () => {
     const { page, fixture, http, addButton } = mount();
     http.expectOne(storesUrl).flush([
       {
@@ -66,24 +66,60 @@ describe('StoreListComponent', () => {
 
     expect(addButton.disabled).toBe(false);
     expect(page.querySelector('h1')?.textContent).toBe('店舗一覧');
+    expect(page.querySelector('.list-count')?.textContent).toBe('2件');
     expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
     expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
       '関東',
       '東京都',
       '新宿',
     ]);
-    expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim()).slice(0, 3)).toEqual([
+    expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim())).toEqual([
       '店舗名',
       '場所',
-      '識別子',
+      '直近のBBS解析',
+      'リンク',
+      '登録日付',
+      '更新日付',
+      '',
     ]);
-    expect(Array.from(page.querySelectorAll('tbody tr'), row => row.children[2]?.textContent?.trim())).toEqual([
-      'RED_DRAGON',
-      '-',
+    expect(
+      Array.from(page.querySelectorAll('.store-heading'), cell => [
+        cell.querySelector('a')?.textContent,
+        cell.querySelector('.store-identifier')?.textContent,
+      ]),
+    ).toEqual([
+      ['確認店舗', 'RED_DRAGON'],
+      ['識別子なし', undefined],
     ]);
     expect(
       Array.from(page.querySelectorAll('tbody tr:first-child .list-timestamp'), cell => cell.textContent?.trim()),
     ).toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
+  });
+
+  it('shows the latest BBS analysis status and only shows the execution time after an analysis', () => {
+    const { page, fixture, http } = mount();
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const bbsAnalyticsLastExecutedAt = '2026-01-16T06:07:08Z';
+    http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '店舗A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt, ...dates },
+      { id: 'store-b', name: '店舗B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt, ...dates },
+      { id: 'store-c', name: '店舗C', bbsAnalyticsStatus: 'PENDING', bbsAnalyticsLastExecutedAt: null, ...dates },
+      { id: 'store-d', name: '店舗D', ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([]);
+    fixture.detectChanges();
+
+    expect(
+      Array.from(page.querySelectorAll('.store-analysis'), cell => [
+        cell.querySelector('.analysis-status-icon')?.textContent?.trim(),
+        cell.querySelector('time')?.textContent?.trim(),
+      ]),
+    ).toEqual([
+      ['成功', '26/01/16 15:07:08'],
+      ['失敗', '26/01/16 15:07:08'],
+      ['未実行', undefined],
+      ['未実行', undefined],
+    ]);
   });
 
   it('posts the selected district, shows progress, and reloads after saving', () => {
@@ -128,22 +164,20 @@ describe('StoreListComponent', () => {
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
 
-    const header = page.querySelector('th[aria-label="HP"]')!;
-    expect(header.previousElementSibling?.textContent).toBe('識別子');
-    expect(header.textContent?.trim()).toBe('');
-    expect(header.nextElementSibling?.getAttribute('aria-label')).toBe('BBS');
-    expect(header.nextElementSibling?.textContent?.trim()).toBe('');
-    const rows = page.querySelectorAll<HTMLTableRowElement>('tbody tr');
     expect(
-      Array.from(rows, row =>
-        Array.from(row.querySelectorAll('.store-link-cell'), cell => cell.querySelector('a')?.href ?? null),
+      Array.from(page.querySelectorAll('.store-links'), cell =>
+        Array.from(cell.querySelectorAll('a'), link => [link.textContent?.trim(), link.href]),
       ),
     ).toEqual([
-      [homeUrl, null],
-      [null, bbsUrl],
-      [homeUrl, bbsUrl],
-      [null, null],
+      [['HP', homeUrl]],
+      [['BBS', bbsUrl]],
+      [
+        ['HP', homeUrl],
+        ['BBS', bbsUrl],
+      ],
+      [],
     ]);
+    expect(page.querySelector('tbody tr:last-child .store-links')?.textContent?.trim()).toBe('-');
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open');

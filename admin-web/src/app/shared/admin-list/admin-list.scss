@@ -43,6 +43,23 @@
   margin-block-end: 1rem;
 }
 
+.list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+.list-count {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--list-track-color);
+  color: var(--list-heading-color);
+  font-size: var(--font-size-meta);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .list-actions {
   display: flex;
   gap: 0.5rem;

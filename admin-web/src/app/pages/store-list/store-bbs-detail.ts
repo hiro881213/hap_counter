@@ -42,6 +42,7 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
+import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
@@ -95,6 +96,7 @@ const loading: StoreBbsDetail = {
 @Component({
   selector: 'app-store-bbs-detail',
   imports: [
+    AnalysisStatusComponent,
     AsyncPipe,
     BbsHtmlViewerComponent,
     DatePipe,
@@ -120,7 +122,7 @@ const loading: StoreBbsDetail = {
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
-  protected readonly statusLabels = { SUCCESS: '成功', ERROR: '失敗', PENDING: '未実行' };
+  protected readonly statusLabels = analysisStatusLabels;
   /** 画面で選んだ解析範囲。未選択なら、保存済みの投稿の有無に応じた初期値を使う。 */
   protected readonly selectedRange = signal<AnalysisRange | null>(null);
   protected readonly analysisDate = signal(currentPostDate());

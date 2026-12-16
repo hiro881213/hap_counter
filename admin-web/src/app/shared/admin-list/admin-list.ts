@@ -17,6 +17,7 @@ export class AdminListComponent implements OnInit {
   readonly addDisabledHint = input('');
   readonly refreshLabel = input.required<string>();
   readonly emptyMessage = input.required<string>();
+  readonly showCount = input(false);
   readonly regionLabel = input<string>();
   readonly state = input.required<AdminListViewState>();
   readonly table = input.required<TemplateRef<unknown>>();
