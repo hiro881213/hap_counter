@@ -43,9 +43,10 @@ export async function checkBbsUrl(
   return status;
 }
 
-export async function fetchBbsHtml(input: string): Promise<string> {
+/** json を指定した場合は、その内容を POST で送る。 */
+export async function fetchBbsHtml(input: string, json?: string): Promise<string> {
   const { status, html } = await requestBbs(input, (url, options) =>
-    fetchPublicUrl(url, { ...options, includeHtml: true }),
+    fetchPublicUrl(url, { ...options, includeHtml: true, json }),
   );
   assertSuccessfulStatus(status, html);
   return html ?? '';

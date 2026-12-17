@@ -3,11 +3,14 @@ import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, isNewerNo, parseHideOutTen } from './hide-out-ten.ts';
+import { assertRedDragonHonten2, fetchRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
+
+type AccessBbs = (url: string, json?: string) => Promise<string>;
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
-  fetch?: (url: URL, access: (url: string) => Promise<string>, range: AnalysisRange) => Promise<string[]>;
+  fetch?: (url: URL, access: AccessBbs, range: AnalysisRange) => Promise<string[]>;
   parse: (html: string, excludedAuthors: readonly string[], range: AnalysisRange) => BbsPost[];
 }
 
@@ -37,9 +40,10 @@ const analyzers = new Map<string, BbsAnalyzer>([
   [
     'RED_DRAGON_HONTEN_2',
     {
-      // 投稿はページ内のスクリプトが後から読み込むため、HTMLには含まれない。今はHTMLの取得だけを行う。
-      parse(html) {
-        if (!html.trim()) throw new Error('掲示板のHTMLが空です。');
+      fetch: (_url, access, { targetDate }) => fetchRedDragonHonten2(access, targetDate),
+      // 今は投稿データの取得だけを行い、投稿の解析と保存はまだ行わない。
+      parse(json) {
+        assertRedDragonHonten2(json);
         return [];
       },
     },
@@ -54,7 +58,7 @@ export function resolveAnalyzer(identifier: string | null | undefined, url: stri
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');
   return {
-    fetch: async (access: (url: string) => Promise<string>, range: AnalysisRange) =>
+    fetch: async (access: AccessBbs, range: AnalysisRange) =>
       analyzer.fetch ? analyzer.fetch(parsed, access, range) : [await access(url)],
     parse: analyzer.parse,
   };

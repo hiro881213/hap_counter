@@ -6,6 +6,12 @@ export function businessDate(time: Date): string {
   return new Date(time.getTime() + 4 * hourMs).toISOString().slice(0, 10);
 }
 
+/** 日付（YYYY-MM-DD）の始まりと、次の日付の始まりを返す。 */
+export function businessDateRange(date: string): { start: Date; end: Date } {
+  const start = Date.parse(date) - 4 * hourMs;
+  return { start: new Date(start), end: new Date(start + dayMs) };
+}
+
 export function isCalendarDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const time = Date.parse(value);

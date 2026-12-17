@@ -109,28 +109,23 @@ test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する'
   assert.equal(accessBbs.mock.callCount(), 0);
 });
 
-test('RED_DRAGON_HONTEN_2 は掲示板URLのHTMLをそのまま返し、投稿は保存しない', async t => {
+test('RED_DRAGON_HONTEN_2 は取得した投稿データのJSONをそのまま返し、投稿は保存しない', async t => {
   const identifier = 'RED_DRAGON_HONTEN_2';
   const savePosts = t.mock.fn(async () => {});
-  for (const [html, status] of [
-    ['<!DOCTYPE html>\n<div id="visitList"></div>', 'SUCCESS'],
-    [' \n', 'ERROR'],
+  for (const [json, status] of [
+    ['[{"document":{"fields":{}}}]', 'SUCCESS'],
+    ['{"error":{}}', 'ERROR'],
+    ['<!DOCTYPE html>', 'ERROR'],
   ] as const) {
-    const accessBbs = t.mock.fn(async () => html);
     const saveResult = t.mock.fn(async () => {});
     const run = analyzeBbs(id, {
       findStore: async () => ({ ...store, identifier }),
-      accessBbs,
+      accessBbs: async () => json,
       savePosts,
       saveResult,
-      targetDate: '2026-12-17',
     });
-    if (status === 'SUCCESS') assert.equal(await run, html);
-    else await assert.rejects(run, /HTMLが空/);
-    assert.deepEqual(
-      accessBbs.mock.calls.map(c => c.arguments),
-      [[hpBbsUrl]],
-    );
+    if (status === 'SUCCESS') assert.equal(await run, json);
+    else await assert.rejects(run);
     assert.deepEqual(
       saveResult.mock.calls.map(c => c.arguments),
       [[id, status, identifier]],
