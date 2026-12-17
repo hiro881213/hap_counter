@@ -341,7 +341,8 @@ export class StoreBbsDetailComponent {
         switchMap(result => this.loadStore(storeId, result)),
         tap(({ runFailed, skipped }) => {
           if (runFailed) this.toast.failure('BBS解析');
-          else if (!skipped) this.toast.success('BBS解析');
+          else if (skipped) this.toast.skipped('BBS解析');
+          else this.toast.success('BBS解析');
         }),
         finalize(() => {
           this.running.set(false);
