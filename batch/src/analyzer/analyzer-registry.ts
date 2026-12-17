@@ -3,7 +3,7 @@ import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, isNewerNo, parseHideOutTen } from './hide-out-ten.ts';
-import { assertRedDragonHonten2, fetchRedDragonHonten2 } from './red-dragon-honten-2.ts';
+import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
 type AccessBbs = (url: string, json?: string) => Promise<string>;
@@ -40,12 +40,8 @@ const analyzers = new Map<string, BbsAnalyzer>([
   [
     'RED_DRAGON_HONTEN_2',
     {
-      fetch: (_url, access, { targetDate }) => fetchRedDragonHonten2(access, targetDate),
-      // 今は投稿データの取得だけを行い、投稿の解析と保存はまだ行わない。
-      parse(json) {
-        assertRedDragonHonten2(json);
-        return [];
-      },
+      fetch: (_url, access, range) => fetchRedDragonHonten2(access, range),
+      parse: parseRedDragonHonten2,
     },
   ],
 ]);

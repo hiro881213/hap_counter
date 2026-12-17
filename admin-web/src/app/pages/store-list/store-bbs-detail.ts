@@ -237,7 +237,7 @@ export class StoreBbsDetailComponent {
   protected deletePost(storeId: string, post: EditablePost, detail: StoreBbsDetail | null): void {
     confirmDelete(this.dialog, {
       title: '投稿を削除',
-      name: `No.${post.internalNo} ${post.authorName} ／ ${post.title}`,
+      name: [`No.${post.internalNo} ${post.authorName}`, post.title].filter(Boolean).join(' ／ '),
       description: 'この投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
     })
       .pipe(

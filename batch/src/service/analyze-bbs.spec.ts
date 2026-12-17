@@ -109,29 +109,39 @@ test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する'
   assert.equal(accessBbs.mock.callCount(), 0);
 });
 
-test('RED_DRAGON_HONTEN_2 は取得した投稿データのJSONをそのまま返し、投稿は保存しない', async t => {
+test('RED_DRAGON_HONTEN_2 は登録済みの投稿Noより新しい投稿を取得して保存し、形式が不正なら失敗を記録する', async t => {
   const identifier = 'RED_DRAGON_HONTEN_2';
-  const savePosts = t.mock.fn(async () => {});
-  for (const [json, status] of [
-    ['[{"document":{"fields":{}}}]', 'SUCCESS'],
-    ['{"error":{}}', 'ERROR'],
-    ['<!DOCTYPE html>', 'ERROR'],
+  const fields = {
+    name: { stringValue: '山田' },
+    comment: { stringValue: '行きます' },
+    timestamp: { timestampValue: '2026-12-17T11:10:50.363Z' },
+  };
+  for (const [json, status, saved] of [
+    [JSON.stringify([{ document: { fields } }]), 'SUCCESS', [['1797505850363']]],
+    ['<!DOCTYPE html>', 'ERROR', []],
   ] as const) {
+    const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
     const saveResult = t.mock.fn(async () => {});
     const run = analyzeBbs(id, {
-      findStore: async () => ({ ...store, identifier }),
-      accessBbs: async () => json,
+      findStore: async () => ({ ...store, identifier, latestPostNo: '1797505850000' }),
+      accessBbs,
       savePosts,
       saveResult,
+      untilSavedPost: true,
     });
     if (status === 'SUCCESS') assert.equal(await run, json);
     else await assert.rejects(run);
+    assert.match(accessBbs.mock.calls[0].arguments[1] ?? '', /GREATER_THAN.*2026-12-17T11:10:50\.000Z/);
+    assert.deepEqual(
+      savePosts.mock.calls.map(c => c.arguments[1].map(({ internalNo }) => internalNo)),
+      saved,
+    );
     assert.deepEqual(
       saveResult.mock.calls.map(c => c.arguments),
       [[id, status, identifier]],
     );
   }
-  assert.equal(savePosts.mock.callCount(), 0);
 });
 
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
