@@ -335,28 +335,23 @@ h3 {
 }
 
 .analysis-progress {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 1rem;
+  min-inline-size: min(16rem, 100%);
   padding: 1.5rem clamp(1rem, 5vw, 2rem);
   color: var(--color-text-muted);
   font-weight: 600;
-
-  mat-spinner {
-    flex: none;
-  }
 }
 
-.analysis-progress-label {
-  display: flex;
-  min-inline-size: 0;
-  gap: 0.35em;
-  white-space: nowrap;
+.analysis-progress-steps {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .analysis-progress-store {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .back-link {

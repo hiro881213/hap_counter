@@ -42,6 +42,7 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
+import { AnalysisStepComponent, type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
@@ -57,6 +58,14 @@ interface AnalysisResult {
 }
 
 const initialAnalysis: AnalysisResult = { runFailed: false, skipped: false, html: '' };
+
+interface AnalysisProgress {
+  bbs: AnalysisStepState;
+  visitors: AnalysisStepState;
+}
+
+// 最後のチェックのアニメーションが見えるよう、完了後もダイアログを少しの間残す。
+const progressCloseDelay = 700;
 
 type AnalysisRange = 'DATE' | 'POST_NO';
 
@@ -97,6 +106,7 @@ const loading: StoreBbsDetail = {
   selector: 'app-store-bbs-detail',
   imports: [
     AnalysisStatusComponent,
+    AnalysisStepComponent,
     AsyncPipe,
     BbsHtmlViewerComponent,
     DatePipe,
@@ -130,6 +140,7 @@ export class StoreBbsDetailComponent {
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
   protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
   protected readonly running = signal(false);
+  protected readonly progress = signal<AnalysisProgress>({ bbs: 'pending', visitors: 'pending' });
   protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
@@ -309,6 +320,8 @@ export class StoreBbsDetailComponent {
   }
 
   private executeAnalysis(storeId: string | null, { storeName, skipRecentSuccess, range }: AnalyzeAction) {
+    this.progress.set({ bbs: 'running', visitors: 'pending' });
+    let completed = false;
     const dialogRef = this.dialog.open(this.progressDialog(), {
       ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
@@ -338,15 +351,22 @@ export class StoreBbsDetailComponent {
           }),
         ),
         // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
+        tap(({ runFailed, skipped }) =>
+          this.progress.set({ bbs: runFailed ? 'failed' : skipped ? 'skipped' : 'done', visitors: 'running' }),
+        ),
         switchMap(result =>
           this.analyzeVisitors().pipe(
-            tap(() => this.reloadPosts.next()),
+            tap(failed => {
+              this.progress.update(({ bbs }) => ({ bbs, visitors: failed ? 'failed' : 'done' }));
+              this.reloadPosts.next();
+            }),
             switchMap(visitorsFailed =>
               this.loadStore(storeId, result).pipe(map(detail => ({ detail, visitorsFailed }))),
             ),
           ),
         ),
         tap(({ detail: { runFailed, skipped }, visitorsFailed }) => {
+          completed = true;
           if (runFailed) this.toast.failure(visitorsFailed ? 'BBS解析と人数解析' : 'BBS解析');
           else if (visitorsFailed) this.toast.failure('人数解析');
           else if (skipped) this.toast.skipped('BBS解析');
@@ -355,7 +375,8 @@ export class StoreBbsDetailComponent {
         map(({ detail }) => detail),
         finalize(() => {
           this.running.set(false);
-          dialogRef.close();
+          if (completed) setTimeout(() => dialogRef.close(), progressCloseDelay);
+          else dialogRef.close();
         }),
       );
   }
