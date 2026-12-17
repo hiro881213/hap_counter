@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { UncountedPost, VisitorAnalysis } from '../repository/visitor-count-repository.ts';
+import { analyzeVisitors } from './analyze-visitors.ts';
+
+const post = (internalNo: string, fields: Partial<UncountedPost> = {}): UncountedPost => ({
+  id: `post-${internalNo}`,
+  storeId: 'store',
+  internalNo,
+  authorName: '投稿者',
+  authorType: 'MAN',
+  title: '',
+  content: '行きます',
+  postedAt: new Date('2026-12-17T12:00:00+09:00'),
+  createdAt: new Date('2026-12-18T12:00:00+09:00'),
+  ...fields,
+});
+
+test('日本時間の5:00を起点に来店日を決め、読めない投稿は人数なしで保存する', async () => {
+  const posts = [
+    post('1', { postedAt: new Date('2026-12-17T04:59:59+09:00') }),
+    post('2', { postedAt: new Date('2026-12-17T05:00:00+09:00'), authorType: 'CAPPLE' }),
+    post('3', { postedAt: null }),
+    post('4', { content: '友達と行きます' }),
+  ];
+  let saved: readonly VisitorAnalysis[] = [];
+  const result = await analyzeVisitors({
+    findPosts: async () => posts,
+    save: async analyses => {
+      saved = analyses;
+      return analyses.length;
+    },
+  });
+  assert.deepEqual(saved, [
+    { postId: 'post-1', visitDate: '2026-12-16', count: { male: 1, female: 0 } },
+    { postId: 'post-2', visitDate: '2026-12-17', count: { male: 1, female: 1 } },
+    { postId: 'post-3', visitDate: '2026-12-18', count: { male: 1, female: 0 } },
+    { postId: 'post-4', visitDate: '2026-12-17', count: null },
+  ]);
+  assert.deepEqual(result, {
+    counted: 3,
+    male: 3,
+    female: 1,
+    review: [{ storeId: 'store', internalNo: '4', reason: '同伴者の可能性' }],
+    saved: 4,
+  });
+});
+
+test('dryRun では保存せず、集計だけを返す', async () => {
+  const result = await analyzeVisitors({
+    dryRun: true,
+    findPosts: async () => [post('1')],
+    save: async () => assert.fail('保存しない'),
+  });
+  assert.equal(result.counted, 1);
+  assert.equal(result.saved, 0);
+});

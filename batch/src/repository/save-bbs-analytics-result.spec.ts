@@ -5,9 +5,11 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { findAnalysisStore } from './store-repository.ts';
 import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
+import { findUncountedPosts } from './visitor-count-repository.ts';
 
 const testDatabaseUrl = process.env.HAP_COUNTER_BATCH_TEST_DATABASE_URL;
 const migrations = new URL('../../../db/migration/ddl/V1_50/', import.meta.url);
@@ -313,6 +315,80 @@ test(
         const { rows } = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
         assert.deepEqual(rows, [{ result_status: 'ERROR' }]);
       });
+      await t.test(
+        '人数解析は未解析と要確認の投稿だけを保存し、手動の設定と登録済みの来店情報を上書きしない',
+        async () => {
+          const [id, otherStore] = [randomUUID(), randomUUID()];
+          await client.query("INSERT INTO happing_bar_info (id, name) VALUES ($1, '人数店舗'), ($2, '対象外店舗')", [
+            id,
+            otherStore,
+          ]);
+          const addPost = async (no: number, content: string, status: string | null = null, bar = id) => {
+            const { rows } = await client.query(
+              `INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, analysis_status)
+             VALUES (gen_random_uuid(), $1, $2, '投稿者', '', $3, 'MAN', '2026-12-17 04:59:59+09', $4) RETURNING bbs_id`,
+              [bar, no, content, status],
+            );
+            return rows[0].bbs_id as string;
+          };
+          const addVisit = (postId: string) =>
+            client.query("INSERT INTO bbs_visit_info (bbs_id, visit_date, female_count) VALUES ($1, '2026-12-01', 5)", [
+              postId,
+            ]);
+          await addPost(1, '行きます');
+          await addPost(2, '友達と行きます');
+          await addPost(3, '男2人で行きます', 'ERROR');
+          await addVisit(await addPost(4, '行きます', 'MANUAL'));
+          await addPost(5, '行きます', 'AUTO_AI');
+          await addVisit(await addPost(6, '行きます'));
+          const raced = await addPost(7, '行きます');
+          await addPost(1, '行きます', null, otherStore);
+
+          const saved = async (bar = id) =>
+            (
+              await client.query(
+                `SELECT bbs_internal_no::integer AS no, analysis_status AS status, visit_date::text AS date,
+                      male_count AS male, female_count AS female, unknown_gender_count AS unknown
+               FROM single_bbs_info LEFT JOIN bbs_visit_info USING (bbs_id) WHERE bar_id = $1 ORDER BY no`,
+                [bar],
+              )
+            ).rows.map(row => Object.values(row));
+          const before = await saved();
+          assert.equal((await analyzeVisitors({ storeId: id, dryRun: true })).counted, 3);
+          assert.deepEqual(await saved(), before);
+
+          const summary = await analyzeVisitors({
+            storeId: id,
+            // 投稿の取得から保存までの間に、管理画面で手動保存された場合。
+            findPosts: async storeId => {
+              const posts = await findUncountedPosts(storeId);
+              await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bbs_id = $1", [raced]);
+              await addVisit(raced);
+              return posts;
+            },
+          });
+          assert.equal(summary.saved, 3);
+          assert.deepEqual(
+            summary.review.map(post => post.internalNo),
+            ['2'],
+          );
+          const expected = [
+            [1, 'AUTO_RULE', '2026-12-16', 1, 0, 0],
+            [2, 'ERROR', null, null, null, null],
+            [3, 'AUTO_RULE', '2026-12-16', 2, 0, 0],
+            [4, 'MANUAL', '2026-12-01', 0, 5, 0],
+            [5, 'AUTO_AI', null, null, null, null],
+            [6, null, '2026-12-01', 0, 5, 0],
+            [7, 'MANUAL', '2026-12-01', 0, 5, 0],
+          ];
+          assert.deepEqual(await saved(), expected);
+          assert.equal((await analyzeVisitors({ storeId: id })).counted, 0);
+          assert.deepEqual(await saved(), expected);
+          assert.deepEqual(await saved(otherStore), [[1, null, null, null, null, null]]);
+          await analyzeVisitors();
+          assert.deepEqual(await saved(otherStore), [[1, 'AUTO_RULE', '2026-12-16', 1, 0, 0]]);
+        },
+      );
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

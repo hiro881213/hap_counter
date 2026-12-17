@@ -10,6 +10,7 @@
     "test": "node --test \"src/**/*.spec.ts\"",
     "check-bbs-url": "node src/controller/check-bbs-url-cli.ts",
     "analyze-bbs": "node src/controller/analyze-bbs-cli.ts",
+    "analyze-visitors": "node src/controller/analyze-visitors-cli.ts",
     "typecheck": "tsc"
   },
   "dependencies": {

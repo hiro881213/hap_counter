@@ -26,6 +26,13 @@ interface Database {
     posted_at: Date | null;
     created_at: Date;
   };
+  bbs_visit_info: {
+    bbs_id: string;
+    visit_date: string;
+    male_count: number;
+    female_count: number;
+    unknown_gender_count: number;
+  };
   bbs_analytics_result: {
     id: string;
     bar_id: string;
