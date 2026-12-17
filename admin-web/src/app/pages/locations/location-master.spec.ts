@@ -35,6 +35,10 @@ describe('LocationMasterComponent', () => {
   it('reveals descendants and their store totals when their parent is expanded', () => {
     const { fixture, page } = mount();
     const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), cell => cell.textContent?.trim());
+    const places = () =>
+      Array.from(page.querySelectorAll('tbody tr'), row =>
+        ['.location-name', '.list-identifier', '.location-level'].map(part => row.querySelector(part)?.textContent),
+      );
 
     expect(counts()).toEqual(['3']);
     expect(page.querySelector('.list-count')).toBeNull();
@@ -46,11 +50,30 @@ describe('LocationMasterComponent', () => {
     click(page, '東京都の下位分類を展開');
     fixture.detectChanges();
     expect(counts()).toEqual(['3', '3', '3']);
+    expect(places()).toEqual([
+      [region.name, region.identifier, '地方'],
+      [prefecture.name, prefecture.identifier, '都道府県'],
+      [district.name, district.identifier, '地区'],
+    ]);
     expect(page.querySelector('button[aria-label="新宿を削除"]')).not.toBeNull();
 
     click(page, '関東の下位分類を閉じる');
     fixture.detectChanges();
     expect(counts()).toEqual(['3']);
+  });
+
+  it('opens the editor once from the edit button without toggling the row', () => {
+    const { fixture, page } = mount();
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(undefined),
+    } as unknown as ReturnType<MatDialog['open']>);
+
+    click(page, '関東を編集');
+    fixture.detectChanges();
+
+    expect(open).toHaveBeenCalledOnce();
+    expect(open.mock.calls[0]?.[1]?.data).toMatchObject({ location: region });
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(1);
   });
 
   it('opens the editor from a row and updates the name and identifier only', () => {

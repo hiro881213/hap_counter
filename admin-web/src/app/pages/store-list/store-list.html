@@ -37,10 +37,10 @@
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';
         <tr class="store-row" (click)="openBbsDetail($event, detailRoute)">
-          <td class="store-heading">
+          <td class="list-heading-cell">
             <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
             @if (bar.identifier) {
-              <span class="store-identifier">{{ bar.identifier }}</span>
+              <span class="list-identifier">{{ bar.identifier }}</span>
             }
           </td>
           <td class="store-place" data-label="場所">
@@ -101,13 +101,9 @@
           <td class="list-timestamp" data-label="登録日付">{{ bar.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-timestamp" data-label="更新日付">{{ bar.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">
-            <div class="store-actions">
-              <button type="button" class="list-row-action" [attr.aria-label]="bar.name + 'を更新'"
-                (click)="openStoreDialog(bar)">
-                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                  <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
-                </svg>
-              </button>
+            <div class="list-action-buttons">
+              <button appListEdit [attr.aria-label]="bar.name + 'を更新'"
+                (click)="openStoreDialog(bar)"></button>
               <button appListDelete [attr.aria-label]="bar.name + 'を削除'"
                 (click)="openDeleteDialog(bar)"></button>
             </div>

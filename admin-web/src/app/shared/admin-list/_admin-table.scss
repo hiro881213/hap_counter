@@ -1,7 +1,12 @@
 @use 'row-actions';
 
+:host {
+  --list-table-width: 76rem;
+}
+
 table {
-  inline-size: var(--list-table-width);
+  inline-size: 100%;
+  min-inline-size: var(--list-table-min-width);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -10,7 +15,7 @@ table {
 }
 
 .list-actions-column {
-  inline-size: 3rem;
+  inline-size: 6rem;
 }
 
 th,
@@ -48,6 +53,11 @@ tbody tr:hover {
   padding-inline: 0.5rem;
 }
 
+.list-action-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
 @include row-actions.buttons('tbody tr');
 
 .list-timestamp-column {
@@ -61,14 +71,70 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
-.list-value-label {
-  display: inline-block;
-  box-sizing: border-box;
-  max-inline-size: 100%;
-  padding: 0.125rem 0.5rem;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 0.45rem;
+.list-identifier {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--color-text-muted);
   font-size: var(--font-size-caption);
-  font-weight: 600;
-  line-height: 1.5;
+}
+
+// 狭い画面では横スクロールさせず、1行を1枚のカードとして縦に並べる。
+// 見出しのセルに list-heading-cell、項目名を添えるセルに data-label を付ける。
+@mixin cards {
+  @media (max-width: 48rem) {
+    table,
+    tbody {
+      display: block;
+      min-inline-size: 0;
+    }
+
+    thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.5rem 1rem;
+      padding: 1rem;
+
+      & + tr {
+        border-block-start: 1px solid var(--color-line);
+      }
+    }
+
+    td {
+      grid-column: 1 / -1;
+      padding: 0;
+      border: 0;
+
+      &[data-label] {
+        display: grid;
+        grid-template-columns: 6.5rem minmax(0, 1fr);
+        align-items: center;
+        gap: 0.5rem;
+
+        &::before {
+          content: attr(data-label);
+          color: var(--color-text-muted);
+          font-size: var(--font-size-caption);
+        }
+      }
+    }
+
+    .list-heading-cell {
+      grid-column: 1;
+    }
+
+    .list-row-actions {
+      grid-area: 1 / 2;
+      padding: 0;
+    }
+
+    @content;
+  }
 }

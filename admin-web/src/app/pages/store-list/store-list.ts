@@ -8,6 +8,7 @@ import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
 import { AnalysisStatusComponent } from './analysis-status';
@@ -22,6 +23,7 @@ import { happingBarsUrl, type HappingBar } from './store-record';
     AnalysisStatusComponent,
     DatePipe,
     ListDeleteButtonComponent,
+    ListEditButtonComponent,
     MatTooltipModule,
     RouterLink,
   ],

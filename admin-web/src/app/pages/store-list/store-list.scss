@@ -1,12 +1,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 76rem;
-}
-
-table {
-  inline-size: 100%;
-  min-inline-size: 72rem;
+  --list-table-min-width: 72rem;
 }
 
 .store-name-column {
@@ -19,10 +14,6 @@ table {
 
 .store-links-column {
   inline-size: 11rem;
-}
-
-.list-actions-column {
-  inline-size: 6rem;
 }
 
 .store-row {
@@ -51,15 +42,11 @@ table {
   }
 }
 
-.store-identifier,
 .store-analysis-time {
   display: block;
   margin-block-start: 0.25rem;
   color: var(--color-text-muted);
   font-size: var(--font-size-caption);
-}
-
-.store-analysis-time {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -120,66 +107,7 @@ table {
   }
 }
 
-.store-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-// 狭い画面では横スクロールさせず、1店舗を1枚のカードとして縦に並べる。
-@media (max-width: 48rem) {
-  table,
-  tbody {
-    display: block;
-    min-inline-size: 0;
-  }
-
-  thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .store-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.5rem 1rem;
-    padding: 1rem;
-
-    & + & {
-      border-block-start: 1px solid var(--color-line);
-    }
-  }
-
-  td {
-    grid-column: 1 / -1;
-    padding: 0;
-    border: 0;
-
-    &[data-label] {
-      display: grid;
-      grid-template-columns: 6.5rem minmax(0, 1fr);
-      align-items: center;
-      gap: 0.5rem;
-
-      &::before {
-        content: attr(data-label);
-        color: var(--color-text-muted);
-        font-size: var(--font-size-caption);
-      }
-    }
-  }
-
-  .store-heading {
-    grid-column: 1;
-  }
-
-  .list-row-actions {
-    grid-area: 1 / 2;
-    padding: 0;
-  }
-
+@include admin-table.cards {
   .store-analysis app-analysis-status {
     justify-self: start;
   }
