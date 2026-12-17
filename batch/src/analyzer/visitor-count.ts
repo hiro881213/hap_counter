@@ -1,7 +1,8 @@
 import type { BbsPost } from '../model/bbs-post.ts';
 import type { VisitorCount } from '../model/visitor-count.ts';
 
-export type VisitorCountResult = { count: VisitorCount } | { reason: string };
+/** count が null の場合は、ルールで読めなかった理由を reason に入れる。 */
+export type VisitorCountResult = { count: VisitorCount } | { count: null; reason: string };
 
 /** 人数や来店日を誤って登録しないよう、当てはまる投稿は数えずに要確認とする。 */
 const reviewRules: ReadonlyArray<[reason: string, pattern: RegExp]> = [
@@ -22,19 +23,22 @@ const reviewRules: ReadonlyArray<[reason: string, pattern: RegExp]> = [
 const partner = /彼女|彼氏|旦那|嫁|妻|夫婦|主人|カップル|ペア|相方|パートナー|一緒/;
 const companion =
   /友達|友人|友だち|ともだち|連れ|つれ|ツレ|同伴|みんな|皆(?!様|さ)|たち|達|同僚|先輩|後輩|知人|知り合い|仲間|グループ|複数/;
+// 「思います」「空いてます」「探しています」などは、来店の記載として扱わない。
 const visiting =
-  /[行い]き|[行い]く|[行い]こう|伺|うかが|寄り|寄る|寄ら|より?ます|向か|むか|来店|入店|来ました|来ます|来て|きました|着き|到着|います|いてます|いる|残り|遊[びぶ]|あそ[びぶ]|参加|継続|邪魔|じゃま|戻|もど|[初始]めて|はじめて|しゃべり|のんびり|よろしく|宜しく/;
-const genderCount = /(男|女)(?:性|の子|子)?\s*(\d{1,2})(?:\s*(?:人|名)|(?![\d時:歳才代部分日月回番cmk.]))(と)?/gi;
-const otherCount = /(\d+)\s*(?:人|名|組)|数[人名]/g;
+  /[行い]き|[行い]く|[行い]こう|伺|うかが|寄り|寄る|寄ら|より?ます|向か|むか|来店|入店|来ました|来ます|来て|きました|着き|到着|(?<![てで思言違])います|(?<![聞空書着])いてます|(?<![てで])いる|残り|遊[びぶ]|あそ[びぶ]|参加|継続|邪魔|じゃま|戻|もど|[初始]めて|はじめて|しゃべり|のんびり|よろしく|宜しく/;
+const genderCount =
+  /(?<![男女])(男|女)(?:性|の子|子)?\s*(\d{1,2})(?:\s*(?:人|名)|(?![\d時:歳才代部分日月回番cmk.]))(と)?/gi;
+const otherCount = /(\d+)\s*(?:人|名|組)|[数十百]\s*[人名]/g;
 
 const kanjiDigits = '一二三四五六七八九';
+const kanjiCount = new RegExp(`[${kanjiDigits}](?=\\s*(?:人|名|組))`, 'g');
 
 function normalize(text: string): string {
   return text
     .normalize('NFKC')
     .replace(/ひとり/g, '1人')
     .replace(/ふたり/g, '2人')
-    .replace(/[一二三四五六七八九](?=\s*(?:人|名|組))/g, digit => String(kanjiDigits.indexOf(digit) + 1));
+    .replace(kanjiCount, digit => String(kanjiDigits.indexOf(digit) + 1));
 }
 
 /** 投稿者名が「A&B」のような連名なら人数を返す。「D&G」のような短い名前は判断できないため undefined とする。 */
@@ -44,46 +48,57 @@ function countNames(authorName: string): number | undefined {
   return names.every(name => [...name.trim()].length >= 2) ? names.length : undefined;
 }
 
-/** 投稿者の区分と本文から来店人数を数える。ルールで確実に読めない場合は、その理由を返す。 */
-export function countVisitors(
-  post: Pick<BbsPost, 'authorName' | 'authorType' | 'title' | 'content'>,
-): VisitorCountResult {
-  const text = normalize(`${post.title}\n${post.content}`);
-  const matched = reviewRules.find(([, pattern]) => pattern.test(text));
-  if (matched) return { reason: matched[0] };
-
-  const isCouple = post.authorType === 'CAPPLE';
-  if (companion.test(text) || (!isCouple && partner.test(text))) return { reason: '同伴者の可能性' };
-  if (!visiting.test(text)) return { reason: '来店の記載なし' };
-
-  const explicit: VisitorCount = { male: 0, female: 0 };
-  let additional = false;
+/** 「男2人」のような男女別の人数と、それ以外の「2人」「3組」などの人数（不明なら NaN）を読み取る。 */
+function readCounts(text: string) {
+  const byGender: VisitorCount = { male: 0, female: 0 };
+  let joinsOthers = false;
   const rest = text.replace(
     genderCount,
     (match, gender: string, digits: string, joined: string | undefined, offset: number) => {
-      explicit[gender === '男' ? 'male' : 'female'] += Number(digits);
+      byGender[gender === '男' ? 'male' : 'female'] += Number(digits);
       // 「女性2人と行きます」は、投稿者自身を含むか判断できない。
-      additional ||= joined !== undefined && !/^\s*[男女]/.test(text.slice(offset + match.length));
+      joinsOthers ||= joined !== undefined && !/^\s*[男女]/.test(text.slice(offset + match.length));
       return '';
     },
   );
-  const others = [...rest.matchAll(otherCount)].map(([match, digits]) =>
+  const others = Array.from(rest.matchAll(otherCount), ([match, digits]) =>
     digits && !match.endsWith('組') ? Number(digits) : NaN,
   );
-  const names = countNames(post.authorName);
+  return { byGender, joinsOthers, others };
+}
 
-  if (explicit.male + explicit.female > 0) {
+const review = (reason: string): VisitorCountResult => ({ count: null, reason });
+
+/** 投稿者の区分と本文から来店人数を数える。ルールで確実に読めない場合は、その理由を返す。 */
+export function countVisitors({
+  authorName,
+  authorType,
+  title,
+  content,
+}: Pick<BbsPost, 'authorName' | 'authorType' | 'title' | 'content'>): VisitorCountResult {
+  const text = normalize(`${title}\n${content}`);
+  const matched = reviewRules.find(([, pattern]) => pattern.test(text));
+  if (matched) return review(matched[0]);
+
+  const isCouple = authorType === 'CAPPLE';
+  if (companion.test(text) || (!isCouple && partner.test(text))) return review('同伴者の可能性');
+  if (!visiting.test(text)) return review('来店の記載なし');
+
+  const { byGender, joinsOthers, others } = readCounts(text);
+  if (byGender.male || byGender.female) {
     const includesAuthor =
-      (post.authorType === 'MAN' && explicit.male > 0) ||
-      (post.authorType === 'WOMAN' && explicit.female > 0) ||
-      (isCouple && explicit.male > 0 && explicit.female > 0);
-    return includesAuthor && !additional && others.length === 0 ? { count: explicit } : { reason: '人数の内訳が不明' };
+      (authorType !== 'WOMAN' || byGender.female > 0) &&
+      (authorType !== 'MAN' || byGender.male > 0) &&
+      (!isCouple || (byGender.male > 0 && byGender.female > 0)) &&
+      authorType !== 'OTHER';
+    return includesAuthor && !joinsOthers && !others.length ? { count: byGender } : review('人数の内訳が不明');
   }
 
-  if (post.authorType === 'OTHER') return { reason: '投稿者の性別が不明' };
-  if (names === undefined || (isCouple && names > 2)) return { reason: '投稿者名の人数が不明' };
+  if (authorType === 'OTHER') return review('投稿者の性別が不明');
+  const names = countNames(authorName);
+  if (names === undefined || (isCouple && names > 2)) return review('投稿者名の人数が不明');
   const total = isCouple ? 2 : names;
-  if (others.some(count => count !== total)) return { reason: '人数の内訳が不明' };
+  if (others.some(count => count !== total)) return review('人数の内訳が不明');
   if (isCouple) return { count: { male: 1, female: 1 } };
-  return { count: post.authorType === 'MAN' ? { male: total, female: 0 } : { male: 0, female: total } };
+  return { count: authorType === 'MAN' ? { male: total, female: 0 } : { male: 0, female: total } };
 }

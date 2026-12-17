@@ -6,9 +6,9 @@
 batch/
 └── src/
     ├── controller/  # 管理画面用 API と CLI の入力・応答
-    ├── service/     # 掲示板の疎通確認・解析
+    ├── service/     # 掲示板の疎通確認・解析と人数解析
     ├── model/       # 店舗と解析結果の型・定数
-    ├── repository/  # PostgreSQL への解析結果の保存
+    ├── repository/  # PostgreSQL からの投稿の取得と解析結果の保存
     ├── client/      # バックエンド API と公開 URL への HTTP 通信
     └── shared/      # 共通の入力検証
 ```

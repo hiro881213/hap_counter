@@ -24,6 +24,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
+  type Observable,
   Subject,
   catchError,
   combineLatest,
@@ -351,28 +352,21 @@ export class StoreBbsDetailComponent {
           }),
         ),
         // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
-        tap(({ runFailed, skipped }) =>
-          this.progress.set({ bbs: runFailed ? 'failed' : skipped ? 'skipped' : 'done', visitors: 'running' }),
-        ),
-        switchMap(result =>
-          this.analyzeVisitors().pipe(
-            tap(failed => {
-              this.progress.update(({ bbs }) => ({ bbs, visitors: failed ? 'failed' : 'done' }));
+        switchMap(result => {
+          const bbs = result.runFailed ? 'failed' : result.skipped ? 'skipped' : 'done';
+          this.progress.set({ bbs, visitors: 'running' });
+          return this.analyzeVisitors().pipe(
+            tap(visitors => {
+              this.progress.set({ bbs, visitors });
               this.reloadPosts.next();
             }),
-            switchMap(visitorsFailed =>
-              this.loadStore(storeId, result).pipe(map(detail => ({ detail, visitorsFailed }))),
-            ),
-          ),
-        ),
-        tap(({ detail: { runFailed, skipped }, visitorsFailed }) => {
-          completed = true;
-          if (runFailed) this.toast.failure(visitorsFailed ? 'BBS解析と人数解析' : 'BBS解析');
-          else if (visitorsFailed) this.toast.failure('人数解析');
-          else if (skipped) this.toast.skipped('BBS解析');
-          else this.toast.success('BBS解析');
+            switchMap(() => this.loadStore(storeId, result)),
+          );
         }),
-        map(({ detail }) => detail),
+        tap(() => {
+          completed = true;
+          this.notifyResult(this.progress());
+        }),
         finalize(() => {
           this.running.set(false);
           if (completed) setTimeout(() => dialogRef.close(), progressCloseDelay);
@@ -381,11 +375,18 @@ export class StoreBbsDetailComponent {
       );
   }
 
-  /** 店舗を区別せず、未解析の全投稿の人数を数える。失敗したかどうかを返す。 */
-  private analyzeVisitors() {
+  private notifyResult({ bbs, visitors }: AnalysisProgress): void {
+    if (bbs === 'failed') this.toast.failure(visitors === 'failed' ? 'BBS解析と人数解析' : 'BBS解析');
+    else if (visitors === 'failed') this.toast.failure('人数解析');
+    else if (bbs === 'skipped') this.toast.skipped('BBS解析');
+    else this.toast.success('BBS解析');
+  }
+
+  /** 店舗を区別せず、未解析の全投稿の人数を数える。 */
+  private analyzeVisitors(): Observable<'done' | 'failed'> {
     return this.http.post<void>('/batch-api/analyze-visitors', {}, { timeout: 35_000 }).pipe(
-      map(() => false),
-      catchError(() => of(true)),
+      map(() => 'done' as const),
+      catchError(() => of('failed' as const)),
     );
   }
 

@@ -1177,7 +1177,7 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('app-visit-summary dd')?.textContent).toBe('0人');
   });
 
-  it('closes the BBS progress dialog when switching stores during analysis', async () => {
+  it.each(['BBS解析', '人数解析'])('closes the BBS progress dialog when switching stores during %s', async step => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
@@ -1186,7 +1186,9 @@ describe('AdminAppComponent', () => {
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
     button.click();
     fixture.detectChanges();
-    const run = http.expectOne('/batch-api/analyze-bbs');
+    const bbsRun = http.expectOne('/batch-api/analyze-bbs');
+    if (step === '人数解析') bbsRun.flush(null);
+    const run = step === '人数解析' ? visitorsRequest() : bbsRun;
     expect(document.querySelector(bbsProgressDialog)).not.toBeNull();
 
     await router.navigateByUrl('/stores/store-b/bbs-analysis');

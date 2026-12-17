@@ -25,16 +25,15 @@ export async function analyzeVisitors({
   const summary: VisitorAnalysisSummary = { counted: 0, male: 0, female: 0, review: [], saved: 0 };
   const analyses = (await findPosts()).map(post => {
     const result = countVisitors(post);
-    const count = 'count' in result ? result.count : null;
-    if (count) {
+    if (result.count) {
       summary.counted++;
-      summary.male += count.male;
-      summary.female += count.female;
-    } else if ('reason' in result) {
+      summary.male += result.count.male;
+      summary.female += result.count.female;
+    } else {
       summary.review.push({ storeId: post.storeId, internalNo: post.internalNo, reason: result.reason });
     }
     // 投稿日時が不明な場合は、画面の投稿日付と同じく取得日時を使う。
-    return { postId: post.id, visitDate: businessDate(post.postedAt ?? post.createdAt), count };
+    return { postId: post.id, visitDate: businessDate(post.postedAt ?? post.createdAt), count: result.count };
   });
   if (!dryRun) summary.saved = await save(analyses);
   return summary;
