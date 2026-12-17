@@ -16,8 +16,6 @@ import { html } from '@codemirror/lang-html';
 import { bracketMatching, defaultHighlightStyle, foldGutter, syntaxHighlighting } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
-import * as htmlPlugin from 'prettier/plugins/html';
-import { format } from 'prettier/standalone';
 
 // Avoid blocking the UI while formatting large responses.
 const prettierLimit = 256 * 1024;
@@ -75,6 +73,11 @@ async function formatHtml(source: string): Promise<string> {
   }
   if (source.length > prettierLimit) return indentHtml(source);
   try {
+    // JSON の掲示板では使わないため、HTML を整形するときだけ読み込む。
+    const [{ format }, htmlPlugin] = await Promise.all([
+      import('prettier/standalone'),
+      import('prettier/plugins/html'),
+    ]);
     return await format(source, {
       parser: 'html',
       plugins: [htmlPlugin],

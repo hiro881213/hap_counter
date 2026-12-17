@@ -9,8 +9,10 @@
     <h1>店舗BBS解析詳細</h1>
   </header>
   @if (result | async; as detail) {
+    <!-- 店舗情報の応答を待たずに、投稿と集計の取得を始める。 -->
+    @let list = detail.posts | async;
+    @let visitSummary = detail.visitSummary | async;
     @if (detail.store; as store) {
-      @let list = detail.posts | async;
       @let savingVisit = list?.saving() ?? false;
       @let status = store.bbsAnalyticsStatus ?? 'PENDING';
       @let statusLabel = statusLabels[status];
@@ -78,10 +80,13 @@
             }
           </p>
         }
-        @defer (on immediate) {
+        @defer (when detail.html) {
           <app-bbs-html-viewer [source]="detail.html" />
         } @placeholder {
-          <p role="status">HTMLを読み込み中…</p>
+          <div class="html-placeholder">
+            <span>BBSのHTML</span>
+            <p role="status">{{ detail.html ? 'HTMLを読み込み中…' : '表示できるHTMLがありません' }}</p>
+          </div>
         } @error {
           <textarea class="analysis-notes" aria-label="BBSのHTML" rows="12" [value]="detail.html" readonly></textarea>
         }
@@ -109,7 +114,7 @@
           </mat-form-field>
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
-        <app-visit-summary [summary]="detail.visitSummary | async" />
+        <app-visit-summary [summary]="visitSummary" />
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
         } @else if (list && !list.items.length) {

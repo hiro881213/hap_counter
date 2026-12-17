@@ -20,6 +20,9 @@ it('タグの階層をインデントし、原文との切り替え後も読み�
   expect(page.querySelector('.cm-foldGutter')).not.toBeNull();
   expect(page.querySelector('.cm-lineNumbers')).not.toBeNull();
   expect(editor().state.readOnly).toBe(true);
+  const content = page.querySelector('.cm-content')!;
+  expect(content.getAttribute('aria-label')).toBe('BBSのHTML');
+  expect(content.getAttribute('aria-readonly')).toBe('true');
   const initialView = editor();
   const toggle = page.querySelector('button')!;
   toggle.click();
