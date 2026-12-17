@@ -7,7 +7,7 @@ async function requestedQuery(range: AnalysisRange) {
   let query: any;
   const pages = await fetchRedDragonHonten2(async (url, json) => {
     assert.equal(new URL(url).hostname, 'firestore.googleapis.com');
-    query = JSON.parse(json).structuredQuery;
+    query = JSON.parse(json ?? '').structuredQuery;
     return '[]';
   }, range);
   assert.deepEqual(pages, ['[]']);

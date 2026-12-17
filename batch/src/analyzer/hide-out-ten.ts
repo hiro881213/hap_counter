@@ -1,8 +1,8 @@
+import type { AccessBbs } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
-import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, parseGender, parseInternalNo } from './post-fields.ts';
 
-type AccessBbs = (url: string) => Promise<string>;
 type RawPost = Record<string, unknown> | null;
 
 const pageFetcher = (url: URL, access: AccessBbs) => (page: number) =>
@@ -129,17 +129,4 @@ export function parseHideOutTen(json: string, excludedAuthors: readonly string[]
     });
   }
   return posts;
-}
-
-function parseGender(gender: unknown): BbsPost['authorType'] {
-  switch (gender) {
-    case '男性':
-      return 'MAN';
-    case '女性':
-      return 'WOMAN';
-    case 'カップル':
-      return 'CAPPLE';
-    default:
-      return 'OTHER';
-  }
 }

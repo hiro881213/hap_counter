@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Compilable } from 'kysely';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import type { Store } from '../model/store.ts';
 import { executeTransaction, getDatabase } from './database.ts';
 
 export async function saveBbsAnalyticsResult(
   storeId: string,
   status: BbsAnalyticsResultStatus,
-  identifier: string | null | undefined,
+  identifier: Store['identifier'],
 ): Promise<void> {
   const db = getDatabase();
   const resultId = randomUUID();

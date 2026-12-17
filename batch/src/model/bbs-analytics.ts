@@ -7,3 +7,6 @@ export interface AnalysisRange {
   /** 登録済みの最大の投稿No。これより新しい投稿だけを対象とする。 */
   latestSavedNo?: string;
 }
+
+/** 掲示板から本文を取得する。json を指定した場合は、その内容を POST で送る。 */
+export type AccessBbs = (url: string, json?: string) => Promise<string>;

@@ -1,7 +1,7 @@
-import type { AnalysisRange } from '../model/bbs-analytics.ts';
+import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDateRange } from '../shared/business-date.ts';
-import { eligibleAuthor, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, parseGender, parseInternalNo } from './post-fields.ts';
 
 // 掲示板のHTMLには投稿が含まれないため、ページ内のスクリプトと同じ Firestore から投稿を読み取る。
 const queryUrl =
@@ -17,11 +17,12 @@ const filter = (fieldPath: string, op: string, value: Record<string, string>) =>
  * どちらもない場合は最新の投稿を、新しい順のJSONで返す。
  */
 export async function fetchRedDragonHonten2(
-  access: (url: string, json: string) => Promise<string>,
+  access: AccessBbs,
   { targetDate, latestSavedNo }: AnalysisRange,
 ): Promise<string[]> {
   // 同じコレクションに他店の投稿も入っているため、店舗で絞り込む。
   const filters = [filter('store', 'EQUAL', { stringValue: 'reddragon_honten' })];
+  let limit: number | undefined;
   if (targetDate) {
     const { start, end } = businessDateRange(targetDate);
     filters.push(
@@ -32,12 +33,14 @@ export async function fetchRedDragonHonten2(
     // 投稿Noは投稿日時のミリ秒なので、日時に戻して絞り込む。
     const savedAt = new Date(Number(latestSavedNo)).toISOString();
     filters.push(filter('timestamp', 'GREATER_THAN', { timestampValue: savedAt }));
+  } else {
+    limit = latestLimit;
   }
   const structuredQuery = {
     from: [{ collectionId: 'visits' }],
     where: { compositeFilter: { op: 'AND', filters } },
     orderBy: [{ field: { fieldPath: 'timestamp' }, direction: 'DESCENDING' }],
-    ...(!targetDate && !latestSavedNo && { limit: latestLimit }),
+    limit,
   };
   return [await access(queryUrl, JSON.stringify({ structuredQuery }))];
 }
@@ -73,17 +76,4 @@ export function parseRedDragonHonten2(json: string, excludedAuthors: readonly st
     });
   }
   return posts;
-}
-
-function parseGender(gender: unknown): BbsPost['authorType'] {
-  switch (gender) {
-    case 'male':
-      return 'MAN';
-    case 'female':
-      return 'WOMAN';
-    case 'couple':
-      return 'CAPPLE';
-    default:
-      return 'OTHER';
-  }
 }

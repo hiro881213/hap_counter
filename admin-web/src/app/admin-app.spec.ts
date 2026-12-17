@@ -432,7 +432,7 @@ describe('AdminAppComponent', () => {
       id: 'post-' + key,
       internalNo: String(index + 1),
       authorName: '常連',
-      title: '予定',
+      title: ['', '予定'][index],
       content: '本文',
     }));
     postsRequest().flush(posts);
@@ -443,6 +443,8 @@ describe('AdminAppComponent', () => {
       await fixture.whenStable();
       const dialog = document.querySelector('app-delete-confirmation-dialog')!;
       expect(dialog.textContent).toContain(`No.${number} 常連`);
+      // タイトルのない投稿では、区切りを表示しない。
+      expect(dialog.textContent.includes('／')).toBe(number === 2);
       expect(dialog.textContent).toContain('来店情報も削除');
       http.expectNone(req => req.method === 'DELETE');
       const buttons = Array.from(dialog.querySelectorAll('button'));
