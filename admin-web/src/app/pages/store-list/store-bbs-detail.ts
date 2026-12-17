@@ -337,18 +337,35 @@ export class StoreBbsDetailComponent {
             html: typeof error.error?.html === 'string' ? error.error.html : '',
           }),
         ),
-        tap(() => this.reloadPosts.next()),
-        switchMap(result => this.loadStore(storeId, result)),
-        tap(({ runFailed, skipped }) => {
-          if (runFailed) this.toast.failure('BBS解析');
+        // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
+        switchMap(result =>
+          this.analyzeVisitors().pipe(
+            tap(() => this.reloadPosts.next()),
+            switchMap(visitorsFailed =>
+              this.loadStore(storeId, result).pipe(map(detail => ({ detail, visitorsFailed }))),
+            ),
+          ),
+        ),
+        tap(({ detail: { runFailed, skipped }, visitorsFailed }) => {
+          if (runFailed) this.toast.failure(visitorsFailed ? 'BBS解析と人数解析' : 'BBS解析');
+          else if (visitorsFailed) this.toast.failure('人数解析');
           else if (skipped) this.toast.skipped('BBS解析');
           else this.toast.success('BBS解析');
         }),
+        map(({ detail }) => detail),
         finalize(() => {
           this.running.set(false);
           dialogRef.close();
         }),
       );
+  }
+
+  /** 店舗を区別せず、未解析の全投稿の人数を数える。失敗したかどうかを返す。 */
+  private analyzeVisitors() {
+    return this.http.post<void>('/batch-api/analyze-visitors', {}, { timeout: 35_000 }).pipe(
+      map(() => false),
+      catchError(() => of(true)),
+    );
   }
 
   private loadStore(storeId: string | null, analysisResult: AnalysisResult) {

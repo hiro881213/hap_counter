@@ -316,10 +316,10 @@ test(
         assert.deepEqual(rows, [{ result_status: 'ERROR' }]);
       });
       await t.test(
-        '人数解析は未解析と要確認の投稿だけを保存し、手動の設定と登録済みの来店情報を上書きしない',
+        '人数解析は全店舗の未解析の投稿だけを保存し、手動の設定と登録済みの来店情報を上書きしない',
         async () => {
           const [id, otherStore] = [randomUUID(), randomUUID()];
-          await client.query("INSERT INTO happing_bar_info (id, name) VALUES ($1, '人数店舗'), ($2, '対象外店舗')", [
+          await client.query("INSERT INTO happing_bar_info (id, name) VALUES ($1, '人数店舗'), ($2, '別の人数店舗')", [
             id,
             otherStore,
           ]);
@@ -343,6 +343,11 @@ test(
           await addVisit(await addPost(6, '行きます'));
           const raced = await addPost(7, '行きます');
           await addPost(1, '行きます', null, otherStore);
+          // 先のテストで登録した投稿を除き、件数を確認できるようにする。
+          await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bar_id NOT IN ($1, $2)", [
+            id,
+            otherStore,
+          ]);
 
           const saved = async (bar = id) =>
             (
@@ -354,14 +359,13 @@ test(
               )
             ).rows.map(row => Object.values(row));
           const before = await saved();
-          assert.equal((await analyzeVisitors({ storeId: id, dryRun: true })).counted, 3);
+          assert.equal((await analyzeVisitors({ dryRun: true })).counted, 3);
           assert.deepEqual(await saved(), before);
 
           const summary = await analyzeVisitors({
-            storeId: id,
             // 投稿の取得から保存までの間に、管理画面で手動保存された場合。
-            findPosts: async storeId => {
-              const posts = await findUncountedPosts(storeId);
+            findPosts: async () => {
+              const posts = await findUncountedPosts();
               await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bbs_id = $1", [raced]);
               await addVisit(raced);
               return posts;
@@ -375,17 +379,15 @@ test(
           const expected = [
             [1, 'AUTO_RULE', '2026-12-16', 1, 0, 0],
             [2, 'ERROR', null, null, null, null],
-            [3, 'AUTO_RULE', '2026-12-16', 2, 0, 0],
+            [3, 'ERROR', null, null, null, null],
             [4, 'MANUAL', '2026-12-01', 0, 5, 0],
             [5, 'AUTO_AI', null, null, null, null],
             [6, null, '2026-12-01', 0, 5, 0],
             [7, 'MANUAL', '2026-12-01', 0, 5, 0],
           ];
           assert.deepEqual(await saved(), expected);
-          assert.equal((await analyzeVisitors({ storeId: id })).counted, 0);
+          assert.equal((await analyzeVisitors()).saved, 0);
           assert.deepEqual(await saved(), expected);
-          assert.deepEqual(await saved(otherStore), [[1, null, null, null, null, null]]);
-          await analyzeVisitors();
           assert.deepEqual(await saved(otherStore), [[1, 'AUTO_RULE', '2026-12-16', 1, 0, 0]]);
         },
       );

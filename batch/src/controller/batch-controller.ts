@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { BbsHttpError, checkBbsUrl } from '../service/check-bbs-url.ts';
 import { isCalendarDate } from '../shared/business-date.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
@@ -34,11 +35,14 @@ export async function handleBatchRequest(
     storeId: string,
     options: { skipRecentSuccess?: boolean; targetDate?: string; untilSavedPost?: boolean },
   ) => Promise<string | undefined> = analyzeBbs,
+  countVisitors: () => Promise<unknown> = analyzeVisitors,
 ): Promise<void> {
-  let field: 'storeId' | 'url';
+  let field: 'storeId' | 'url' | undefined;
   switch (request.url) {
     case '/batch-api/analyze-bbs':
       field = 'storeId';
+      break;
+    case '/batch-api/analyze-visitors':
       break;
     case '/batch-api/check-bbs-url':
       field = 'url';
@@ -63,6 +67,17 @@ export async function handleBatchRequest(
     input = await readJsonBody(request);
   } catch {
     response.writeHead(400).end();
+    return;
+  }
+
+  if (field === undefined) {
+    try {
+      await countVisitors();
+      response.writeHead(204).end();
+    } catch (error) {
+      console.error('人数の解析に失敗しました。', error instanceof Error ? error.message : error);
+      response.writeHead(422).end();
+    }
     return;
   }
 

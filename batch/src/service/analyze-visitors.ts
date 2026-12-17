@@ -12,20 +12,18 @@ export interface VisitorAnalysisSummary {
   saved: number;
 }
 
-/** 保存済みの投稿からルールで来店人数を数えて保存する。storeId を省略した場合は全店舗を対象とする。 */
+/** 全店舗の未解析の投稿から、ルールで来店人数を数えて保存する。 */
 export async function analyzeVisitors({
-  storeId,
   dryRun = false,
   findPosts = findUncountedPosts,
   save = saveVisitorAnalyses,
 }: {
-  storeId?: string;
   dryRun?: boolean;
   findPosts?: typeof findUncountedPosts;
   save?: typeof saveVisitorAnalyses;
 } = {}): Promise<VisitorAnalysisSummary> {
   const summary: VisitorAnalysisSummary = { counted: 0, male: 0, female: 0, review: [], saved: 0 };
-  const analyses = (await findPosts(storeId)).map(post => {
+  const analyses = (await findPosts()).map(post => {
     const result = countVisitors(post);
     const count = 'count' in result ? result.count : null;
     if (count) {

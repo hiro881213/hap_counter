@@ -12,8 +12,8 @@ export interface VisitorAnalysis {
   count: VisitorCount | null;
 }
 
-/** 未解析と前回読めなかった投稿を返す。来店情報が登録済みの投稿は対象外とする。 */
-export async function findUncountedPosts(storeId?: string): Promise<UncountedPost[]> {
+/** 全店舗の未解析（analysis_status が NULL）の投稿を返す。来店情報が登録済みの投稿は、人数を上書きしないよう対象外とする。 */
+export async function findUncountedPosts(): Promise<UncountedPost[]> {
   return getDatabase()
     .selectFrom('single_bbs_info as post')
     .select([
@@ -27,7 +27,7 @@ export async function findUncountedPosts(storeId?: string): Promise<UncountedPos
       'post.posted_at as postedAt',
       'post.created_at as createdAt',
     ])
-    .where(({ eb, or }) => or([eb('post.analysis_status', 'is', null), eb('post.analysis_status', '=', 'ERROR')]))
+    .where('post.analysis_status', 'is', null)
     .where(({ not, exists, selectFrom }) =>
       not(
         exists(
@@ -35,7 +35,6 @@ export async function findUncountedPosts(storeId?: string): Promise<UncountedPos
         ),
       ),
     )
-    .$if(storeId !== undefined, query => query.where('post.bar_id', '=', storeId!))
     .orderBy('post.bar_id')
     .orderBy('post.bbs_internal_no')
     .execute();
@@ -64,7 +63,7 @@ export async function saveVisitorAnalyses(analyses: readonly VisitorAnalysis[]):
       UPDATE single_bbs_info AS post
       SET analysis_status = (CASE WHEN analysis.male_count IS NULL THEN 'ERROR' ELSE 'AUTO_RULE' END)::bbs_analysis_status
       FROM analysis
-      WHERE post.bbs_id = analysis.bbs_id AND (post.analysis_status IS NULL OR post.analysis_status = 'ERROR')
+      WHERE post.bbs_id = analysis.bbs_id AND post.analysis_status IS NULL
       RETURNING post.bbs_id
     ), inserted AS (
       INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count)
