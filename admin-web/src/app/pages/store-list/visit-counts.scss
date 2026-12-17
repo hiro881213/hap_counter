@@ -11,7 +11,7 @@ div {
   padding-inline: 0.25rem;
 
   + div {
-    border-inline-start: 1px solid #dedede;
+    border-inline-start: 1px solid var(--color-line);
   }
 }
 
@@ -22,7 +22,7 @@ svg {
 
 output {
   min-width: 1.125rem;
-  color: #203956;
+  color: var(--color-text);
   font-weight: 600;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -38,17 +38,17 @@ button {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #ff5014;
+  background: var(--color-accent);
   color: white;
   font: bold 1.125rem/1 sans-serif;
   cursor: pointer;
 
   &:first-of-type {
-    background: #687585;
+    background: var(--color-text-subtle);
   }
 
   &:focus-visible {
-    outline: 2px solid #203956;
+    outline: 2px solid var(--color-text);
     outline-offset: 2px;
   }
 
@@ -57,7 +57,7 @@ button {
   }
 
   &:disabled {
-    background: #dedede;
+    background: var(--color-line-strong);
     cursor: default;
   }
 }
@@ -86,7 +86,7 @@ button {
 
     + div {
       border-inline-start: 0;
-      border-block-start: 1px solid #dedede;
+      border-block-start: 1px solid var(--color-line);
     }
   }
 

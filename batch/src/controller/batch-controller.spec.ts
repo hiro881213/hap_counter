@@ -22,10 +22,16 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     untilSavedPosts.push(options.untilSavedPost);
     return analyzeBbs(storeId, {
       ...options,
-      findExcluded: async () => [],
       findStore: async id => {
         const store = stores.find(s => s.id === id);
-        return store && { ...store, recentlyExecuted: savedResults.some(result => result.storeId === id) };
+        return (
+          store && {
+            ...store,
+            recentlyExecuted: savedResults.some(result => result.storeId === id),
+            excludedAuthors: [],
+            latestPostNo: null,
+          }
+        );
       },
       accessBbs: async url => {
         if (url === stores[1].hpBbsUrl) throw new BbsHttpError(404, '<h1>Not Found</h1>');

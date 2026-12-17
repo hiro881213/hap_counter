@@ -1,80 +1,46 @@
 @use '../../shared/admin-list/admin-table';
-@use 'store-actions';
 
 :host {
-  --list-table-width: 71.5rem;
-  --list-heading-color: #1e3a5f;
-  --list-action-border: #c7daef;
-  --list-line: #dbe5f1;
-  --list-muted: #475569;
-  --list-track-color: #d9eafd;
-  --list-header-background: #edf4fc;
-  --list-row-hover: #f3f8fe;
-  --list-ink: #182537;
-  --list-shadow-color: #244b7830;
+  --list-table-min-width: 72rem;
 }
 
 .store-name-column {
-  inline-size: 12rem;
+  inline-size: 15rem;
 }
 
-.store-identifier-column {
+.store-analysis-column {
+  inline-size: 10rem;
+}
+
+.store-links-column {
   inline-size: 11rem;
 }
 
-.store-identifier {
-  overflow-wrap: anywhere;
-}
-
-.store-row {
-  cursor: pointer;
-}
-
 .store-detail-link {
-  color: var(--list-action-color);
-}
+  display: block;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: none;
 
-.store-link-column {
-  inline-size: 3rem;
-}
-
-.store-link-cell {
-  padding-inline: 0.5rem;
-}
-
-.list-actions-column {
-  inline-size: 5.5rem;
-}
-
-.store-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.store-link {
-  display: grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border-radius: 0.625rem;
-  color: var(--list-action-color);
-
-  &:hover {
-    background: var(--list-action-hover);
+  .store-row:hover &,
+  &:focus-visible {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
+    border-radius: 0.25rem;
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
 
-.store-edit {
-  border: 1px solid #779dca;
-
-  &:hover {
-    background: var(--list-track-color);
-  }
+.store-analysis-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .store-place-path,
@@ -91,10 +57,55 @@
 
 .store-place-name {
   min-inline-size: 0;
-  background: #e0f2fe;
-  color: #365775;
+  color: var(--color-text-muted);
+}
+
+// 一番細かい分類の地区を目立たせる。
+.store-place-step:last-child .store-place-name {
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .store-place-separator {
-  color: var(--list-muted);
+  color: var(--color-text-subtle);
+}
+
+.store-link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.store-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--color-accent-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-accent);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-accent-soft);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+@include admin-table.cards {
+  .store-analysis app-analysis-status {
+    justify-self: start;
+  }
+
+  .store-analysis-time {
+    grid-column: 2;
+    margin-block-start: 0;
+  }
 }

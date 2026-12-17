@@ -1,16 +1,5 @@
 @use '../../../shared/dialogs/record-editor';
 
-:host {
-  --editor-accent: #1d5a97;
-  --editor-heading: #1e3a5f;
-  --editor-label: #36587d;
-  --editor-label-disabled: #637991;
-  --editor-border: #dbe5f1;
-  --editor-outline: #899cb2;
-  --editor-tint: #dceafb;
-  --editor-surface: #f6faff;
-}
-
 .location-picker {
   display: block;
   inline-size: 100%;
@@ -30,13 +19,13 @@
 }
 
 .location-picker-label {
-  color: var(--editor-label);
+  color: var(--color-text-muted);
   font-size: var(--font-size-caption);
 }
 
 .location-picker-value {
   grid-row: 2;
-  color: var(--editor-heading);
+  color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -72,7 +61,7 @@
 }
 
 .bbs-url-error {
-  color: #ac2434;
+  color: var(--color-danger);
 }
 
 .bbs-url-status {

@@ -48,6 +48,13 @@ describe('AdminAppComponent', () => {
     return posts.request.params;
   }
 
+  // HTMLを一度も取得していない間は、表示用のエディターを読み込まない。
+  async function expectEmptyHtml(page: HTMLElement) {
+    await expect
+      .poll(() => page.querySelector('.html-placeholder p, .cm-placeholder')?.textContent)
+      .toBe('表示できるHTMLがありません');
+  }
+
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('navigates from home to the store list and omits the current page from the menu', async () => {
@@ -828,9 +835,8 @@ describe('AdminAppComponent', () => {
       const manualRunButton = status?.querySelector<HTMLButtonElement>('.analysis-actions .manual-run-button');
       expect(manualRunButton?.textContent?.trim()).toBe('BBS解析手動実行');
       expect(manualRunButton?.disabled).toBe(false);
-      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
-      expect(page.querySelector('.cm-content')?.getAttribute('aria-label')).toBe('BBSのHTML');
-      expect(page.querySelector('.cm-content')?.getAttribute('aria-readonly')).toBe('true');
+      await expectEmptyHtml(page);
+      expect(page.querySelector('app-bbs-html-viewer')).toBeNull();
       expect(status?.firstElementChild?.textContent?.trim()).toBe(label);
       expect(status?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(label);
       const tooltip = await TestbedHarnessEnvironment.loader(fixture).getHarness(
@@ -895,7 +901,7 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush([{ id: 'store-b', name: '店舗B' }]);
     fixture.detectChanges();
     loadDetailData('store-b');
-    await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+    await expectEmptyHtml(page);
     expect(page.querySelector('.analysis-skipped')).toBeNull();
   });
 
@@ -1066,7 +1072,7 @@ describe('AdminAppComponent', () => {
       if (html) {
         await expect.poll(() => page.querySelector('app-bbs-html-viewer .cm-content')?.textContent).toContain('<');
       } else {
-        await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+        await expectEmptyHtml(page);
       }
       expect(page.querySelector('script')).toBeNull();
       expect(page.querySelector('[role="alert"]')?.textContent?.trim() ?? null).toBe(alert);
@@ -1086,11 +1092,31 @@ describe('AdminAppComponent', () => {
       fixture.detectChanges();
 
       expect(page.querySelector('.store-name')?.textContent).toBe('店舗B');
-      await expect.poll(() => page.querySelector('.cm-placeholder')?.textContent).toBe('表示できるHTMLがありません');
+      await expectEmptyHtml(page);
       expect(page.querySelector('.analysis-status-icon')?.textContent?.trim()).toBe('失敗');
       expect(page.querySelector('.analysis-timestamp')?.textContent?.trim()).toBe(previousBbsExecution.timestamp);
     },
   );
+
+  it('店舗情報の応答を待たずに投稿と集計を取得し、先に届いた投稿も店舗情報と一緒に表示する', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    const page: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/stores/store-a/bbs-analysis');
+    fixture.detectChanges();
+
+    const store = http.expectOne(happingBarsUrl);
+    postsRequest().flush([]);
+    fixture.detectChanges();
+    expect(page.querySelector('.post-list')).toBeNull();
+
+    store.flush([{ id: 'store-a', name: '店舗A' }]);
+    fixture.detectChanges();
+    http.expectOne(`${happingBarsUrl}/store-a/excluded-authors`).flush({ selected: [], candidates: [] });
+    expect(page.querySelector('.post-count')?.textContent).toBe('0件');
+    expect(page.querySelector('app-visit-summary dd')?.textContent).toBe('0人');
+  });
 
   it('closes the BBS progress dialog when switching stores during analysis', async () => {
     const stores = [
@@ -1130,6 +1156,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(page.querySelector('[role="status"]')?.textContent).toBe('店舗情報を読み込んでいます。');
 
+    postsRequest().flush(null, { status: 404, statusText: 'Not Found' });
     const request = http.expectOne('/api/admin/happing-bars');
     if (scenario === 'request failure') {
       request.flush(null, { status: 500, statusText: 'Internal Server Error' });

@@ -1,78 +1,88 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-width: 72rem;
+  --list-table-min-width: 60rem;
+  --toggle-size: 1.75rem;
+  --level-indent: 1.75rem;
 }
 
-.location-name-column {
-  inline-size: 9rem;
-}
-
-.identifier-column {
-  inline-size: 16rem;
-}
-
+.location-level-column,
 .store-count-column {
   inline-size: 8rem;
 }
 
-.store-count {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
+// 下位の分類ほど字下げする。展開ボタンがない場所も、同じ分類どうしで名前の位置をそろえる。
+.location-heading {
+  --level: 0;
 
-tbody tr {
-  cursor: pointer;
-}
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline-start: calc(var(--level) * var(--level-indent) + var(--toggle-size) + 0.625rem);
 
-.location-edit {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  .location-prefecture & {
+    --level: 1;
+  }
 
-  &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
-    outline-offset: 2px;
+  .location-district & {
+    --level: 2;
   }
 }
 
-tbody tr.expanded-row {
-  background: #fff2f5;
+.location-label {
+  min-inline-size: 0;
 }
 
 .location-name {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  line-height: 1.5;
 }
 
-.location-toggle,
-.location-toggle-space {
-  flex: 0 0 1.75rem;
+.location-level {
+  display: inline-block;
+  justify-self: start;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  white-space: nowrap;
+
+  .location-region & {
+    border-color: var(--color-accent-line);
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+}
+
+.store-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .location-toggle {
+  position: absolute;
+  inset-inline-start: calc(var(--level) * var(--level-indent));
   display: grid;
   place-items: center;
-  block-size: 1.75rem;
+  inline-size: var(--toggle-size);
+  block-size: var(--toggle-size);
   padding: 0;
-  border: 1px solid var(--list-action-border);
+  border: 1px solid var(--color-line);
   border-radius: 0.625rem;
-  background: #fff;
-  color: var(--list-action-color);
+  background: var(--color-surface);
+  color: var(--color-accent);
   cursor: pointer;
 
   &:hover,
   &[aria-expanded='true'] {
-    background: var(--list-action-hover);
+    background: var(--color-accent-soft);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
@@ -89,15 +99,8 @@ tbody tr.expanded-row {
   transform: rotate(45deg);
 }
 
-.empty-category {
-  color: var(--list-muted);
-}
-
-.location-code {
-  background: #fff0f2;
-  color: #82384a;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  vertical-align: middle;
-  white-space: nowrap;
+@include admin-table.cards {
+  :host {
+    --level-indent: 1rem;
+  }
 }

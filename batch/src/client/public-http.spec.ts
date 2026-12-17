@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import type { RequestOptions } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
 import { fetchPublicUrl } from './public-http.ts';
@@ -87,5 +89,37 @@ test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は�
   } finally {
     request.mock.restore();
     syncBuiltinESMExports();
+  }
+});
+
+test('続けて取得するページは同じ接続を使い、使い終えた接続は短時間で閉じる', async t => {
+  const { default: http } = await import('node:http');
+  const { once } = await import('node:events');
+  const { syncBuiltinESMExports } = await import('node:module');
+  const server = http.createServer((request, response) => response.end(request.url));
+  const closed: Array<Promise<unknown>> = [];
+  server.on('connection', socket => closed.push(once(socket, 'close')));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  const original = http.request;
+  // 公開アドレスの検証は通したまま、接続先だけをテスト用のサーバーに差し替える。
+  const request = t.mock.method(http, 'request', ((url: URL, options: RequestOptions, onResponse: () => void) =>
+    original({ ...options, host: '127.0.0.1', port, path: url.pathname }, onResponse)) as typeof http.request);
+  syncBuiltinESMExports();
+  try {
+    for (const path of ['/1', '/2', '/3']) {
+      const result = await fetchPublicUrl(new URL(path, 'http://8.8.8.8'), {
+        signal: AbortSignal.timeout(5000),
+        includeHtml: true,
+      });
+      assert.deepEqual(result, { status: 200, html: path });
+    }
+    assert.equal(closed.length, 1);
+    await closed[0];
+  } finally {
+    request.mock.restore();
+    syncBuiltinESMExports();
+    server.close();
   }
 });

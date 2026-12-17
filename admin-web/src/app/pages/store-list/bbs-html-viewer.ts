@@ -16,8 +16,6 @@ import { html } from '@codemirror/lang-html';
 import { bracketMatching, defaultHighlightStyle, foldGutter, syntaxHighlighting } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, placeholder } from '@codemirror/view';
-import * as htmlPlugin from 'prettier/plugins/html';
-import { format } from 'prettier/standalone';
 
 // Avoid blocking the UI while formatting large responses.
 const prettierLimit = 256 * 1024;
@@ -75,6 +73,11 @@ async function formatHtml(source: string): Promise<string> {
   }
   if (source.length > prettierLimit) return indentHtml(source);
   try {
+    // JSON の掲示板では使わないため、HTML を整形するときだけ読み込む。
+    const [{ format }, htmlPlugin] = await Promise.all([
+      import('prettier/standalone'),
+      import('prettier/plugins/html'),
+    ]);
     return await format(source, {
       parser: 'html',
       plugins: [htmlPlugin],
@@ -126,7 +129,7 @@ async function formatHtml(source: string): Promise<string> {
       justify-content: space-between;
       gap: 0.5rem;
       margin-bottom: 0.5rem;
-      color: #334155;
+      color: var(--color-text-muted);
       font-size: var(--font-size-control);
       font-weight: 600;
     }
@@ -134,12 +137,12 @@ async function formatHtml(source: string): Promise<string> {
       font-weight: 400;
     }
     .editor {
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--color-line-strong);
       border-radius: 0.5rem;
       overflow: hidden;
     }
     .editor:focus-within {
-      outline: 2px solid #0369a1;
+      outline: 2px solid var(--color-accent);
     }
   `,
 })
@@ -181,14 +184,22 @@ export class BbsHtmlViewerComponent {
           bracketMatching(),
           syntaxHighlighting(defaultHighlightStyle),
           EditorView.theme({
-            '&': { color: '#334155', backgroundColor: '#fff', fontSize: 'var(--font-size-meta)' },
+            '&': {
+              color: 'var(--color-text-muted)',
+              backgroundColor: 'var(--color-surface)',
+              fontSize: 'var(--font-size-meta)',
+            },
             '.cm-scroller': {
               height: 'var(--bbs-html-height, clamp(16rem, 48vh, 36rem))',
               overflow: 'auto',
               fontFamily: 'ui-monospace, monospace',
               lineHeight: '1.65',
             },
-            '.cm-gutters': { backgroundColor: '#f8fafc', color: '#64748b', borderRight: '1px solid #e2e8f0' },
+            '.cm-gutters': {
+              backgroundColor: 'var(--color-surface-muted)',
+              color: 'var(--color-text-subtle)',
+              borderRight: '1px solid var(--color-line)',
+            },
             '.cm-line': { padding: '0 0.75rem' },
           }),
         ],

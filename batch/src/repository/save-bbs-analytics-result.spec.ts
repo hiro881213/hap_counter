@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
-import { findLatestPostNo } from './bbs-post-repository.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { findAnalysisStore } from './store-repository.ts';
 import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
@@ -64,6 +64,8 @@ test(
         identifier: 'RED_DRAGON_HONTEN',
         hpBbsUrl: 'https://example.org/bbs',
         recentlyExecuted: false,
+        excludedAuthors: [],
+        latestPostNo: null,
       });
       await saveBbsAnalyticsResult(storeId, 'ERROR', 'RED_DRAGON_HONTEN');
       await saveBbsAnalyticsResult(storeId, 'ERROR', 'RED_DRAGON_HONTEN');
@@ -174,6 +176,29 @@ test(
         saveBbsAnalyticsResult(otherId, 'SUCCESS', 'RED_DRAGON_HONTEN'),
         /解析対象の店舗が見つかりません/,
       );
+      await t.test('解析中に識別子が変わった店舗は、結果を保存せず既存の履歴も残す', async () => {
+        const before = (await history()).rows;
+        assert.ok(before.length);
+        await assert.rejects(saveBbsAnalyticsResult(storeId, 'SUCCESS', 'OTHER'), /解析対象の店舗が見つかりません/);
+        assert.deepEqual((await history()).rows, before);
+      });
+      await t.test('同じ店舗の成功結果を同時に保存しても、最後の1件だけを残す', async () => {
+        await Promise.all(
+          Array.from({ length: 5 }, () => saveBbsAnalyticsResult(storeId, 'SUCCESS', 'RED_DRAGON_HONTEN')),
+        );
+        assert.deepEqual(
+          (await history()).rows.map(row => row.result_status),
+          ['SUCCESS'],
+        );
+      });
+      await t.test('待機中の接続をDB側で切断されても、次の取得では新しい接続を使う', async t => {
+        const logged = t.mock.method(console, 'error', () => {});
+        await client.query(
+          'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()',
+        );
+        while (!logged.mock.callCount()) await setTimeout(10);
+        assert.equal((await findAnalysisStore(storeId))?.id, storeId);
+      });
       await t.test('プールを閉じた後も新しい接続で履歴を取得できる', async () => {
         await closeDatabase();
         assert.notEqual(getDatabase(), db);
@@ -197,7 +222,9 @@ test(
         };
         const json = JSON.stringify({ posts: [{ nickname: '副店長' }, post, { ...post, number: 41 }] });
         const accessBbs = t.mock.fn(async () => json);
-        assert.equal(await findLatestPostNo(id), undefined);
+        const before = await findAnalysisStore(id);
+        assert.deepEqual(before?.excludedAuthors, ['店長']);
+        assert.equal(before?.latestPostNo, null);
         const startedAt = new Date();
         assert.equal(await analyzeBbs(id, { accessBbs }), json);
         assert.equal(await analyzeBbs(id, { accessBbs }), undefined);
@@ -239,7 +266,7 @@ test(
           'UPDATE single_bbs_info SET bbs_internal_no = 100 WHERE bar_id = $1 AND bbs_internal_no = 40',
           [id],
         );
-        assert.equal(await findLatestPostNo(id), '100');
+        assert.equal((await findAnalysisStore(id))?.latestPostNo, '100');
       });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,

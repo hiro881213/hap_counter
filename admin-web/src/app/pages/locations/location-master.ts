@@ -6,6 +6,7 @@ import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
 import {
@@ -13,17 +14,22 @@ import {
   locationsUrl,
   type CreateLocationRequest,
   type LocationInfo,
+  type LocationLevel,
   type UpdateLocationRequest,
 } from '../../shared/location-catalog';
 
 @Component({
   selector: 'app-location-master',
-  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent],
+  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, ListEditButtonComponent],
   templateUrl: './location-master.html',
   styleUrl: './location-master.scss',
 })
 export class LocationMasterComponent {
-  protected readonly categoryLevels = ['region', 'prefecture', 'district'] as const;
+  protected readonly levelLabels: Record<LocationLevel, string> = {
+    region: '地方',
+    prefecture: '都道府県',
+    district: '地区',
+  };
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   protected readonly list = createAdminListState(() => loadLocations(this.http));

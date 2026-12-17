@@ -29,7 +29,6 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
@@ -103,7 +102,8 @@ internal class HappingBarRepository {
         BbsPosts.internalNo to SortOrder.DESC,
     )
 
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = with(BbsVisits) {
+    /** 対象の来店情報がなければ null を返す。 */
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(BbsVisits) {
         val male = maleCount.sum()
         val female = femaleCount.sum()
         val unknown = unknownGenderCount.sum()
@@ -111,41 +111,42 @@ internal class HappingBarRepository {
         val total = select(male, female, unknown)
             .where { (visitDate eq date) and (postId inSubQuery storePosts) }
             .single()
-        BbsVisit(date, total[male] ?: 0, total[female] ?: 0, total[unknown] ?: 0)
+        total[male]?.let { BbsVisit(date, it, total[female] ?: 0, total[unknown] ?: 0) }
     }
 
     private fun posts(
         id: UUID,
         condition: Op<Boolean>,
         vararg order: Pair<Expression<*>, SortOrder>,
-    ): List<BbsPost> = with(BbsPosts) {
-        val posts = select(postId, internalNo, author, authorType, title, content, createdAt, postedAt, analysisStatus)
-            .where { (storeId eq id) and condition }
-            .orderBy(*order)
-            .toList()
-        if (posts.isEmpty()) return emptyList()
-        val visits = with(BbsVisits) {
-            selectAll().where { postId inList posts.map { it[BbsPosts.postId] } }
-                .orderBy(visitDate to SortOrder.DESC)
-                .groupBy({ it[postId] }) {
-                    BbsVisit(it[visitDate], it[maleCount], it[femaleCount], it[unknownGenderCount])
-                }
-        }
-        posts.map { row ->
-            BbsPost(
-                id = row[postId],
-                internalNo = row[internalNo].toPlainString(),
-                authorName = row[author],
-                authorType = row[authorType],
-                title = row[title],
-                content = row[content],
-                createdAt = row[createdAt],
-                postedAt = row[postedAt],
-                analysisStatus = row[analysisStatus],
-                visits = visits[row[postId]].orEmpty(),
-            )
-        }
-    }
+    ): List<BbsPost> =
+        BbsPosts.join(BbsVisits, JoinType.LEFT, BbsPosts.postId, BbsVisits.postId)
+            .select(BbsPosts.columns + BbsVisits.columns)
+            .where { (BbsPosts.storeId eq id) and condition }
+            .orderBy(*order, BbsVisits.visitDate to SortOrder.DESC)
+            .groupBy { it[BbsPosts.postId] }
+            .map { (postId, rows) ->
+                val post = rows.first()
+                BbsPost(
+                    id = postId,
+                    internalNo = post[BbsPosts.internalNo].toPlainString(),
+                    authorName = post[BbsPosts.author],
+                    authorType = post[BbsPosts.authorType],
+                    title = post[BbsPosts.title],
+                    content = post[BbsPosts.content],
+                    createdAt = post[BbsPosts.createdAt],
+                    postedAt = post[BbsPosts.postedAt],
+                    analysisStatus = post[BbsPosts.analysisStatus],
+                    // 来店情報がない投稿は、結合した列がすべて null の1行になる。
+                    visits = rows.filter { it.getOrNull(BbsVisits.postId) != null }.map(::visit),
+                )
+            }
+
+    private fun visit(row: ResultRow) = BbsVisit(
+        row[BbsVisits.visitDate],
+        row[BbsVisits.maleCount],
+        row[BbsVisits.femaleCount],
+        row[BbsVisits.unknownGenderCount],
+    )
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit): Boolean {
         val updated = BbsPosts.update({ (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId) }) {

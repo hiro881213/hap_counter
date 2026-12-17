@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
+import type { Compilable } from 'kysely';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
-import { getDatabase } from './database.ts';
+import { executeTransaction, getDatabase } from './database.ts';
 
 export async function saveBbsAnalyticsResult(
   storeId: string,
@@ -9,40 +10,41 @@ export async function saveBbsAnalyticsResult(
   identifier: string,
 ): Promise<void> {
   const db = getDatabase();
+  const resultId = randomUUID();
+  const executedAt = sql<Date>`statement_timestamp()`;
+  const targetStore = db.selectFrom('happing_bar_info').where('id', '=', storeId).where('identifier', '=', identifier);
 
-  await db.transaction().execute(async transaction => {
-    await sql`SET LOCAL statement_timeout = '10s'`.execute(transaction);
+  const queries: Compilable[] = [
+    db.selectNoFrom(sql`set_config('statement_timeout', '10s', true)`.as('timeout')),
     // 同じ店舗の履歴更新を直列化し、保存と成功時の削除を一緒に確定する。
-    const store = await transaction
-      .selectFrom('happing_bar_info')
-      .select('id')
-      .where('id', '=', storeId)
-      .where('identifier', '=', identifier)
-      .forNoKeyUpdate()
-      .executeTakeFirst();
-    if (!store) {
-      throw new Error('解析対象の店舗が見つかりません。');
-    }
-
-    const resultId = randomUUID();
-    const executedAt = sql<Date>`statement_timestamp()`;
-    await transaction
+    targetStore.select('id').forNoKeyUpdate(),
+    db
       .insertInto('bbs_analytics_result')
-      .values({
-        id: resultId,
-        bar_id: storeId,
-        last_executed_at: executedAt,
-        result_status: status,
-        created_at: executedAt,
-      })
-      .execute();
-
-    if (status === 'SUCCESS') {
-      await transaction
+      .columns(['id', 'bar_id', 'last_executed_at', 'result_status', 'created_at'])
+      .expression(
+        targetStore.select([
+          sql<string>`${resultId}::uuid`.as('id'),
+          'id as bar_id',
+          executedAt.as('last_executed_at'),
+          sql<BbsAnalyticsResultStatus>`${status}::bbs_analytics_result_status`.as('result_status'),
+          executedAt.as('created_at'),
+        ]),
+      ),
+  ];
+  if (status === 'SUCCESS') {
+    queries.push(
+      db
         .deleteFrom('bbs_analytics_result')
-        .where('bar_id', '=', storeId)
-        .where('id', '!=', resultId)
-        .execute();
-    }
-  });
+        // 対象の店舗がなく結果を保存しなかった場合は、履歴も削除しない。
+        .where('bar_id', '=', ({ selectFrom }) =>
+          selectFrom('bbs_analytics_result as saved').select('saved.bar_id').where('saved.id', '=', resultId),
+        )
+        .where('id', '!=', resultId),
+    );
+  }
+
+  const [, lockedStore] = await executeTransaction(queries);
+  if (!lockedStore.rowCount) {
+    throw new Error('解析対象の店舗が見つかりません。');
+  }
 }

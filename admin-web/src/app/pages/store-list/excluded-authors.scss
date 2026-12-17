@@ -2,10 +2,10 @@
 
 mat-chip-row {
   @include mat.chips-overrides((
-    elevated-container-color: #eff9dc,
-    outline-color: #d1d5db,
-    label-text-color: var(--admin-text-color),
-    with-trailing-icon-trailing-icon-color: var(--admin-text-color),
+    elevated-container-color: var(--color-accent-soft),
+    outline-color: var(--color-line-strong),
+    label-text-color: var(--color-text),
+    with-trailing-icon-trailing-icon-color: var(--color-text),
   ));
 }
 
@@ -31,11 +31,11 @@ mat-form-field {
 }
 
 mat-hint {
-  color: #475569;
+  color: var(--color-text-muted);
 }
 
 [role="alert"] {
-  color: #b91c1c;
+  color: var(--color-danger);
   font-size: var(--font-size-control);
 }
 

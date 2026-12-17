@@ -1,5 +1,5 @@
 import { resolveAnalyzer } from '../analyzer/analyzer-registry.ts';
-import { findExcludedAuthors, findLatestPostNo, saveBbsPosts } from '../repository/bbs-post-repository.ts';
+import { saveBbsPosts } from '../repository/bbs-post-repository.ts';
 import { findAnalysisStore } from '../repository/store-repository.ts';
 import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
@@ -12,8 +12,6 @@ interface AnalyzeBbsOptions {
   untilSavedPost?: boolean;
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
-  findExcluded?: typeof findExcludedAuthors;
-  findLatestNo?: typeof findLatestPostNo;
   savePosts?: typeof saveBbsPosts;
   saveResult?: typeof saveBbsAnalyticsResult;
 }
@@ -26,8 +24,6 @@ export async function analyzeBbs(
     untilSavedPost = false,
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
-    findExcluded = findExcludedAuthors,
-    findLatestNo = findLatestPostNo,
     savePosts = saveBbsPosts,
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
@@ -45,16 +41,13 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     if (!analyzer) return;
-    const range = untilSavedPost ? { latestSavedNo: await findLatestNo(id) } : { targetDate };
+    const range = untilSavedPost ? { latestSavedNo: store.latestPostNo ?? undefined } : { targetDate };
     const pages = await analyzer.fetch(accessBbs, range);
     // 複数ページになるのは JSON の掲示板だけなので、原文のまま配列にまとめる。
     html = pages.length > 1 ? `[${pages.join(',\n')}]` : (pages[0] ?? '');
-    if (pages.length) {
-      const excludedAuthors = await findExcluded(id);
-      const posts = pages.flatMap(page => analyzer.parse(page, excludedAuthors, range));
-      // 途中で失敗して最大の投稿Noだけが進まないよう、全ページの取得後にまとめて登録する。
-      if (posts.length) await savePosts(id, posts, executedAt);
-    }
+    const posts = pages.flatMap(page => analyzer.parse(page, store.excludedAuthors, range));
+    // 途中で失敗して最大の投稿Noだけが進まないよう、全ページの取得後にまとめて登録する。
+    if (posts.length) await savePosts(id, posts, executedAt);
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }

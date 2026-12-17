@@ -12,19 +12,17 @@
 <ng-template #table>
   <table aria-label="場所マスタ">
     <colgroup>
-      <col class="location-name-column" span="3" />
-      <col class="identifier-column" />
+      <col />
+      <col class="location-level-column" />
       <col class="store-count-column" />
       <col class="list-timestamp-column" span="2" />
       <col class="list-actions-column" />
     </colgroup>
     <thead>
       <tr>
-        <th scope="col">地方</th>
-        <th scope="col">都道府県</th>
-        <th scope="col">地区</th>
-        <th scope="col">識別子</th>
-        <th scope="col" class="store-count">登録店舗数</th>
+        <th scope="col">場所</th>
+        <th scope="col">分類</th>
+        <th scope="col">登録店舗数</th>
         <th scope="col">登録日付</th>
         <th scope="col">更新日付</th>
         <th scope="col" aria-label="操作"></th>
@@ -34,37 +32,35 @@
       @for (node of visibleRows(); track node.location.identifierId) {
         @let location = node.location;
         @let expanded = expandedLocationIds().has(location.identifierId);
-        <tr [class.expanded-row]="expanded" (click)="openLocationDialog(location)">
-          @for (level of categoryLevels; track level) {
-            <td [class.empty-category]="level !== node.level">
-              @if (level === node.level) {
-                <div class="location-name">
-                  @if (node.children.length) {
-                    <button type="button" class="location-toggle" [attr.aria-expanded]="expanded"
-                      [attr.aria-label]="location.name + 'の下位分類を' + (expanded ? '閉じる' : '展開')"
-                      (click)="$event.stopPropagation(); toggleLocation(location.identifierId)">
-                      <span class="location-chevron" aria-hidden="true"></span>
-                    </button>
-                  } @else if (level !== 'district') {
-                    <span class="location-toggle-space" aria-hidden="true"></span>
-                  }
-                  <button type="button" class="location-edit" [attr.aria-label]="location.name + 'を編集'"
-                    (click)="$event.stopPropagation(); openLocationDialog(location)">{{ location.name }}</button>
-                </div>
-              } @else {
-                -
+        <tr [class]="'location-' + node.level" (click)="openLocationDialog(location)">
+          <td class="list-heading-cell">
+            <div class="location-heading">
+              @if (node.children.length) {
+                <button type="button" class="location-toggle" [attr.aria-expanded]="expanded"
+                  [attr.aria-label]="location.name + 'の下位分類を' + (expanded ? '閉じる' : '展開')"
+                  (click)="$event.stopPropagation(); toggleLocation(location.identifierId)">
+                  <span class="location-chevron" aria-hidden="true"></span>
+                </button>
               }
-            </td>
-          }
-          <td><span class="list-value-label location-code" [title]="location.identifier">{{ location.identifier }}</span></td>
-          <td class="store-count">{{ location.storeCount ?? 0 }}</td>
-          <td class="list-timestamp">{{ location.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
-          <td class="list-timestamp">{{ location.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+              <div class="location-label">
+                <span class="location-name">{{ location.name }}</span>
+                <span class="list-subtext">{{ location.identifier }}</span>
+              </div>
+            </div>
+          </td>
+          <td data-label="分類"><span class="location-level">{{ levelLabels[node.level] }}</span></td>
+          <td class="store-count" data-label="登録店舗数">{{ location.storeCount ?? 0 }}</td>
+          <td class="list-timestamp" data-label="登録日付">{{ location.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+          <td class="list-timestamp" data-label="更新日付">{{ location.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
           <td class="list-row-actions">
-            @if (node.children.length === 0) {
-              <button appListDelete [attr.aria-label]="location.name + 'を削除'"
-                (click)="$event.stopPropagation(); openDeleteDialog(location)"></button>
-            }
+            <div class="list-action-buttons">
+              <button appListEdit [attr.aria-label]="location.name + 'を編集'"
+                (click)="$event.stopPropagation(); openLocationDialog(location)"></button>
+              @if (node.children.length === 0) {
+                <button appListDelete [attr.aria-label]="location.name + 'を削除'"
+                  (click)="$event.stopPropagation(); openDeleteDialog(location)"></button>
+              }
+            </div>
           </td>
         </tr>
       }

@@ -2,10 +2,16 @@ import { sql } from 'kysely';
 import type { Store } from '../model/store.ts';
 import { getDatabase } from './database.ts';
 
-export type AnalysisStore = Store & { recentlyExecuted: boolean };
+export type AnalysisStore = Store & {
+  recentlyExecuted: boolean;
+  excludedAuthors: string[];
+  /** 登録済みの最大の投稿No。投稿がなければ null になる。 */
+  latestPostNo: string | null;
+};
 
-export function findAnalysisStore(storeId: string): Promise<AnalysisStore | undefined> {
-  return getDatabase()
+/** DBとの往復を減らすため、解析に必要な情報を店舗と一緒に取得する。 */
+export async function findAnalysisStore(storeId: string): Promise<AnalysisStore | undefined> {
+  const store = await getDatabase()
     .selectFrom('happing_bar_info as store')
     .select(['store.id', 'store.identifier', 'store.hp_bbs_url as hpBbsUrl'])
     .select(({ exists, selectFrom }) =>
@@ -19,6 +25,16 @@ export function findAnalysisStore(storeId: string): Promise<AnalysisStore | unde
         .$castTo<boolean>()
         .as('recentlyExecuted'),
     )
+    .select(({ selectFrom }) => [
+      sql<string[]>`array(${selectFrom('bbs_excluded_author as excluded')
+        .select('excluded.author_name')
+        .whereRef('excluded.bar_id', '=', 'store.id')})`.as('excludedAuthors'),
+      selectFrom('single_bbs_info as post')
+        .select(({ fn }) => fn.max<string | null>('post.bbs_internal_no').as('latestNo'))
+        .whereRef('post.bar_id', '=', 'store.id')
+        .as('latestPostNo'),
+    ])
     .where('store.id', '=', storeId)
     .executeTakeFirst();
+  return store && { ...store, excludedAuthors: store.excludedAuthors.map(name => name.trim()).filter(Boolean) };
 }

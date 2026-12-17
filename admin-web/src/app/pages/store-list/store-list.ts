@@ -8,20 +8,30 @@ import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
+import { AnalysisStatusComponent } from './analysis-status';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
 @Component({
   selector: 'app-store-list',
-  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, MatTooltipModule, RouterLink],
+  imports: [
+    AdminListComponent,
+    AnalysisStatusComponent,
+    DatePipe,
+    ListDeleteButtonComponent,
+    ListEditButtonComponent,
+    MatTooltipModule,
+    RouterLink,
+  ],
   templateUrl: './store-list.html',
   styleUrl: './store-list.scss',
 })
 export class StoreListComponent {
-  protected readonly linkColumns = [
+  protected readonly storeLinks = [
     { field: 'hpHomeUrl', label: 'HP' },
     { field: 'hpBbsUrl', label: 'BBS' },
   ] as const;

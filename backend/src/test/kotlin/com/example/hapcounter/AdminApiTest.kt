@@ -2,10 +2,12 @@ package com.example.hapcounter
 
 import com.example.hapcounter.config.NeonDatabaseConfiguration
 import com.example.hapcounter.config.configureFlyway
+import com.example.hapcounter.config.pooledDataSource
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
+import com.zaxxer.hikari.HikariDataSource
 import jakarta.servlet.ServletException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -51,6 +53,7 @@ class AdminApiTest {
     private val json = JsonMapper.builder().build()
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
     private lateinit var dataSource: PGSimpleDataSource
+    private lateinit var pool: HikariDataSource
     private lateinit var database: AdminDatabase
     private lateinit var context: AnnotationConfigWebApplicationContext
     private lateinit var mvc: MockMvc
@@ -67,7 +70,8 @@ class AdminApiTest {
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
             currentSchema = schema
         }
-        database = AdminDatabase(dataSource)
+        pool = pooledDataSource(dataSource)
+        database = AdminDatabase(pool)
         val baseDdl = System.getenv("HAP_COUNTER_TEST_BASE_DDL").orEmpty()
         val flyway = configureFlyway(dataSource).schemas(schema)
         if (baseDdl.isNotBlank()) {
@@ -92,11 +96,51 @@ class AdminApiTest {
         if (::database.isInitialized) {
             database.transaction { SchemaUtils.dropSchema(Schema(schema), cascade = true) }
         }
+        if (::pool.isInitialized) pool.close()
     }
 
     @Test
     fun `startup connectivity check succeeds against PostgreSQL`() {
         NeonDatabaseConfiguration().verifyNeonConnection(database).run(DefaultApplicationArguments())
+    }
+
+    @Test
+    fun `requests reuse one connection without leaving transaction settings or failed changes behind`() {
+        fun session() = pool.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeQuery("SELECT pg_backend_pid(), current_setting('default_transaction_isolation')").use {
+                    assertTrue(it.next())
+                    it.getInt(1) to it.getString(2)
+                }
+            }
+        }
+        val before = session()
+        assertEquals("read committed", before.second)
+        createLocation("関東", "Kanto")
+        listedLocations()
+        mvc.perform(jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto")).andExpect(status().isConflict)
+        assertEquals(listOf("Kanto"), listedLocations().map { it["identifier"] })
+        assertEquals(before, session())
+        assertEquals(1, pool.hikariPoolMXBean.totalConnections)
+    }
+
+    @Test
+    fun `requests recover after PostgreSQL closes an idle pooled connection`() {
+        createStore("店舗")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeQuery(
+                    "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity " +
+                        "WHERE datname = current_database() AND pid <> pg_backend_pid()",
+                ).use {
+                    assertTrue(it.next())
+                    assertTrue(it.getInt(1) >= 1)
+                }
+            }
+        }
+        // HikariCP は直前に使った接続の確認を省くため、待機中とみなされるまで待つ。
+        Thread.sleep(600)
+        mvc.perform(get(stores)).andExpect(status().isOk)
     }
 
     @Test

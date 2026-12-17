@@ -20,16 +20,20 @@ internal class HappingBarService(
 ) {
     fun list(): List<HappingBar> = database.transaction { stores.list() }
 
-    private fun <T> withStore(id: UUID, block: () -> T): T = database.transaction {
+    private fun requireStore(id: UUID) {
         if (!stores.exists(id)) throw AdminNotFound()
-        block()
     }
 
-    fun posts(id: UUID, date: LocalDate, byVisitDate: Boolean) = withStore(id) {
-        if (byVisitDate) stores.postsByVisitDate(id, date) else stores.postsByPostedDate(id, date)
+    // 結果があれば店舗も存在するため、DBとの往復を減らせるよう、結果が空のときだけ店舗の有無を確認する。
+    fun posts(id: UUID, date: LocalDate, byVisitDate: Boolean) = database.transaction {
+        val posts = if (byVisitDate) stores.postsByVisitDate(id, date) else stores.postsByPostedDate(id, date)
+        if (posts.isEmpty()) requireStore(id)
+        posts
     }
 
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = withStore(id) { stores.visitSummary(id, date) }
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = database.transaction {
+        stores.visitSummary(id, date) ?: BbsVisit(date, 0, 0, 0).also { requireStore(id) }
+    }
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {
         database.transaction {
@@ -43,12 +47,15 @@ internal class HappingBarService(
         }
     }
 
-    fun authorOptions(id: UUID) = withStore(id) {
+    fun authorOptions(id: UUID) = database.transaction {
         val candidates = stores.postAuthors(id).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        stores.excludedAuthors(id) to candidates
+        val excluded = stores.excludedAuthors(id)
+        if (candidates.isEmpty() && excluded.isEmpty()) requireStore(id)
+        excluded to candidates
     }
 
-    fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = withStore(id) {
+    fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = database.transaction {
+        requireStore(id)
         stores.updateExcludedAuthors(id, added, removed)
     }
 
