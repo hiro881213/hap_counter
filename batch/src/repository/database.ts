@@ -1,4 +1,5 @@
 import { Kysely, PostgresDialect } from 'kysely';
+import type { Compilable } from 'kysely';
 import pg from 'pg';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
@@ -34,6 +35,11 @@ interface Database {
   };
 }
 
+// 接続の確立には1秒以上かかるため、続けて解析する間は使い回す。
+// 開発用DBが無操作で停止する5分より短くし、切断済みの接続を使わないようにする。
+const idleTimeoutMillis = 4 * 60 * 1000;
+
+let pool: pg.Pool | undefined;
 let database: Kysely<Database> | undefined;
 
 export function getDatabase(): Kysely<Database> {
@@ -44,7 +50,13 @@ export function getDatabase(): Kysely<Database> {
     throw new Error('DATABASE_URL が設定されていません。');
   }
 
-  const pool = new pg.Pool({ connectionString, connectionTimeoutMillis: 10_000 });
+  pool = new pg.Pool({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis,
+    keepAlive: true,
+    pipeline: true,
+  });
   pool.on('error', error => console.error('待機中のDB接続でエラーが発生しました。', error.message));
   database = new Kysely<Database>({
     dialect: new PostgresDialect({ pool }),
@@ -52,8 +64,36 @@ export function getDatabase(): Kysely<Database> {
   return database;
 }
 
+/**
+ * 前の結果を待たずに実行できるクエリを、1つのトランザクションとしてまとめて送る。
+ * DBとの往復が1回で済む。途中で失敗した場合は、後続の COMMIT がロールバックになる。
+ */
+export async function executeTransaction(queries: readonly Compilable[]): Promise<pg.QueryResult[]> {
+  getDatabase();
+  const client = await pool!.connect();
+  try {
+    const results = await Promise.allSettled([
+      client.query('BEGIN'),
+      ...queries.map(query => {
+        const { sql, parameters } = query.compile();
+        return client.query(sql, [...parameters]);
+      }),
+      client.query('COMMIT'),
+    ]);
+    // 最初の失敗が原因で、それ以降は中断されたトランザクションのエラーになる。
+    const values = results.map(result => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+    return values.slice(1, -1);
+  } finally {
+    client.release();
+  }
+}
+
 export async function closeDatabase(): Promise<void> {
   const db = database;
   database = undefined;
+  pool = undefined;
   await db?.destroy();
 }

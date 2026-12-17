@@ -1,8 +1,8 @@
 import { lookup } from 'node:dns/promises';
 import { addAbortListener } from 'node:events';
-import { request as httpRequest } from 'node:http';
+import { Agent as HttpAgent, request as httpRequest } from 'node:http';
 import type { IncomingMessage, RequestOptions } from 'node:http';
-import { request as httpsRequest } from 'node:https';
+import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { isHttpUrl } from '../shared/http-url.ts';
 
@@ -61,6 +61,10 @@ async function resolveAddresses(hostname: string, signal: AbortSignal) {
   }
 }
 
+// 続けてページを取得する間だけ接続を使い回す。掲示板側で切断された接続を使わないよう、短時間で閉じる。
+const agentOptions = { keepAlive: true, timeout: 1000 };
+const agents = { 'http:': new HttpAgent(agentOptions), 'https:': new HttpsAgent(agentOptions) };
+
 const redirectStatuses = [301, 302, 303, 307, 308];
 const maxHtmlBytes = 5 * 1024 * 1024;
 
@@ -99,10 +103,11 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
     throw new Error('公開ネットワーク上のURLを指定してください。');
   }
 
-  const request = url.protocol === 'https:' ? httpsRequest : httpRequest;
+  const protocol = url.protocol === 'https:' ? 'https:' : 'http:';
+  const request = protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise<{ status: number; location?: string; html?: string }>((resolve, reject) => {
     const options: RequestOptions & { autoSelectFamily: boolean } = {
-      agent: false,
+      agent: agents[protocol],
       headers: { 'User-Agent': 'hap-counter-bbs-check/1.0' },
       signal,
       autoSelectFamily: true,

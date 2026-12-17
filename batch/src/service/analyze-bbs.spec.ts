@@ -1,15 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { analyzeBbs as runAnalysis } from './analyze-bbs.ts';
-
-const analyzeBbs = (id: string, options: Parameters<typeof runAnalysis>[1]) =>
-  runAnalysis(id, { findExcluded: async () => [], ...options });
+import { analyzeBbs } from './analyze-bbs.ts';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const identifier = 'RED_DRAGON_HONTEN';
 const hpBbsUrl = 'https://example.org/bbs';
-const store = { id, identifier, hpBbsUrl, recentlyExecuted: false };
+const store = { id, identifier, hpBbsUrl, recentlyExecuted: false, excludedAuthors: [], latestPostNo: null };
 
 test('指定店舗だけを取得し、解析後もHTMLの原文を返す', async t => {
   const html = '<P class="post">掲示板 &amp; 投稿</P>';
@@ -33,7 +30,7 @@ test('指定店舗だけを取得し、解析後もHTMLの原文を返す', asyn
   );
 });
 
-test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得し、除外後の全投稿を履歴より先に保存する', async t => {
+test('HIDE_OUT_TEN は除外後の全投稿を履歴より先に保存し、掲示板の取得に失敗したら投稿を保存しない', async t => {
   const identifier = 'HIDE_OUT_TEN';
   const post = {
     nickname: '投稿者',
@@ -46,19 +43,17 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
   const html = JSON.stringify({
     posts: [{ nickname: '本日STAFF担当' }, post, { nickname: 'STAFF' }, { ...post, number: 41, message: '続き' }],
   });
-  const findExcluded = t.mock.fn(async (storeId: string) => {
-    assert.equal(storeId, id);
-    assert.equal(accessBbs.mock.callCount(), 1);
-    assert.equal(saveResult.mock.callCount(), 0);
-    return ['STAFF'];
-  });
   const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[], _at: Date) => {
     assert.equal(saveResult.mock.callCount(), 0);
   });
   const saveResult = t.mock.fn(async () => {});
   const options = {
-    findStore: async () => ({ ...store, identifier, hpBbsUrl: 'https://example.org/path/bbs/?page=5#top' }),
-    findExcluded,
+    findStore: async () => ({
+      ...store,
+      identifier,
+      hpBbsUrl: 'https://example.org/path/bbs/?page=5#top',
+      excludedAuthors: ['STAFF'],
+    }),
     savePosts,
     saveResult,
   };
@@ -84,7 +79,6 @@ test('HIDE_OUT_TEN は掲示板取得成功時だけ除外投稿者名を取得�
       [id, 'ERROR', identifier],
     ],
   );
-  assert.equal(findExcluded.mock.callCount(), 1);
   assert.equal(savePosts.mock.callCount(), 1);
   const [storeId, saved, executedAt] = savePosts.mock.calls[0].arguments;
   assert.equal(storeId, id);
@@ -194,9 +188,8 @@ test('除外対象だけなら投稿を保存せず、元のHTMLを返す', asyn
   const html = '<div class="art"><div class="art-info"><b>夜の店長</b></div></div>';
   const savePosts = t.mock.fn(async () => {});
   const result = await analyzeBbs(id, {
-    findStore: async () => store,
+    findStore: async () => ({ ...store, excludedAuthors: ['店長'] }),
     accessBbs: async () => html,
-    findExcluded: async () => ['店長'],
     savePosts,
     saveResult: async () => {},
   });
@@ -213,11 +206,6 @@ test('先頭の投稿保存が完了してから成功または失敗の履歴�
     const result = analyzeBbs(id, {
       findStore: async () => store,
       accessBbs: async () => html,
-      findExcluded: async storeId => {
-        assert.equal(storeId, id);
-        steps.push('exclude');
-        return [];
-      },
       savePosts: async (storeId, [post]) => {
         assert.equal(storeId, id);
         assert.equal(post.internalNo, '123');
@@ -231,7 +219,7 @@ test('先頭の投稿保存が完了してから成功または失敗の履歴�
     });
     if (fail) await assert.rejects(result, /投稿保存失敗/);
     else assert.equal(await result, html);
-    assert.deepEqual(steps, ['exclude', 'post', fail ? 'ERROR' : 'SUCCESS']);
+    assert.deepEqual(steps, ['post', fail ? 'ERROR' : 'SUCCESS']);
   }
 });
 
@@ -248,12 +236,11 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
   t.mock.timers.enable({ apis: ['Date'], now: startedAt });
   const savePosts = t.mock.fn(async () => {});
   await analyzeBbs(id, {
-    findStore: async () => store,
+    findStore: async () => ({ ...store, excludedAuthors: ['店長', 'スタッフ'] }),
     accessBbs: async () => {
       t.mock.timers.tick(5000);
       return html;
     },
-    findExcluded: async () => ['店長', 'スタッフ'],
     savePosts,
     saveResult: async () => {},
   });
@@ -305,7 +292,6 @@ test('HIDE_OUT_TEN は後続の投稿が不正なら先頭の投稿も保存せ�
     analyzeBbs(id, {
       findStore: async () => ({ ...store, identifier }),
       accessBbs: async () => JSON.stringify({ posts: [post, { ...post, number: null }] }),
-      findExcluded: async () => [],
       savePosts,
       saveResult,
     }),
@@ -398,11 +384,10 @@ test('RED_DRAGON_HONTEN は取得日付や投稿Noまでの解析を指定して
     const accessBbs = t.mock.fn(async () => html);
     const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
     const result = await analyzeBbs(id, {
-      findStore: async () => store,
+      findStore: async () => ({ ...store, latestPostNo: '5' }),
       accessBbs,
       savePosts,
       saveResult: async () => {},
-      findLatestNo: async () => '5',
       ...range,
     });
     assert.equal(result, html);
@@ -429,13 +414,9 @@ test('投稿Noまでの解析では、登録済みの最大の投稿Noより新�
   );
   const accessBbs = t.mock.fn(async (url: string) => pages[Number(new URL(url).searchParams.get('page')) - 1]);
   const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
-  const run = (latestNo: string | undefined, access: (url: string) => Promise<string> = accessBbs) =>
+  const run = (latestPostNo: string | null, access: (url: string) => Promise<string> = accessBbs) =>
     analyzeBbs(id, {
-      findStore: async () => ({ ...store, identifier: 'HIDE_OUT_TEN' }),
-      findLatestNo: async storeId => {
-        assert.equal(storeId, id);
-        return latestNo;
-      },
+      findStore: async () => ({ ...store, identifier: 'HIDE_OUT_TEN', latestPostNo }),
       accessBbs: access,
       savePosts,
       saveResult: async () => {},
@@ -462,6 +443,6 @@ test('投稿Noまでの解析では、登録済みの最大の投稿Noより新�
   assert.equal(savePosts.mock.callCount(), 1);
 
   // 登録済みの投稿がなければ最新のページだけを保存する。
-  assert.equal(await run(undefined), pages[0]);
+  assert.equal(await run(null), pages[0]);
   assert.deepEqual(saved()[1], ['8', '10', '9']);
 });
