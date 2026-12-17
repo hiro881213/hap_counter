@@ -201,10 +201,10 @@
 
 <ng-template #progressDialog let-storeName>
   <mat-dialog-content class="analysis-progress">
-    <mat-spinner [diameter]="40" aria-label="BBS解析の進行状況" />
-    <span class="analysis-progress-label" id="bbs-analysis-progress-label">
-      <span class="analysis-progress-store" [title]="storeName">{{ storeName }}</span>
-      <span>BBS解析中</span>
-    </span>
+    <span class="analysis-progress-store" id="bbs-analysis-progress-label" [title]="storeName">{{ storeName }}</span>
+    <div class="analysis-progress-steps" role="status">
+      <app-analysis-step name="BBS解析" [state]="progress().bbs" />
+      <app-analysis-step name="人数解析" [state]="progress().visitors" />
+    </div>
   </mat-dialog-content>
 </ng-template>

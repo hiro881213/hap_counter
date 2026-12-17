@@ -39,6 +39,14 @@ describe('AdminAppComponent', () => {
     return posts;
   }
 
+  // 人数解析は店舗を区別せず、BBS解析の後に実行する。
+  function visitorsRequest() {
+    const run = TestBed.inject(HttpTestingController).expectOne('/batch-api/analyze-visitors');
+    expect(run.request.method).toBe('POST');
+    expect(run.request.body).toEqual({});
+    return run;
+  }
+
   function loadDetailData(id: string) {
     const posts = postsRequest(id);
     posts.flush([]);
@@ -140,6 +148,7 @@ describe('AdminAppComponent', () => {
     const { fixture, http, page, button } = await openBbsDetail(stores);
     button.click();
     http.expectOne('/batch-api/analyze-bbs').flush({ html: '' });
+    visitorsRequest().flush(null);
     http.expectOne(happingBarsUrl).flush(stores);
     postsRequest().flush([
       {
@@ -330,7 +339,7 @@ describe('AdminAppComponent', () => {
     expect(labels()).toEqual(['解析：未設定', '解析：未設定']);
     show.click();
     postsRequest().flush(
-      ['AUTO_AI', 'MANUAL', 'ERROR', null].map((analysisStatus, id) => ({
+      ['AUTO_AI', 'MANUAL', 'ERROR', null, 'AUTO_RULE'].map((analysisStatus, id) => ({
         ...posts[0],
         id: String(id),
         analysisStatus,
@@ -338,7 +347,7 @@ describe('AdminAppComponent', () => {
       })),
     );
     fixture.detectChanges();
-    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定']);
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定', '解析：自動']);
 
     const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
     saveButtons[3].click();
@@ -349,7 +358,7 @@ describe('AdminAppComponent', () => {
     http.expectOne(url + '/3/visits').flush(null, { status: 204, statusText: 'No Content' });
     visitSummaryRequest().flush(visits[0]);
     fixture.detectChanges();
-    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動']);
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動', '解析：自動']);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
@@ -595,6 +604,7 @@ describe('AdminAppComponent', () => {
     http.expectNone(req => req.url.endsWith('/posts'));
     button.click();
     http.expectOne('/batch-api/analyze-bbs').flush(null);
+    visitorsRequest().flush(null);
     const reloaded = postsRequest();
     expect(reloaded.request.params.get('dateType')).toBe('POSTED');
     reloaded.flush([]);
@@ -671,6 +681,7 @@ describe('AdminAppComponent', () => {
     const run = http.expectOne('/batch-api/analyze-bbs');
     expect(run.request.body.targetDate).toBe(`${initialDate.slice(0, 8)}0${day}`);
     run.flush(null);
+    visitorsRequest().flush(null);
     const posts = postsRequest();
     expect(posts.request.params.get('date')).toBe(initialDate);
     posts.flush([]);
@@ -703,6 +714,7 @@ describe('AdminAppComponent', () => {
     const run = http.expectOne('/batch-api/analyze-bbs');
     expect(run.request.body).toEqual({ storeId: 'store-a', skipRecentSuccess: true, untilSavedPost: true });
     run.flush(null);
+    visitorsRequest().flush(null);
     postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
@@ -720,6 +732,7 @@ describe('AdminAppComponent', () => {
       targetDate: initialSearch.get('date'),
     });
     dateRun.flush(null);
+    visitorsRequest().flush(null);
     postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush(stores);
     fixture.detectChanges();
@@ -750,6 +763,7 @@ describe('AdminAppComponent', () => {
     const run = http.expectOne('/batch-api/analyze-bbs');
     expect(run.request.body.targetDate).toBe(initialSearch.get('date'));
     run.flush({ html: '' });
+    visitorsRequest().flush(null);
     postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts: true }]);
     fixture.detectChanges();
@@ -793,6 +807,7 @@ describe('AdminAppComponent', () => {
 
     button.click();
     http.expectOne('/batch-api/analyze-bbs').flush(null);
+    visitorsRequest().flush(null);
     const reloaded = postsRequest();
     expect(reloaded.request.params.get('date')).toBe(request.request.params.get('date'));
     reloaded.flush([]);
@@ -888,6 +903,7 @@ describe('AdminAppComponent', () => {
       const run = http.expectOne('/batch-api/analyze-bbs');
       if (skipped) run.flush(null, { status: 204, statusText: 'No Content' });
       else run.flush({ html });
+      visitorsRequest().flush(null);
       postsRequest().flush([]);
       http.expectOne(happingBarsUrl).flush(stores);
       fixture.detectChanges();
@@ -906,6 +922,26 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     loadDetailData('store-b');
     await expectEmptyHtml(page);
+  });
+
+  it.each([
+    [200, '人数解析に失敗しました'],
+    [204, '人数解析に失敗しました'],
+    [422, 'BBS解析と人数解析に失敗しました'],
+  ])('人数解析の失敗をトーストで知らせ、一覧は再取得する（BBS解析の応答: %i）', async (status, message) => {
+    const stores = [{ id: 'store-a', name: '店舗A' }];
+    const { fixture, http, button } = await openBbsDetail(stores);
+    const toasts = spyOnToasts();
+    button.click();
+    const body = status === 200 ? { html: '' } : null;
+    http.expectOne('/batch-api/analyze-bbs').flush(body, { status, statusText: 'Status' });
+    visitorsRequest().flush(null, { status: 422, statusText: 'Unprocessable Content' });
+    fixture.detectChanges();
+    const step = document.querySelector(`${bbsProgressDialog} app-analysis-step:last-child`);
+    expect(step?.textContent?.trim()).toBe('人数解析失敗');
+    postsRequest().flush([]);
+    http.expectOne(happingBarsUrl).flush(stores);
+    expect(toasts()).toEqual([[message, 'error-toast']]);
   });
 
   async function saveAuthor() {
@@ -932,6 +968,7 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(refresh.cancelled).toBe(true);
     http.expectOne('/batch-api/analyze-bbs').flush({ html: '<p>更新</p>' });
+    visitorsRequest().flush(null);
     postsRequest().flush([]);
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A' }]);
     fixture.detectChanges();
@@ -1023,10 +1060,18 @@ describe('AdminAppComponent', () => {
       button.click();
       fixture.detectChanges();
       const dialog = document.querySelector(bbsProgressDialog);
-      expect(dialog?.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('BBS解析の進行状況');
-      const progressLabel = dialog?.querySelector('[role="progressbar"] + #bbs-analysis-progress-label');
-      expect(progressLabel?.querySelector('.analysis-progress-store')?.textContent).toBe(store.name);
-      expect(progressLabel?.lastElementChild?.textContent).toBe('BBS解析中');
+      const steps = () =>
+        Array.from(dialog!.querySelectorAll('app-analysis-step'), step => [
+          step.getAttribute('data-state'),
+          step.textContent?.trim(),
+          step.querySelector('[role="progressbar"]')?.getAttribute('aria-label') ?? null,
+          !!step.querySelector('path'),
+        ]);
+      expect(dialog?.querySelector('#bbs-analysis-progress-label')?.textContent).toBe(store.name);
+      expect(steps()).toEqual([
+        ['running', 'BBS解析中', 'BBS解析の進行状況', false],
+        ['pending', '人数解析', null, false],
+      ]);
       const backdrop = document.querySelector<HTMLElement>('.cdk-overlay-dark-backdrop');
       expect(backdrop).not.toBeNull();
       backdrop?.click();
@@ -1050,6 +1095,17 @@ describe('AdminAppComponent', () => {
           statusText: responseStatus === 204 ? 'No Content' : 'Unprocessable Content',
         });
       }
+      http.expectNone(req => req.url.endsWith('/posts'));
+      fixture.detectChanges();
+      const bbsStep = {
+        200: ['done', 'BBS解析完了', null, true],
+        204: ['skipped', 'BBS解析スキップ', null, true],
+        422: ['failed', 'BBS解析失敗', null, true],
+      }[responseStatus];
+      expect(steps()).toEqual([bbsStep, ['running', '人数解析中', '人数解析の進行状況', false]]);
+      visitorsRequest().flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(steps()).toEqual([bbsStep, ['done', '人数解析完了', null, true]]);
       postsRequest().flush([]);
       const refresh = http.expectOne({ method: 'GET', url: happingBarsUrl });
       expect(document.querySelector(bbsProgressDialog)).toBe(dialog);
@@ -1121,7 +1177,7 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('app-visit-summary dd')?.textContent).toBe('0人');
   });
 
-  it('closes the BBS progress dialog when switching stores during analysis', async () => {
+  it.each(['BBS解析', '人数解析'])('closes the BBS progress dialog when switching stores during %s', async step => {
     const stores = [
       { id: 'store-a', name: '店舗A' },
       { id: 'store-b', name: '店舗B' },
@@ -1130,7 +1186,9 @@ describe('AdminAppComponent', () => {
     const { fixture, router, http, page, button } = await openBbsDetail(stores);
     button.click();
     fixture.detectChanges();
-    const run = http.expectOne('/batch-api/analyze-bbs');
+    const bbsRun = http.expectOne('/batch-api/analyze-bbs');
+    if (step === '人数解析') bbsRun.flush(null);
+    const run = step === '人数解析' ? visitorsRequest() : bbsRun;
     expect(document.querySelector(bbsProgressDialog)).not.toBeNull();
 
     await router.navigateByUrl('/stores/store-b/bbs-analysis');

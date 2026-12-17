@@ -24,6 +24,7 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
+  type Observable,
   Subject,
   catchError,
   combineLatest,
@@ -42,6 +43,7 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
+import { AnalysisStepComponent, type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
@@ -57,6 +59,14 @@ interface AnalysisResult {
 }
 
 const initialAnalysis: AnalysisResult = { runFailed: false, skipped: false, html: '' };
+
+interface AnalysisProgress {
+  bbs: AnalysisStepState;
+  visitors: AnalysisStepState;
+}
+
+// 最後のチェックのアニメーションが見えるよう、完了後もダイアログを少しの間残す。
+const progressCloseDelay = 700;
 
 type AnalysisRange = 'DATE' | 'POST_NO';
 
@@ -97,6 +107,7 @@ const loading: StoreBbsDetail = {
   selector: 'app-store-bbs-detail',
   imports: [
     AnalysisStatusComponent,
+    AnalysisStepComponent,
     AsyncPipe,
     BbsHtmlViewerComponent,
     DatePipe,
@@ -121,7 +132,7 @@ const loading: StoreBbsDetail = {
 })
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
-  protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
+  protected readonly postAnalysisLabels = { AUTO_AI: 'AI', AUTO_RULE: '自動', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = analysisStatusLabels;
   /** 画面で選んだ解析範囲。未選択なら、保存済みの投稿の有無に応じた初期値を使う。 */
   protected readonly selectedRange = signal<AnalysisRange | null>(null);
@@ -130,6 +141,7 @@ export class StoreBbsDetailComponent {
   protected readonly dateType = signal<BbsPostDateType>('POSTED');
   protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
   protected readonly running = signal(false);
+  protected readonly progress = signal<AnalysisProgress>({ bbs: 'pending', visitors: 'pending' });
   protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
   private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
@@ -309,6 +321,8 @@ export class StoreBbsDetailComponent {
   }
 
   private executeAnalysis(storeId: string | null, { storeName, skipRecentSuccess, range }: AnalyzeAction) {
+    this.progress.set({ bbs: 'running', visitors: 'pending' });
+    let completed = false;
     const dialogRef = this.dialog.open(this.progressDialog(), {
       ariaLabelledBy: 'bbs-analysis-progress-label',
       data: storeName,
@@ -337,18 +351,43 @@ export class StoreBbsDetailComponent {
             html: typeof error.error?.html === 'string' ? error.error.html : '',
           }),
         ),
-        tap(() => this.reloadPosts.next()),
-        switchMap(result => this.loadStore(storeId, result)),
-        tap(({ runFailed, skipped }) => {
-          if (runFailed) this.toast.failure('BBS解析');
-          else if (skipped) this.toast.skipped('BBS解析');
-          else this.toast.success('BBS解析');
+        // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
+        switchMap(result => {
+          const bbs = result.runFailed ? 'failed' : result.skipped ? 'skipped' : 'done';
+          this.progress.set({ bbs, visitors: 'running' });
+          return this.analyzeVisitors().pipe(
+            tap(visitors => {
+              this.progress.set({ bbs, visitors });
+              this.reloadPosts.next();
+            }),
+            switchMap(() => this.loadStore(storeId, result)),
+          );
+        }),
+        tap(() => {
+          completed = true;
+          this.notifyResult(this.progress());
         }),
         finalize(() => {
           this.running.set(false);
-          dialogRef.close();
+          if (completed) setTimeout(() => dialogRef.close(), progressCloseDelay);
+          else dialogRef.close();
         }),
       );
+  }
+
+  private notifyResult({ bbs, visitors }: AnalysisProgress): void {
+    if (bbs === 'failed') this.toast.failure(visitors === 'failed' ? 'BBS解析と人数解析' : 'BBS解析');
+    else if (visitors === 'failed') this.toast.failure('人数解析');
+    else if (bbs === 'skipped') this.toast.skipped('BBS解析');
+    else this.toast.success('BBS解析');
+  }
+
+  /** 店舗を区別せず、未解析の全投稿の人数を数える。 */
+  private analyzeVisitors(): Observable<'done' | 'failed'> {
+    return this.http.post<void>('/batch-api/analyze-visitors', {}, { timeout: 35_000 }).pipe(
+      map(() => 'done' as const),
+      catchError(() => of('failed' as const)),
+    );
   }
 
   private loadStore(storeId: string | null, analysisResult: AnalysisResult) {

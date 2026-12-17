@@ -279,7 +279,7 @@ class AdminApiTest {
         val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
             .andExpect(status().isOk).andReturn().response
         val posts = JsonPath.parse(response.contentAsString).read<List<Map<String, Any?>>>("$")
-        assertEquals(listOf(null, "MANUAL", "AUTO_AI", "ERROR"), posts.map { it["analysisStatus"] })
+        assertEquals(listOf(null, "AUTO_RULE", "MANUAL", "AUTO_AI", "ERROR"), posts.map { it["analysisStatus"] })
     }
 
     @Test
@@ -432,7 +432,7 @@ class AdminApiTest {
                     VALUES ('$postId', 1, '投稿者', '', '', '$storeId')
                 """.trimIndent(), null)
                 fun update(value: String) = "UPDATE single_bbs_info SET analysis_status = $value WHERE bbs_id = '$postId'"
-                for (status in listOf("ERROR", "AUTO_AI", "MANUAL")) {
+                for (status in listOf("ERROR", "AUTO_AI", "MANUAL", "AUTO_RULE")) {
                     checkStatus(update("'$status'"), status)
                 }
                 checkStatus(update("NULL"), null)

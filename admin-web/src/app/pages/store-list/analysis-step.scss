@@ -1,0 +1,65 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  white-space: nowrap;
+}
+
+:host([data-state='pending']) {
+  color: var(--color-text-subtle);
+  font-weight: 400;
+}
+
+mat-spinner,
+svg {
+  flex: none;
+}
+
+svg {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+circle {
+  fill: #16a34a;
+  stroke: none;
+}
+
+path {
+  stroke-dasharray: 1;
+}
+
+:host([data-state='pending']) circle {
+  fill: none;
+  stroke: var(--color-line-strong);
+}
+
+:host([data-state='failed']) circle {
+  fill: var(--color-danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :host(:not([data-state='pending'])) circle {
+    transform-origin: center;
+    animation: step-pop 200ms ease-out;
+  }
+
+  path {
+    animation: step-draw 300ms 150ms ease-out backwards;
+  }
+}
+
+@keyframes step-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+@keyframes step-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

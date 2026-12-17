@@ -560,7 +560,7 @@ components:
         analysisStatus:
           type: string
           nullable: true
-          enum: [ERROR, AUTO_AI, MANUAL]
+          enum: [ERROR, AUTO_AI, MANUAL, AUTO_RULE]
           description: How the visits were determined, null if not set
     HappingBarInfo:
       type: object

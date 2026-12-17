@@ -15,7 +15,7 @@ interface Database {
     author_name: string;
   };
   single_bbs_info: {
-    analysis_status: 'ERROR' | 'AUTO_AI' | 'MANUAL' | null;
+    analysis_status: 'ERROR' | 'AUTO_AI' | 'MANUAL' | 'AUTO_RULE' | null;
     bbs_id: string;
     bar_id: string;
     bbs_internal_no: string;
@@ -25,6 +25,13 @@ interface Database {
     author_type: BbsPost['authorType'];
     posted_at: Date | null;
     created_at: Date;
+  };
+  bbs_visit_info: {
+    bbs_id: string;
+    visit_date: string;
+    male_count: number;
+    female_count: number;
+    unknown_gender_count: number;
   };
   bbs_analytics_result: {
     id: string;

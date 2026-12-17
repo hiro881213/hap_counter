@@ -120,3 +120,37 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
     },
   ]);
 });
+
+test('人数解析APIは店舗の指定なしで全投稿の解析を実行し、失敗を 422 で返す', async t => {
+  let calls = 0;
+  let failure: Error | undefined = undefined;
+  const logged = t.mock.method(console, 'error', () => {});
+  const server = createServer((request, response) =>
+    handleBatchRequest(
+      request,
+      response,
+      async () => assert.fail('URLにはアクセスしない'),
+      async () => assert.fail('BBS解析は実行しない'),
+      async () => {
+        calls++;
+        if (failure) throw failure;
+      },
+    ),
+  );
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise<void>((resolve, reject) => server.close(error => (error ? reject(error) : resolve()))));
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const endpoint = `http://127.0.0.1:${address.port}/batch-api/analyze-visitors`;
+  const run = () => fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+
+  assert.equal((await fetch(endpoint)).status, 405);
+  assert.equal((await fetch(endpoint, { method: 'POST' })).status, 415);
+  assert.equal(calls, 0);
+  assert.equal((await run()).status, 204);
+  assert.equal(calls, 1);
+  failure = new Error('DBエラー');
+  assert.equal((await run()).status, 422);
+  assert.equal(logged.mock.callCount(), 1);
+});
