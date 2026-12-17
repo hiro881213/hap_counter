@@ -16,10 +16,6 @@
   inline-size: 11rem;
 }
 
-.store-row {
-  cursor: pointer;
-}
-
 .store-detail-link {
   display: block;
   color: var(--color-text);
@@ -43,10 +39,6 @@
 }
 
 .store-analysis-time {
-  display: block;
-  margin-block-start: 0.25rem;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

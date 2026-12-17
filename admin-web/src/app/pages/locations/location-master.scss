@@ -11,10 +11,6 @@
   inline-size: 8rem;
 }
 
-tbody tr {
-  cursor: pointer;
-}
-
 // 下位の分類ほど字下げする。展開ボタンがない場所も、同じ分類どうしで名前の位置をそろえる。
 .location-heading {
   --level: 0;
@@ -67,11 +63,11 @@ tbody tr {
 }
 
 .location-toggle {
-  inline-size: var(--toggle-size);
   position: absolute;
   inset-inline-start: calc(var(--level) * var(--level-indent));
   display: grid;
   place-items: center;
+  inline-size: var(--toggle-size);
   block-size: var(--toggle-size);
   padding: 0;
   border: 1px solid var(--color-line);

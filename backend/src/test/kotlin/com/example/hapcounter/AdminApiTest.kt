@@ -125,6 +125,25 @@ class AdminApiTest {
     }
 
     @Test
+    fun `requests recover after PostgreSQL closes an idle pooled connection`() {
+        createStore("店舗")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeQuery(
+                    "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity " +
+                        "WHERE datname = current_database() AND pid <> pg_backend_pid()",
+                ).use {
+                    assertTrue(it.next())
+                    assertTrue(it.getInt(1) >= 1)
+                }
+            }
+        }
+        // HikariCP は直前に使った接続の確認を省くため、待機中とみなされるまで待つ。
+        Thread.sleep(600)
+        mvc.perform(get(stores)).andExpect(status().isOk)
+    }
+
+    @Test
     fun `posts are filtered by store and Japan business day starting at 5am and ordered newest first`() {
         val id = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val other = UUID.fromString(createStore("店舗B").read<String>("$.id"))

@@ -40,7 +40,7 @@
           <td class="list-heading-cell">
             <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
             @if (bar.identifier) {
-              <span class="list-identifier">{{ bar.identifier }}</span>
+              <span class="list-subtext">{{ bar.identifier }}</span>
             }
           </td>
           <td class="store-place" data-label="場所">
@@ -62,7 +62,7 @@
           <td class="store-analysis" data-label="直近のBBS解析">
             <app-analysis-status [status]="status" />
             @if (status !== 'PENDING' && bar.bbsAnalyticsLastExecutedAt; as executedAt) {
-              <time class="store-analysis-time" [attr.datetime]="executedAt">{{
+              <time class="list-subtext store-analysis-time" [attr.datetime]="executedAt">{{
                 executedAt | date:'yy/MM/dd HH:mm:ss':'+0900'
               }}</time>
             }

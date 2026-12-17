@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
 import { getDatabase, closeDatabase } from './database.ts';
@@ -189,6 +190,14 @@ test(
           (await history()).rows.map(row => row.result_status),
           ['SUCCESS'],
         );
+      });
+      await t.test('待機中の接続をDB側で切断されても、次の取得では新しい接続を使う', async t => {
+        const logged = t.mock.method(console, 'error', () => {});
+        await client.query(
+          'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()',
+        );
+        while (!logged.mock.callCount()) await setTimeout(10);
+        assert.equal((await findAnalysisStore(storeId))?.id, storeId);
       });
       await t.test('プールを閉じた後も新しい接続で履歴を取得できる', async () => {
         await closeDatabase();

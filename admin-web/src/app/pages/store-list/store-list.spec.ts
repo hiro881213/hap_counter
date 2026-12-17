@@ -85,7 +85,7 @@ describe('StoreListComponent', () => {
     expect(
       Array.from(page.querySelectorAll('.list-heading-cell'), cell => [
         cell.querySelector('a')?.textContent,
-        cell.querySelector('.list-identifier')?.textContent,
+        cell.querySelector('.list-subtext')?.textContent,
       ]),
     ).toEqual([
       ['確認店舗', 'RED_DRAGON'],

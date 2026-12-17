@@ -37,7 +37,7 @@ describe('LocationMasterComponent', () => {
     const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), cell => cell.textContent?.trim());
     const places = () =>
       Array.from(page.querySelectorAll('tbody tr'), row =>
-        ['.location-name', '.list-identifier', '.location-level'].map(part => row.querySelector(part)?.textContent),
+        ['.location-name', '.list-subtext', '.location-level'].map(part => row.querySelector(part)?.textContent),
       );
 
     expect(counts()).toEqual(['3']);
