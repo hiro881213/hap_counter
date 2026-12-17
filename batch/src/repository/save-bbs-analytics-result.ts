@@ -2,17 +2,21 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { Compilable } from 'kysely';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
+import type { Store } from '../model/store.ts';
 import { executeTransaction, getDatabase } from './database.ts';
 
 export async function saveBbsAnalyticsResult(
   storeId: string,
   status: BbsAnalyticsResultStatus,
-  identifier: string,
+  identifier: Store['identifier'],
 ): Promise<void> {
   const db = getDatabase();
   const resultId = randomUUID();
   const executedAt = sql<Date>`statement_timestamp()`;
-  const targetStore = db.selectFrom('happing_bar_info').where('id', '=', storeId).where('identifier', '=', identifier);
+  const targetStore = db
+    .selectFrom('happing_bar_info')
+    .where('id', '=', storeId)
+    .where('identifier', 'is not distinct from', identifier ?? null);
 
   const queries: Compilable[] = [
     db.selectNoFrom(sql`set_config('statement_timeout', '10s', true)`.as('timeout')),

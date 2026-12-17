@@ -91,7 +91,7 @@ async function readHtml(response: IncomingMessage): Promise<string> {
   }
 }
 
-async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) {
+async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean, json?: string) {
   if (!isHttpUrl(url) || url.port) {
     throw new Error('公開 HTTP(S) URL を指定してください。');
   }
@@ -108,7 +108,11 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
   return new Promise<{ status: number; location?: string; html?: string }>((resolve, reject) => {
     const options: RequestOptions & { autoSelectFamily: boolean } = {
       agent: agents[protocol],
-      headers: { 'User-Agent': 'hap-counter-bbs-check/1.0' },
+      method: json === undefined ? 'GET' : 'POST',
+      headers: {
+        'User-Agent': 'hap-counter-bbs-check/1.0',
+        ...(json !== undefined && { 'Content-Type': 'application/json' }),
+      },
       signal,
       autoSelectFamily: true,
       // 接続にも検証済みのアドレスを使用し、DNS の再解決を避ける。
@@ -132,17 +136,17 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean) 
       }
     });
     outgoing.once('error', reject);
-    outgoing.end();
+    outgoing.end(json);
   });
 }
 
 export async function fetchPublicUrl(
   initialUrl: URL,
-  { signal, includeHtml = false }: { signal: AbortSignal; includeHtml?: boolean },
+  { signal, includeHtml = false, json }: { signal: AbortSignal; includeHtml?: boolean; json?: string },
 ): Promise<{ status: number; html?: string }> {
   let url = initialUrl;
   for (let redirects = 0; redirects <= 5; redirects++) {
-    const { status, location, html } = await requestPage(url, signal, includeHtml);
+    const { status, location, html } = await requestPage(url, signal, includeHtml, json);
     if (!location) {
       return html === undefined ? { status } : { status, html };
     }

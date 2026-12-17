@@ -237,7 +237,7 @@ export class StoreBbsDetailComponent {
   protected deletePost(storeId: string, post: EditablePost, detail: StoreBbsDetail | null): void {
     confirmDelete(this.dialog, {
       title: '投稿を削除',
-      name: `No.${post.internalNo} ${post.authorName} ／ ${post.title}`,
+      name: [`No.${post.internalNo} ${post.authorName}`, post.title].filter(Boolean).join(' ／ '),
       description: 'この投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
     })
       .pipe(
@@ -341,7 +341,8 @@ export class StoreBbsDetailComponent {
         switchMap(result => this.loadStore(storeId, result)),
         tap(({ runFailed, skipped }) => {
           if (runFailed) this.toast.failure('BBS解析');
-          else if (!skipped) this.toast.success('BBS解析');
+          else if (skipped) this.toast.skipped('BBS解析');
+          else this.toast.success('BBS解析');
         }),
         finalize(() => {
           this.running.set(false);

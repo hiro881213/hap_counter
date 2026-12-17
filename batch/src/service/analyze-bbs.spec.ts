@@ -109,12 +109,62 @@ test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する'
   assert.equal(accessBbs.mock.callCount(), 0);
 });
 
-test('対象外の識別子・存在しない店舗はアクセスも保存もしない', async t => {
+test('RED_DRAGON_HONTEN_2 は登録済みの投稿Noより新しい投稿を取得して保存し、形式が不正なら失敗を記録する', async t => {
+  const identifier = 'RED_DRAGON_HONTEN_2';
+  const fields = {
+    name: { stringValue: '山田' },
+    comment: { stringValue: '行きます' },
+    timestamp: { timestampValue: '2026-12-17T11:10:50.363Z' },
+  };
+  for (const [json, status, saved] of [
+    [JSON.stringify([{ document: { fields } }]), 'SUCCESS', [['1797505850363']]],
+    ['<!DOCTYPE html>', 'ERROR', []],
+  ] as const) {
+    const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+    const saveResult = t.mock.fn(async () => {});
+    const run = analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier, latestPostNo: '1797505850000' }),
+      accessBbs,
+      savePosts,
+      saveResult,
+      untilSavedPost: true,
+    });
+    if (status === 'SUCCESS') assert.equal(await run, json);
+    else await assert.rejects(run);
+    assert.match(accessBbs.mock.calls[0].arguments[1] ?? '', /GREATER_THAN.*2026-12-17T11:10:50\.000Z/);
+    assert.deepEqual(
+      savePosts.mock.calls.map(c => c.arguments[1].map(({ internalNo }) => internalNo)),
+      saved,
+    );
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, status, identifier]],
+    );
+  }
+});
+
+test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
+  const accessBbs = t.mock.fn(async () => '');
+  for (const [identifier, error] of [
+    ['RED_DRAGON', /対応していない識別子です: RED_DRAGON$/],
+    ['red_dragon_honten', /対応していない識別子/],
+    [null, /識別子が設定されていません/],
+  ] as const) {
+    const saveResult = t.mock.fn(async () => {});
+    const findStore = async () => ({ ...store, identifier });
+    await assert.rejects(analyzeBbs(id, { findStore, accessBbs, saveResult }), error);
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, 'ERROR', identifier]],
+    );
+  }
+  assert.equal(accessBbs.mock.callCount(), 0);
+});
+
+test('存在しない店舗はアクセスも保存もしない', async t => {
   const accessBbs = t.mock.fn(async () => '');
   const saveResult = t.mock.fn(async () => {});
-  for (const identifier of ['RED_DRAGON', 'red_dragon_honten', 'OTHER', null]) {
-    await analyzeBbs(id, { findStore: async () => ({ ...store, identifier }), accessBbs, saveResult });
-  }
   await assert.rejects(analyzeBbs(id, { findStore: async () => undefined, accessBbs, saveResult }), /見つかりません/);
   assert.equal(accessBbs.mock.callCount(), 0);
   assert.equal(saveResult.mock.callCount(), 0);

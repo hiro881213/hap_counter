@@ -268,6 +268,51 @@ test(
         );
         assert.equal((await findAnalysisStore(id))?.latestPostNo, '100');
       });
+      await t.test('RED_DRAGON_HONTEN_2 は投稿日時を投稿Noとして保存し、次の解析で続きから取得する', async t => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url)
+           VALUES ($1, 'Firestore店舗', 'RED_DRAGON_HONTEN_2', 'https://example.org/')`,
+          [id],
+        );
+        const postedAt = '2026-12-17T11:10:50.363Z';
+        const fields = {
+          name: { stringValue: '山田' },
+          gender: { stringValue: 'male' },
+          comment: { stringValue: '行きます' },
+          timestamp: { timestampValue: postedAt },
+        };
+        const staff = { ...fields, gender: { stringValue: 'staff' }, comment: { stringValue: '長'.repeat(301) } };
+        const json = JSON.stringify([{ document: { fields } }, { document: { fields: staff } }]);
+        const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+        for (let run = 0; run < 2; run++) {
+          await analyzeBbs(id, { accessBbs, skipRecentSuccess: false, untilSavedPost: true });
+        }
+        const requests = accessBbs.mock.calls.map(call => call.arguments[1] ?? '');
+        assert.doesNotMatch(requests[0], /GREATER_THAN/);
+        assert.ok(requests[1].includes(postedAt));
+        const { rows } = await client.query(
+          'SELECT bbs_internal_no, author_name, title, content, author_type, posted_at FROM single_bbs_info WHERE bar_id = $1',
+          [id],
+        );
+        assert.deepEqual(rows, [
+          {
+            bbs_internal_no: String(Date.parse(postedAt)),
+            author_name: '山田',
+            title: '',
+            content: '行きます',
+            author_type: 'MAN',
+            posted_at: new Date(postedAt),
+          },
+        ]);
+      });
+      await t.test('識別子が未設定の店舗にも失敗の履歴を残す', async () => {
+        const id = randomUUID();
+        await client.query("INSERT INTO happing_bar_info (id, name) VALUES ($1, '識別子なし')", [id]);
+        await assert.rejects(analyzeBbs(id), /識別子が設定されていません/);
+        const { rows } = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
+        assert.deepEqual(rows, [{ result_status: 'ERROR' }]);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

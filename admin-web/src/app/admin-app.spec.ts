@@ -432,7 +432,7 @@ describe('AdminAppComponent', () => {
       id: 'post-' + key,
       internalNo: String(index + 1),
       authorName: '常連',
-      title: '予定',
+      title: ['', '予定'][index],
       content: '本文',
     }));
     postsRequest().flush(posts);
@@ -443,6 +443,8 @@ describe('AdminAppComponent', () => {
       await fixture.whenStable();
       const dialog = document.querySelector('app-delete-confirmation-dialog')!;
       expect(dialog.textContent).toContain(`No.${number} 常連`);
+      // タイトルのない投稿では、区切りを表示しない。
+      expect(dialog.textContent.includes('／')).toBe(number === 2);
       expect(dialog.textContent).toContain('来店情報も削除');
       http.expectNone(req => req.method === 'DELETE');
       const buttons = Array.from(dialog.querySelectorAll('button'));
@@ -875,9 +877,10 @@ describe('AdminAppComponent', () => {
     return { fixture, router, http, page, button, initialSearch };
   }
 
-  it('スキップ時は再取得方法を案内し、同じ店舗で取得済みのJSONを維持する', async () => {
+  it('スキップ時はトーストだけで知らせ、同じ店舗で取得済みのJSONを維持する', async () => {
     const stores = [{ id: 'store-a', name: '店舗A' }];
     const { fixture, http, page, button, router } = await openBbsDetail(stores);
+    const toasts = spyOnToasts();
     const html = '{"posts":[{"message":"取得済み"}]}';
     for (const skipped of [true, false, true]) {
       button.click();
@@ -889,12 +892,13 @@ describe('AdminAppComponent', () => {
       http.expectOne(happingBarsUrl).flush(stores);
       fixture.detectChanges();
       await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
-      const notice = page.querySelector('.analysis-skipped');
-      if (skipped) expect(notice?.textContent).toContain('「3分以内はスキップ」をオフ');
-      else expect(notice).toBeNull();
+      expect(toasts().at(-1)).toEqual(
+        skipped ? ['BBS解析をスキップしました', 'success-toast'] : ['BBS解析に成功しました', 'success-toast'],
+      );
+      expect(page.textContent).not.toContain('スキップしました');
     }
     await expect.poll(() => page.querySelector('.cm-content')?.textContent).toContain('取得済み');
-    expect(page.querySelector('.analysis-skipped')?.textContent).toContain('前回の取得内容');
+    expect(toasts()).toHaveLength(3);
 
     await router.navigateByUrl('/stores/store-b/bbs-analysis');
     fixture.detectChanges();
@@ -902,7 +906,6 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     loadDetailData('store-b');
     await expectEmptyHtml(page);
-    expect(page.querySelector('.analysis-skipped')).toBeNull();
   });
 
   async function saveAuthor() {
@@ -1058,10 +1061,10 @@ describe('AdminAppComponent', () => {
       }
       const toast = {
         200: ['BBS解析に成功しました', 'success-toast'],
-        204: null,
+        204: ['BBS解析をスキップしました', 'success-toast'],
         422: ['BBS解析に失敗しました', 'error-toast'],
       }[responseStatus];
-      expect(toasts()).toEqual(toast ? [toast] : []);
+      expect(toasts()).toEqual([toast]);
       fixture.detectChanges();
       await expect.poll(() => document.querySelector(bbsProgressDialog)).toBeNull();
       expect(button.disabled).toBe(false);

@@ -15,6 +15,10 @@ export class Toast {
     this.open(`${action}に失敗しました`, 'error-toast');
   }
 
+  skipped(action: ToastAction): void {
+    this.open(`${action}をスキップしました`, 'success-toast');
+  }
+
   private open(message: string, panelClass: string): void {
     this.snackBar.open(message, undefined, { duration: 3000, verticalPosition: 'top', panelClass });
   }

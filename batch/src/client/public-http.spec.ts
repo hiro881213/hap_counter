@@ -92,11 +92,17 @@ test('公開URLのリダイレクト先を検証し、HTMLが必要な場合は�
   }
 });
 
-test('続けて取得するページは同じ接続を使い、使い終えた接続は短時間で閉じる', async t => {
+test('続けて取得するページは同じ接続を使い、JSONの指定時だけPOSTで送り、使い終えた接続は短時間で閉じる', async t => {
   const { default: http } = await import('node:http');
   const { once } = await import('node:events');
   const { syncBuiltinESMExports } = await import('node:module');
-  const server = http.createServer((request, response) => response.end(request.url));
+  const received: Array<[string | undefined, string | undefined, string]> = [];
+  const server = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    received.push([request.method, request.headers['content-type'], body]);
+    response.end(request.url);
+  });
   const closed: Array<Promise<unknown>> = [];
   server.on('connection', socket => closed.push(once(socket, 'close')));
   server.listen(0, '127.0.0.1');
@@ -112,9 +118,15 @@ test('続けて取得するページは同じ接続を使い、使い終えた�
       const result = await fetchPublicUrl(new URL(path, 'http://8.8.8.8'), {
         signal: AbortSignal.timeout(5000),
         includeHtml: true,
+        json: path === '/3' ? '{"limit":1}' : undefined,
       });
       assert.deepEqual(result, { status: 200, html: path });
     }
+    assert.deepEqual(received, [
+      ['GET', undefined, ''],
+      ['GET', undefined, ''],
+      ['POST', 'application/json', '{"limit":1}'],
+    ]);
     assert.equal(closed.length, 1);
     await closed[0];
   } finally {

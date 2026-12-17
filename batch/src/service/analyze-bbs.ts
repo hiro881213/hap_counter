@@ -33,14 +33,12 @@ export async function analyzeBbs(
   if (!store) throw new Error('指定された店舗IDの店舗が見つかりません。');
   if (skipRecentExecution && store.recentlyExecuted) return;
   const { identifier, id } = store;
-  if (!identifier) return;
   const url = store.hpBbsUrl?.trim() ?? '';
 
   let html: string | undefined;
   let analysisError: Error | undefined;
   try {
     const analyzer = resolveAnalyzer(identifier, url);
-    if (!analyzer) return;
     const range = untilSavedPost ? { latestSavedNo: store.latestPostNo ?? undefined } : { targetDate };
     const pages = await analyzer.fetch(accessBbs, range);
     // 複数ページになるのは JSON の掲示板だけなので、原文のまま配列にまとめる。
