@@ -5,12 +5,14 @@ import java.util.UUID
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.wrapAsExpression
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insertReturning
@@ -22,22 +24,20 @@ import org.springframework.stereotype.Repository
 @Repository
 internal class LocationRepository {
     fun list(): List<Location> {
-        val storeCount = Stores.id.count()
-        val counts = mutableMapOf<List<UUID?>, Long>()
-        Stores.join(Locations, JoinType.INNER, Stores.locationId, Locations.id)
-            .select(Locations.majorId, Locations.middleId, Locations.id, storeCount)
-            .where { Locations.minorId.isNotNull() }
-            .groupBy(Locations.majorId, Locations.middleId, Locations.id)
-            .forEach { row ->
-                val major = row[Locations.majorId]
-                val middle = row[Locations.middleId]
-                val count = row[storeCount]
-                counts[listOf(major, middle, row[Locations.id])] = count
-                counts.merge(listOf(major, middle), count, Long::plus)
-                counts.merge(listOf(major), count, Long::plus)
-            }
+        // 地方・都道府県には、配下の地区に登録された店舗の合計を返す。
+        val district = Locations.alias("district")
+        val storeCount = wrapAsExpression<Long>(
+            Stores.join(district, JoinType.INNER, Stores.locationId, district[Locations.id])
+                .select(Stores.id.count())
+                .where {
+                    district[Locations.minorId].isNotNull() and
+                        (district[Locations.majorId] eq Locations.majorId) and
+                        (Locations.middleId.isNull() or (district[Locations.middleId] eq Locations.middleId)) and
+                        (Locations.minorId.isNull() or (district[Locations.id] eq Locations.id))
+                },
+        ).alias("store_count")
 
-        return Locations.selectAll()
+        return Locations.select(Locations.columns + storeCount)
             .orderBy(
                 Locations.majorId to SortOrder.ASC,
                 Locations.middleId to SortOrder.ASC_NULLS_FIRST,
@@ -45,17 +45,7 @@ internal class LocationRepository {
                 Locations.name to SortOrder.ASC,
                 Locations.identifier to SortOrder.ASC,
             )
-            .map { row ->
-                val location = locationInfo(row)
-                val major = location.majorCategoryId
-                val middle = location.middleCategoryId
-                val path = when {
-                    location.minorCategoryId != null -> listOf(major, middle, location.identifierId)
-                    middle != null -> listOf(major, middle)
-                    else -> listOf(major)
-                }
-                location.copy(storeCount = counts[path] ?: 0L)
-            }
+            .map { locationInfo(it).copy(storeCount = it[storeCount] ?: 0L) }
     }
 
     fun lockDistrict(id: UUID): Boolean =

@@ -1,7 +1,10 @@
 package com.example.hapcounter.config
 
 import com.example.hapcounter.repository.AdminDatabase
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import java.net.URI
+import java.time.Duration
 import javax.sql.DataSource
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.core.Table
@@ -20,7 +23,7 @@ import org.springframework.context.annotation.Configuration
 class NeonDatabaseConfiguration {
     @Bean
     fun neonDataSource(@Value("\${DATABASE_URL}") databaseUrl: String): DataSource =
-        postgresDataSource(databaseUrl)
+        pooledDataSource(postgresDataSource(databaseUrl))
 
     @Bean
     internal fun adminDatabase(dataSource: DataSource): AdminDatabase = AdminDatabase(dataSource)
@@ -29,7 +32,7 @@ class NeonDatabaseConfiguration {
     fun flyway(@Value("\${DATABASE_URL_UNPOOLED}") databaseUrl: String): Flyway =
         configureFlyway(postgresDataSource(databaseUrl)).load()
 
-    private fun postgresDataSource(databaseUrl: String): DataSource {
+    private fun postgresDataSource(databaseUrl: String): PGSimpleDataSource {
         val uri = try {
             URI(databaseUrl)
         } catch (_: java.net.URISyntaxException) {
@@ -50,6 +53,8 @@ class NeonDatabaseConfiguration {
             sslMode = "verify-full"
             setSslfactory("org.postgresql.ssl.DefaultJavaSSLFactory")
             connectTimeout = 10
+            // Neon のプーラーは接続先を切り替えるため、サーバー側のプリペアドステートメントに依存しない。
+            prepareThreshold = 0
         }
     }
 
@@ -63,3 +68,15 @@ class NeonDatabaseConfiguration {
         LoggerFactory.getLogger(javaClass).info("Neon PostgreSQL connectivity check passed")
     }
 }
+
+// 接続の確立には1秒以上かかるため使い回す。無操作が続いたらすべて閉じ、Neon の自動停止を妨げない。
+internal fun pooledDataSource(dataSource: DataSource): HikariDataSource = HikariDataSource(
+    HikariConfig().apply {
+        this.dataSource = dataSource
+        isAutoCommit = false
+        maximumPoolSize = 5
+        minimumIdle = 0
+        idleTimeout = Duration.ofMinutes(4).toMillis()
+        connectionTimeout = Duration.ofSeconds(10).toMillis()
+    },
+)
