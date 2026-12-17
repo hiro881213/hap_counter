@@ -5,24 +5,24 @@
 
 :host {
   @include mat.progress-bar-overrides((
-    active-indicator-color: var(--list-action-color),
-    track-color: var(--list-track-color),
+    active-indicator-color: var(--color-accent),
+    track-color: var(--color-accent-soft),
   ));
 }
 
 .table-scroll,
 .list-status {
-  border: 1px solid var(--list-line);
+  border: 1px solid var(--color-line);
   border-radius: 1.25rem;
-  background: #fff;
-  box-shadow: 0 10px 28px -14px var(--list-shadow-color);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .table-scroll {
   overflow-x: auto;
 
   &:focus-visible {
-    outline: 2px solid var(--list-action-focus);
+    outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }
 }
@@ -30,13 +30,13 @@
 .list-status {
   margin: 0;
   padding: 1.75rem 1rem;
-  color: var(--list-muted);
+  color: var(--color-text-muted);
   text-align: center;
 }
 
 .list-status-error {
-  color: #761d31;
-  background: #fff8fa;
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
 }
 
 .list-update-error {
@@ -53,10 +53,10 @@
 .list-count {
   padding: 0.125rem 0.625rem;
   border-radius: 999px;
-  background: var(--list-track-color);
-  color: var(--list-heading-color);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
   font-size: var(--font-size-meta);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -74,7 +74,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--list-action-focus, #0369a1);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
@@ -84,18 +84,18 @@
   place-items: center;
   inline-size: 2.75rem;
   block-size: 2.75rem;
-  border: 1px solid var(--list-action-border, #7dd3fc);
+  border: 1px solid var(--color-line);
   border-radius: 50%;
-  background: #fff;
-  color: var(--list-action-color, #0284c7);
+  background: var(--color-surface);
+  color: var(--color-accent);
   cursor: pointer;
 
   &:hover:enabled {
-    background: var(--list-action-hover, #f0f9ff);
+    background: var(--color-accent-soft);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--list-action-focus, #0369a1);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 

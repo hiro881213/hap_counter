@@ -1,26 +1,11 @@
 @use 'row-actions';
 
-:host {
-  --list-heading-color: #761d31;
-  --list-action-border: #e8cbd3;
-  --list-action-color: #9f243c;
-  --list-action-hover: #fff0f2;
-  --list-action-focus: #9f243c;
-  --list-line: #ecdee3;
-  --list-muted: #675763;
-  --list-track-color: #fce5ea;
-  --list-header-background: #f9eef2;
-  --list-row-hover: #faf8f9;
-  --list-ink: #332730;
-  --list-shadow-color: #66223835;
-}
-
 table {
   inline-size: var(--list-table-width);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  color: var(--list-ink);
+  color: var(--color-text);
   font-size: var(--font-size-control);
 }
 
@@ -31,15 +16,15 @@ table {
 th,
 td {
   padding: 0.875rem 1rem;
-  border-block-end: 1px solid var(--list-line);
+  border-block-end: 1px solid var(--color-line);
   text-align: start;
 }
 
 th {
-  background: var(--list-header-background);
-  color: var(--list-heading-color);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
   font-size: var(--font-size-meta);
-  font-weight: 650;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -52,11 +37,11 @@ tbody tr:last-child td {
 }
 
 tbody tr {
-  background: #fff;
+  background: var(--color-surface);
 }
 
 tbody tr:hover {
-  background: var(--list-row-hover);
+  background: var(--color-surface-muted);
 }
 
 .list-row-actions {
@@ -70,7 +55,7 @@ tbody tr:hover {
 }
 
 .list-timestamp {
-  color: var(--list-muted);
+  color: var(--color-text-muted);
   font-size: var(--font-size-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -81,9 +66,9 @@ tbody tr:hover {
   box-sizing: border-box;
   max-inline-size: 100%;
   padding: 0.125rem 0.5rem;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--color-line-strong);
   border-radius: 0.45rem;
   font-size: var(--font-size-caption);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.5;
 }

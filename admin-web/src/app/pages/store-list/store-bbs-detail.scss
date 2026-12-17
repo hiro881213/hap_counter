@@ -1,7 +1,6 @@
 @use '@angular/material' as mat;
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/row-actions';
-@use 'store-actions';
 
 @include admin-page.layout;
 
@@ -23,15 +22,15 @@
 
 main {
   @include mat.button-overrides((
-    filled-container-color: #0369a1,
-    filled-label-text-color: #fff,
+    filled-container-color: var(--color-accent),
+    filled-label-text-color: var(--color-surface),
     filled-container-shape: 0.5rem,
-    filled-label-text-weight: 650,
+    filled-label-text-weight: 600,
   ));
   @include mat.form-field-overrides((
     outlined-container-shape: 0.75rem,
-    outlined-outline-color: #c5d2dc,
-    outlined-label-text-color: #475569,
+    outlined-outline-color: var(--color-line-strong),
+    outlined-label-text-color: var(--color-text-muted),
   ));
 
   display: grid;
@@ -80,10 +79,10 @@ main {
 .post-count {
   padding: 0.125rem 0.625rem;
   border-radius: 999px;
-  background: #e0f2fe;
-  color: #075985;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
   font-size: var(--font-size-meta);
-  font-weight: 650;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -112,13 +111,13 @@ main {
   // 取得年月日の欄を表示しても高さが変わらないようにする。
   min-block-size: 3.75rem;
   padding: 0.4375rem 0.75rem;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--color-line);
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--color-surface);
 
   &.selected {
-    border-color: #0369a1;
-    background: #f0f9ff;
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
   }
 
   mat-radio-button {
@@ -127,7 +126,7 @@ main {
 }
 
 .range-note {
-  color: #64748b;
+  color: var(--color-text-subtle);
   font-size: var(--font-size-caption);
   font-weight: 400;
 }
@@ -172,7 +171,7 @@ main {
 .post-filter,
 .analysis-status {
   border-radius: 0.75rem;
-  background: #f4f7fb;
+  background: var(--color-surface-muted);
 }
 
 .post-list p,
@@ -183,7 +182,7 @@ main {
 .post-list p {
   margin: 1.375rem 0 0;
   padding: 1.5rem 1rem;
-  color: #475569;
+  color: var(--color-text-muted);
   text-align: center;
 }
 
@@ -202,10 +201,10 @@ main {
 .post-list {
   box-sizing: border-box;
   padding: clamp(1.125rem, 2.5vw, 1.75rem);
-  border: 1px solid #e1e7ef;
+  border: 1px solid var(--color-line);
   border-radius: 1rem;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(30 58 95 / 5%);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .store-name {
@@ -220,14 +219,14 @@ h3 {
 
 .store-name,
 h3 {
-  color: var(--list-heading-color, #1e3a5f);
-  font-weight: 700;
+  color: var(--color-text);
+  font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .analysis-status {
-  --analysis-status-text-color: #475569;
+  --analysis-status-text-color: var(--color-text-muted);
   --analysis-status-text-weight: 600;
   --analysis-status-text-line-height: 1.65;
 
@@ -260,18 +259,18 @@ h3 {
   min-inline-size: 0;
   gap: 0.875rem;
   padding-block-start: 0.875rem;
-  border-block-start: 1px solid #dce3eb;
+  border-block-start: 1px solid var(--color-line);
 }
 
 .analysis-timestamp {
-  color: #334155;
+  color: var(--color-text-muted);
   font-size: var(--font-size-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .analysis-timestamp-empty {
-  color: #64748b;
+  color: var(--color-text-subtle);
   text-align: center;
 }
 
@@ -312,20 +311,20 @@ h3 {
   inline-size: 100%;
   padding: 0.75rem;
   resize: vertical;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--color-line-strong);
   border-radius: 0.5rem;
-  color: #334155;
-  background: #f8fafc;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
   font: var(--font-size-meta)/1.65 ui-monospace, monospace;
 
   &:focus-visible {
-    outline: 2px solid #0369a1;
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 }
 
 [role="alert"] {
-  color: #b91c1c;
+  color: var(--color-danger);
 }
 
 .analysis-progress {
@@ -333,7 +332,7 @@ h3 {
   align-items: center;
   gap: 1rem;
   padding: 1.5rem clamp(1rem, 5vw, 2rem);
-  color: #334155;
+  color: var(--color-text-muted);
   font-weight: 600;
 
   mat-spinner {
@@ -359,12 +358,12 @@ h3 {
   place-items: center;
   inline-size: 2rem;
   block-size: 2rem;
-  border: 1px solid #dce3eb;
+  border: 1px solid var(--color-line);
   border-radius: 50%;
-  color: #64748b;
+  color: var(--color-text-subtle);
 
   &:hover {
-    background: #f1f5f9;
+    background: var(--color-surface-muted);
   }
 
   &:focus-visible {
@@ -378,7 +377,7 @@ h3 {
   margin-block-start: 1rem;
   padding: 1.125rem clamp(0.75rem, 3cqi, 1.25rem);
   border-radius: 0.875rem;
-  background: #f0f6f3;
+  background: var(--color-surface-muted);
 
   &:has(> mat-spinner)::after {
     content: '';
@@ -395,8 +394,8 @@ h3 {
     z-index: 2;
     margin: auto;
     border-radius: 50%;
-    background: white;
-    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(30 58 95 / 20%);
+    background: var(--color-surface);
+    box-shadow: 0 0 0 0.5rem white, 0 3px 14px 0.5rem rgb(27 27 34 / 20%);
     pointer-events: none;
   }
 
@@ -416,11 +415,11 @@ h3 {
   & + & {
     margin-block-start: 1.125rem;
     padding-block-start: 1.125rem;
-    border-block-start: 1px solid #d7e5df;
+    border-block-start: 1px solid var(--color-line);
   }
 
   strong {
-    color: #203956;
+    color: var(--color-text);
     font-size: var(--font-size-control);
   }
 }
@@ -465,7 +464,7 @@ h3 {
 
   &:disabled {
     cursor: default;
-    color: #64748b;
+    color: var(--color-text-subtle);
   }
 }
 
@@ -476,9 +475,9 @@ h3 {
   gap: 0.625rem;
   container-type: inline-size;
   padding: 0.75rem;
-  border: 1px solid #d7e5df;
+  border: 1px solid var(--color-line);
   border-radius: 0.875rem;
-  background: #fff;
+  background: var(--color-surface);
 
   > button {
     justify-self: end;
@@ -505,9 +504,9 @@ h3 {
   box-sizing: border-box;
   padding: 0.875rem 1rem;
   border-radius: 0.25rem 0.875rem 0.875rem;
-  background: white;
-  box-shadow: 0 1px 2px rgb(30 58 95 / 10%);
-  color: #172435;
+  background: var(--color-surface);
+  box-shadow: 0 1px 2px rgb(27 27 34 / 10%);
+  color: var(--color-text);
   line-height: 1.75;
 
   &::before {
@@ -523,7 +522,7 @@ h3 {
 
   h4 {
     margin: 0;
-    color: #203956;
+    color: var(--color-text);
 
     &:not(:empty) {
       margin-block-end: 0.25rem;
@@ -541,7 +540,7 @@ h3 {
   flex-wrap: wrap;
   gap: 0.125rem 0.75rem;
   font-size: 0.75rem;
-  color: #536779;
+  color: var(--color-text-muted);
 
   time,
   span {
@@ -558,8 +557,8 @@ h3 {
 .post-analysis {
   padding: 0.0625rem 0.5rem;
   border-radius: 999px;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--color-line);
+  color: var(--color-text-muted);
   font-weight: 600;
 
   &[data-status='AUTO_AI'] {
@@ -574,7 +573,7 @@ h3 {
 
   &[data-status='ERROR'] {
     background: #fee2e2;
-    color: #b91c1c;
+    color: var(--color-danger);
   }
 }
 

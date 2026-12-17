@@ -6,20 +6,12 @@
   gap: 0.375rem;
   padding: 0.3rem 0.5rem;
   border-radius: 999px;
-  background: #fef3c7;
-  color: #854d0e;
+  background: #ececf1;
+  color: var(--color-text-muted);
   font-size: var(--font-size-meta);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
-
-  svg {
-    color: var(--analysis-icon-color, currentColor);
-  }
-}
-
-:host([data-status='PENDING']) {
-  --analysis-icon-color: #a16207;
 }
 
 :host([data-status='SUCCESS']) {
@@ -29,7 +21,7 @@
 
 :host([data-status='ERROR']) {
   background: #fee2e2;
-  color: #b91c1c;
+  color: var(--color-danger);
 }
 
 :host(:focus-visible) {

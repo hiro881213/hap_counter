@@ -1,15 +1,14 @@
 @use '@angular/material' as mat;
 
 :host {
-  --editor-accent: #9f243c;
-  --editor-accent-soft: #fff0f2;
-  --editor-heading: #761d31;
-  --editor-label: #82384a;
-  --editor-label-disabled: #946f79;
-  --editor-border: #e8dce1;
-  --editor-outline: #aa979f;
-  --editor-tint: #fce5ea;
-  --editor-surface: #fff9fa;
+  --editor-accent: var(--color-accent);
+  --editor-accent-soft: var(--color-accent-soft);
+  --editor-heading: var(--color-text);
+  --editor-label: var(--color-text-muted);
+  --editor-label-disabled: var(--color-text-subtle);
+  --editor-border: var(--color-line);
+  --editor-outline: #8b8b98;
+  --editor-surface: var(--color-surface-muted);
   --editor-gutter: clamp(1rem, 5vw, 1.75rem);
 
   @include mat.theme-overrides((
@@ -31,11 +30,11 @@
   flex-shrink: 0;
   margin: 0;
   padding: 1.5rem var(--editor-gutter) 1.25rem;
-  background: radial-gradient(ellipse at top right, var(--editor-tint), transparent 75%), var(--editor-surface);
+  background: var(--editor-surface);
   border-block-end: 1px solid var(--editor-border);
   color: var(--editor-heading);
   font-size: var(--font-size-section-title);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.35;
 
   &::before {
