@@ -268,6 +268,13 @@ test(
         );
         assert.equal((await findAnalysisStore(id))?.latestPostNo, '100');
       });
+      await t.test('識別子が未設定の店舗にも失敗の履歴を残す', async () => {
+        const id = randomUUID();
+        await client.query("INSERT INTO happing_bar_info (id, name) VALUES ($1, '識別子なし')", [id]);
+        await assert.rejects(analyzeBbs(id), /識別子が設定されていません/);
+        const { rows } = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [id]);
+        assert.deepEqual(rows, [{ result_status: 'ERROR' }]);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

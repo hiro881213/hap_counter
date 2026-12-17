@@ -36,9 +36,10 @@ const analyzers = new Map<string, BbsAnalyzer>([
   ],
 ]);
 
-export function resolveAnalyzer(identifier: string, url: string) {
+export function resolveAnalyzer(identifier: string | null | undefined, url: string) {
+  if (!identifier) throw new Error('店舗の識別子が設定されていません。');
   const analyzer = analyzers.get(identifier);
-  if (!analyzer) return;
+  if (!analyzer) throw new Error(`解析に対応していない識別子です: ${identifier}`);
   if (!url) throw new Error('店舗の掲示板URLが設定されていません。');
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');

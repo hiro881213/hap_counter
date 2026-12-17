@@ -7,12 +7,15 @@ import { executeTransaction, getDatabase } from './database.ts';
 export async function saveBbsAnalyticsResult(
   storeId: string,
   status: BbsAnalyticsResultStatus,
-  identifier: string,
+  identifier: string | null | undefined,
 ): Promise<void> {
   const db = getDatabase();
   const resultId = randomUUID();
   const executedAt = sql<Date>`statement_timestamp()`;
-  const targetStore = db.selectFrom('happing_bar_info').where('id', '=', storeId).where('identifier', '=', identifier);
+  const targetStore = db
+    .selectFrom('happing_bar_info')
+    .where('id', '=', storeId)
+    .where('identifier', 'is not distinct from', identifier ?? null);
 
   const queries: Compilable[] = [
     db.selectNoFrom(sql`set_config('statement_timeout', '10s', true)`.as('timeout')),

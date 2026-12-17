@@ -109,12 +109,27 @@ test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する'
   assert.equal(accessBbs.mock.callCount(), 0);
 });
 
-test('対象外の識別子・存在しない店舗はアクセスも保存もしない', async t => {
+test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
+  const accessBbs = t.mock.fn(async () => '');
+  for (const [identifier, error] of [
+    ['RED_DRAGON', /対応していない識別子です: RED_DRAGON$/],
+    ['red_dragon_honten', /対応していない識別子/],
+    [null, /識別子が設定されていません/],
+  ] as const) {
+    const saveResult = t.mock.fn(async () => {});
+    const findStore = async () => ({ ...store, identifier });
+    await assert.rejects(analyzeBbs(id, { findStore, accessBbs, saveResult }), error);
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, 'ERROR', identifier]],
+    );
+  }
+  assert.equal(accessBbs.mock.callCount(), 0);
+});
+
+test('存在しない店舗はアクセスも保存もしない', async t => {
   const accessBbs = t.mock.fn(async () => '');
   const saveResult = t.mock.fn(async () => {});
-  for (const identifier of ['RED_DRAGON', 'red_dragon_honten', 'OTHER', null]) {
-    await analyzeBbs(id, { findStore: async () => ({ ...store, identifier }), accessBbs, saveResult });
-  }
   await assert.rejects(analyzeBbs(id, { findStore: async () => undefined, accessBbs, saveResult }), /見つかりません/);
   assert.equal(accessBbs.mock.callCount(), 0);
   assert.equal(saveResult.mock.callCount(), 0);
