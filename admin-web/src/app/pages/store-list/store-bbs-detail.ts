@@ -121,7 +121,7 @@ const loading: StoreBbsDetail = {
 })
 export class StoreBbsDetailComponent {
   protected readonly avatars = postAvatars;
-  protected readonly postAnalysisLabels = { AUTO_AI: 'AI', MANUAL: '手動', ERROR: 'エラー' };
+  protected readonly postAnalysisLabels = { AUTO_AI: 'AI', AUTO_RULE: '自動', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = analysisStatusLabels;
   /** 画面で選んだ解析範囲。未選択なら、保存済みの投稿の有無に応じた初期値を使う。 */
   protected readonly selectedRange = signal<AnalysisRange | null>(null);

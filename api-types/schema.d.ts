@@ -349,7 +349,7 @@ export interface components {
              * @description How the visits were determined, null if not set
              * @enum {string|null}
              */
-            analysisStatus?: "ERROR" | "AUTO_AI" | "MANUAL" | null;
+            analysisStatus?: "ERROR" | "AUTO_AI" | "MANUAL" | "AUTO_RULE" | null;
         };
         HappingBarInfo: {
             /** Format: uuid */

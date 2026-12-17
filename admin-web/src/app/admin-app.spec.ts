@@ -330,7 +330,7 @@ describe('AdminAppComponent', () => {
     expect(labels()).toEqual(['解析：未設定', '解析：未設定']);
     show.click();
     postsRequest().flush(
-      ['AUTO_AI', 'MANUAL', 'ERROR', null].map((analysisStatus, id) => ({
+      ['AUTO_AI', 'MANUAL', 'ERROR', null, 'AUTO_RULE'].map((analysisStatus, id) => ({
         ...posts[0],
         id: String(id),
         analysisStatus,
@@ -338,7 +338,7 @@ describe('AdminAppComponent', () => {
       })),
     );
     fixture.detectChanges();
-    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定']);
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定', '解析：自動']);
 
     const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
     saveButtons[3].click();
@@ -349,7 +349,7 @@ describe('AdminAppComponent', () => {
     http.expectOne(url + '/3/visits').flush(null, { status: 204, statusText: 'No Content' });
     visitSummaryRequest().flush(visits[0]);
     fixture.detectChanges();
-    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動']);
+    expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動', '解析：自動']);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
