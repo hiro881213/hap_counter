@@ -22,3 +22,13 @@
     font-weight: 600;
   }
 }
+
+@mixin count-badge {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

@@ -37,6 +37,7 @@ describe('LocationMasterComponent', () => {
     const counts = () => Array.from(page.querySelectorAll('tbody .store-count'), cell => cell.textContent?.trim());
 
     expect(counts()).toEqual(['3']);
+    expect(page.querySelector('.list-count')).toBeNull();
     expect(page.querySelector('button[aria-label="関東を削除"]')).toBeNull();
     click(page, '関東の下位分類を展開');
     fixture.detectChanges();

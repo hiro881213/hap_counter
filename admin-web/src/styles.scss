@@ -3,7 +3,7 @@
 $site-font: 'Geist Variable', 'Noto Sans JP Variable', system-ui, sans-serif;
 
 html {
-  // 画面全体の配色。操作できる要素にはアクセント色だけを使い、ほかの色は状態や分類を示すときに使う。
+  // 画面全体の配色。操作にはアクセント色、削除や失敗には danger を使い、ほかの色は状態や分類を示すときだけ使う。
   --color-canvas: #f6f6f8;
   --color-surface: #fff;
   --color-surface-muted: #f8f8fa;

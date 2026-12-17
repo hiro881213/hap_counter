@@ -96,6 +96,37 @@ describe('StoreListComponent', () => {
     ).toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);
   });
 
+  it('hides the store count until the list is loaded and when loading fails, and shows it for an empty list', () => {
+    const { page, fixture, http } = mount();
+    const count = () => page.querySelector('.list-count')?.textContent;
+    expect(count()).toBeUndefined();
+
+    http.expectOne(storesUrl).flush(null, { status: 500, statusText: 'Server Error' });
+    http.match(locationsUrl);
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('店舗一覧を取得できませんでした');
+    expect(count()).toBeUndefined();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
+    http.expectOne(storesUrl).flush([]);
+    http.expectOne(locationsUrl).flush([]);
+    fixture.detectChanges();
+    expect(count()).toBe('0件');
+  });
+
+  it('opens the BBS detail when the analysis status in a row is clicked', () => {
+    const { page, fixture, http } = mount();
+    http
+      .expectOne(storesUrl)
+      .flush([{ id: 'store-a', name: '店舗A', createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp }]);
+    http.expectOne(locationsUrl).flush([]);
+    fixture.detectChanges();
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.querySelector<HTMLElement>('app-analysis-status')!.click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(['/stores', 'store-a', 'bbs-analysis']);
+  });
+
   it('shows the latest BBS analysis status and only shows the execution time after an analysis', () => {
     const { page, fixture, http } = mount();
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };

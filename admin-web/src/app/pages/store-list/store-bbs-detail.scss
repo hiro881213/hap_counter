@@ -22,15 +22,11 @@
 
 main {
   @include mat.button-overrides((
-    filled-container-color: var(--color-accent),
-    filled-label-text-color: var(--color-surface),
     filled-container-shape: 0.5rem,
     filled-label-text-weight: 600,
   ));
   @include mat.form-field-overrides((
     outlined-container-shape: 0.75rem,
-    outlined-outline-color: var(--color-line-strong),
-    outlined-label-text-color: var(--color-text-muted),
   ));
 
   display: grid;
@@ -77,13 +73,7 @@ main {
 }
 
 .post-count {
-  padding: 0.125rem 0.625rem;
-  border-radius: 999px;
-  background: var(--color-accent-soft);
-  color: var(--color-accent-strong);
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  @include admin-page.count-badge;
 }
 
 .post-date-type {
