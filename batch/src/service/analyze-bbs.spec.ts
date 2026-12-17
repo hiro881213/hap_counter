@@ -109,6 +109,36 @@ test('HIDE_OUT_TEN はAPIのURLを組み立てる前に店舗URLを検証する'
   assert.equal(accessBbs.mock.callCount(), 0);
 });
 
+test('RED_DRAGON_HONTEN_2 は掲示板URLのHTMLをそのまま返し、投稿は保存しない', async t => {
+  const identifier = 'RED_DRAGON_HONTEN_2';
+  const savePosts = t.mock.fn(async () => {});
+  for (const [html, status] of [
+    ['<!DOCTYPE html>\n<div id="visitList"></div>', 'SUCCESS'],
+    [' \n', 'ERROR'],
+  ] as const) {
+    const accessBbs = t.mock.fn(async () => html);
+    const saveResult = t.mock.fn(async () => {});
+    const run = analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier }),
+      accessBbs,
+      savePosts,
+      saveResult,
+      targetDate: '2026-12-17',
+    });
+    if (status === 'SUCCESS') assert.equal(await run, html);
+    else await assert.rejects(run, /HTMLが空/);
+    assert.deepEqual(
+      accessBbs.mock.calls.map(c => c.arguments),
+      [[hpBbsUrl]],
+    );
+    assert.deepEqual(
+      saveResult.mock.calls.map(c => c.arguments),
+      [[id, status, identifier]],
+    );
+  }
+  assert.equal(savePosts.mock.callCount(), 0);
+});
+
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
   const accessBbs = t.mock.fn(async () => '');
   for (const [identifier, error] of [

@@ -34,6 +34,16 @@ const analyzers = new Map<string, BbsAnalyzer>([
       },
     },
   ],
+  [
+    'RED_DRAGON_HONTEN_2',
+    {
+      // 投稿はページ内のスクリプトが後から読み込むため、HTMLには含まれない。今はHTMLの取得だけを行う。
+      parse(html) {
+        if (!html.trim()) throw new Error('掲示板のHTMLが空です。');
+        return [];
+      },
+    },
+  ],
 ]);
 
 export function resolveAnalyzer(identifier: string | null | undefined, url: string) {
