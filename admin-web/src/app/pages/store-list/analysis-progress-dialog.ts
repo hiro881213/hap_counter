@@ -1,7 +1,5 @@
-import { HttpClient } from '@angular/common/http';
 import { Component, inject, type Signal } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, type MatDialogRef } from '@angular/material/dialog';
-import { catchError, map, of, type Observable } from 'rxjs';
 import { AnalysisStepComponent, type AnalysisStepState } from './analysis-step';
 
 export interface AnalysisProgressStep {
@@ -55,12 +53,4 @@ export function openAnalysisProgress(dialog: MatDialog, data: AnalysisProgressDa
 export function closeAnalysisProgress(dialogRef: MatDialogRef<unknown>, completed: boolean): void {
   if (completed) setTimeout(() => dialogRef.close(), progressCloseDelay);
   else dialogRef.close();
-}
-
-/** 店舗を区別せず、未解析の全投稿の人数を数える。 */
-export function analyzeVisitors(http: HttpClient): Observable<'done' | 'failed'> {
-  return http.post<void>('/batch-api/analyze-visitors', {}, { timeout: 35_000 }).pipe(
-    map(() => 'done' as const),
-    catchError(() => of('failed' as const)),
-  );
 }

@@ -33,7 +33,8 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
-import { analyzeVisitors, closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
+import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
+import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { postAvatars } from './post-avatars';
@@ -316,47 +317,41 @@ export class StoreBbsDetailComponent {
       ]),
     });
     this.running.set(true);
-    const target =
+    const target: BbsAnalysisRange =
       range === 'POST_NO'
         ? { untilSavedPost: true }
         : { targetDate: formatDate(this.analysisDate(), 'yyyy-MM-dd', 'en-US') };
 
-    return this.http
-      .post<{ html: string } | null>(
-        '/batch-api/analyze-bbs',
-        { storeId, skipRecentSuccess, ...target },
-        { timeout: 35_000 },
-      )
-      .pipe(
-        map(response => ({ runFailed: false, skipped: response === null, html: response?.html ?? '' })),
-        catchError(error =>
-          of({
-            runFailed: true,
-            skipped: false,
-            html: typeof error.error?.html === 'string' ? error.error.html : '',
+    return analyzeBbs(this.http, { storeId, skipRecentSuccess, ...target }).pipe(
+      map(response => ({ runFailed: false, skipped: response === null, html: response?.html ?? '' })),
+      catchError(error =>
+        of({
+          runFailed: true,
+          skipped: false,
+          html: typeof error.error?.html === 'string' ? error.error.html : '',
+        }),
+      ),
+      // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
+      switchMap(result => {
+        const bbs = result.runFailed ? 'failed' : result.skipped ? 'skipped' : 'done';
+        this.progress.set({ bbs, visitors: 'running' });
+        return analyzeVisitors(this.http).pipe(
+          tap(visitors => {
+            this.progress.set({ bbs, visitors });
+            this.reloadPosts.next();
           }),
-        ),
-        // BBS解析がスキップ・失敗でも、未解析の投稿が残っていれば人数を数える。
-        switchMap(result => {
-          const bbs = result.runFailed ? 'failed' : result.skipped ? 'skipped' : 'done';
-          this.progress.set({ bbs, visitors: 'running' });
-          return analyzeVisitors(this.http).pipe(
-            tap(visitors => {
-              this.progress.set({ bbs, visitors });
-              this.reloadPosts.next();
-            }),
-            switchMap(() => this.loadStore(storeId, result)),
-          );
-        }),
-        tap(() => {
-          completed = true;
-          this.notifyResult(this.progress());
-        }),
-        finalize(() => {
-          this.running.set(false);
-          closeAnalysisProgress(dialogRef, completed);
-        }),
-      );
+          switchMap(() => this.loadStore(storeId, result)),
+        );
+      }),
+      tap(() => {
+        completed = true;
+        this.notifyResult(this.progress());
+      }),
+      finalize(() => {
+        this.running.set(false);
+        closeAnalysisProgress(dialogRef, completed);
+      }),
+    );
   }
 
   private notifyResult({ bbs, visitors }: AnalysisProgress): void {

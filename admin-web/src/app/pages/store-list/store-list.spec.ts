@@ -335,7 +335,7 @@ describe('StoreListComponent', () => {
     });
   });
 
-  it('keeps the selection of remaining stores after reloading the list', async () => {
+  it('keeps the selection of remaining selectable stores after reloading the list', async () => {
     const { page, fixture, http } = mount();
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
     http.expectOne(storesUrl).flush([
@@ -350,16 +350,17 @@ describe('StoreListComponent', () => {
 
     page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
     http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '店舗A', ...dates, hpBbsUrl: null },
       { id: 'store-b', name: '店舗B', ...dates },
       { id: 'store-c', name: '店舗C', ...dates },
     ]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
 
-    const checked = await Promise.all(
-      (await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody' }))).map(box => box.isChecked()),
-    );
-    expect(checked).toEqual([true, false]);
+    const boxes = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody' }));
+    const checked = await Promise.all(boxes.map(box => box.isChecked()));
+    expect(checked).toEqual([false, true, false]);
+    expect(await boxes[0].isDisabled()).toBe(true);
     const all = await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }));
     expect(await all.isIndeterminate()).toBe(true);
   });

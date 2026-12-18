@@ -15,12 +15,8 @@ import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-butto
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
 import { Toast } from '../../shared/toast';
-import {
-  analyzeVisitors,
-  closeAnalysisProgress,
-  openAnalysisProgress,
-  type AnalysisProgressStep,
-} from './analysis-progress-dialog';
+import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
+import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
 import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
@@ -117,17 +113,12 @@ export class StoreListComponent {
 
     forkJoin(
       stores.map((store, index) =>
-        this.http
-          .post<{ html: string } | null>(
-            '/batch-api/analyze-bbs',
-            { storeId: store.id, skipRecentSuccess: false, untilSavedPost: true },
-            { timeout: 35_000 },
-          )
-          .pipe(
-            map((response): AnalysisStepState => (response === null ? 'skipped' : 'done')),
-            catchError(() => of<AnalysisStepState>('failed')),
-            tap(state => setStep(index, state)),
-          ),
+        // 選んだ店舗は必ず解析するため、直近の成功によるスキップはしない。
+        analyzeBbs(this.http, { storeId: store.id, skipRecentSuccess: false, untilSavedPost: true }).pipe(
+          map((response): AnalysisStepState => (response === null ? 'skipped' : 'done')),
+          catchError(() => of<AnalysisStepState>('failed')),
+          tap(state => setStep(index, state)),
+        ),
       ),
     )
       .pipe(
