@@ -198,7 +198,7 @@ describe('StoreListComponent', () => {
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).isDisabled()).toBe(true);
   });
 
-  it('places the Kansai and Kanto region toggle at the top right with Kansai selected', async () => {
+  it('places the Kansai and Kanto region toggle at the top left next to the title with Kansai selected', async () => {
     const { fixture, page, http } = mount();
     http.expectOne(storesUrl).flush([]);
     http.expectOne(locationsUrl).flush([]);
@@ -207,7 +207,8 @@ describe('StoreListComponent', () => {
     expect(await Promise.all(toggles.map(toggle => toggle.getText()))).toEqual(['関西', '関東']);
     expect(await toggles[0].isChecked()).toBe(true);
     expect(await toggles[1].isChecked()).toBe(false);
-    expect(page.querySelector('.list-actions > .region-toggle')).not.toBeNull();
+    expect(page.querySelector('.list-heading > .region-toggle')).not.toBeNull();
+    expect(page.querySelector('.list-actions .region-toggle')).toBeNull();
   });
 
   it('places the bulk BBS analysis button at the top right and enables it only while stores are selected', async () => {
