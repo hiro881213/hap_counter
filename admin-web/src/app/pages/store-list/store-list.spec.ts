@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
 import { spyOnToasts } from '../../testing/toast';
-import { StoreListComponent } from './store-list';
+import { StoreListComponent, storeRegionStorageKey } from './store-list';
 
 const storesUrl = '/api/admin/happing-bars';
 const locationsUrl = '/api/admin/locations';
@@ -23,7 +23,10 @@ describe('StoreListComponent', () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
   });
 
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    localStorage.removeItem(storeRegionStorageKey);
+  });
 
   function mount() {
     const toasts = spyOnToasts();
@@ -266,6 +269,28 @@ describe('StoreListComponent', () => {
     expect(count()).toBe('2件');
     // 非表示になった関西の店舗は選択から外れ、一括解析の対象にならない。
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isChecked()).toBe(false);
+  });
+
+  it('saves the selected region and selects it first when the list is opened again', async () => {
+    localStorage.setItem(storeRegionStorageKey, '未知の地方');
+    const first = mount();
+    first.http.expectOne(storesUrl).flush([]);
+    first.http.expectOne(locationsUrl).flush([]);
+    const toggles = async (fixture: typeof first.fixture) =>
+      (await TestbedHarnessEnvironment.loader(fixture).getHarness(MatButtonToggleGroupHarness)).getToggles({
+        checked: true,
+      });
+    expect(await (await toggles(first.fixture))[0].getText()).toBe('関西');
+
+    selectRegion(first.page, '関東');
+    expect(localStorage.getItem(storeRegionStorageKey)).toBe('関東');
+    first.fixture.destroy();
+
+    const second = mount();
+    second.http.expectOne(storesUrl).flush([]);
+    second.http.expectOne(locationsUrl).flush([]);
+    expect(await (await toggles(second.fixture))[0].getText()).toBe('関東');
+    expect(second.page.textContent).toContain('登録済みの関東の店舗はありません。');
   });
 
   it('places the bulk BBS analysis button at the top right and enables it only while stores are selected', async () => {

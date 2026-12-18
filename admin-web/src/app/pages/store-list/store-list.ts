@@ -24,7 +24,23 @@ import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } fr
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
 
-type StoreRegion = '関西' | '関東';
+const storeRegions = ['関西', '関東'] as const;
+type StoreRegion = (typeof storeRegions)[number];
+/** 直前に選んだ地方を保存し、次に店舗一覧を開いたときの初期選択にする。 */
+export const storeRegionStorageKey = 'hap-counter.store-list.region';
+
+function isStoreRegion(value: unknown): value is StoreRegion {
+  return storeRegions.some(region => region === value);
+}
+
+function loadStoreRegion(): StoreRegion {
+  try {
+    const saved = localStorage.getItem(storeRegionStorageKey);
+    return isStoreRegion(saved) ? saved : '関西';
+  } catch {
+    return '関西';
+  }
+}
 
 @Component({
   selector: 'app-store-list',
@@ -73,15 +89,15 @@ export class StoreListComponent {
 
   // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
   // 地方が分からない店舗は編集で直せるよう、どちらを選んでも表示する。
-  protected readonly regions = ['関西', '関東'] as const;
-  protected readonly region = signal<StoreRegion>('関西');
+  protected readonly regions = storeRegions;
+  protected readonly region = signal(loadStoreRegion());
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
     if (!records) return records;
     const paths = this.storeLocations()?.districtPaths;
     return records.filter(bar => {
       const storeRegion = bar.locationId ? paths?.get(bar.locationId)?.[0] : undefined;
-      return !this.regions.some(region => region === storeRegion) || storeRegion === this.region();
+      return !isStoreRegion(storeRegion) || storeRegion === this.region();
     });
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
@@ -99,6 +115,15 @@ export class StoreListComponent {
     return count > 0 && this.selectedIds().size === count;
   });
   protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
+
+  protected selectRegion(region: StoreRegion): void {
+    this.region.set(region);
+    try {
+      localStorage.setItem(storeRegionStorageKey, region);
+    } catch {
+      // 保存できないブラウザでも、この画面での切り替えは続ける。
+    }
+  }
 
   protected toggleStore(id: string, checked: boolean): void {
     const ids = new Set(this.selectedIds());

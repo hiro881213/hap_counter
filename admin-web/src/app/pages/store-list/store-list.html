@@ -11,7 +11,7 @@
   (add)="openStoreDialog()"
 >
   <mat-button-toggle-group listHeadingAction class="region-toggle" aria-label="地方" [value]="region()"
-    (change)="region.set($event.value)" hideSingleSelectionIndicator>
+    (change)="selectRegion($event.value)" hideSingleSelectionIndicator>
     @for (name of regions; track name) {
       <mat-button-toggle [value]="name">{{ name }}</mat-button-toggle>
     }
