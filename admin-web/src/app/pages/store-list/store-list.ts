@@ -102,6 +102,12 @@ export class StoreListComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
+  /** 地方は切り替えボタンで分かるため、選択中の地方の店舗は都道府県から表示する。 */
+  protected placePath(locationId: string): readonly string[] | undefined {
+    const path = this.storeLocations()?.districtPaths.get(locationId);
+    return path?.[0] === this.region() ? path.slice(1) : path;
+  }
+
   // BBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
   private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly selectableIds = computed(

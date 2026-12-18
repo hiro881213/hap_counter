@@ -82,7 +82,6 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
     expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
     expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
-      '関東',
       '東京都',
       '新宿',
     ]);
@@ -615,7 +614,6 @@ describe('StoreListComponent', () => {
     fixture.detectChanges();
 
     expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
-      '関東',
       '東京都',
       '新宿',
     ]);

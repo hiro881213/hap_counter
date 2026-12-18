@@ -4,10 +4,21 @@
   --list-table-min-width: 72rem;
 }
 
+// 隣の追加・更新ボタンと同じ枠線と背景にそろえ、選択中の地方は件数バッジと同じ色で示す。
 .region-toggle {
   --mat-button-toggle-height: 2.75rem;
+  --mat-button-toggle-divider-color: var(--color-line);
+  --mat-button-toggle-background-color: var(--color-surface);
+  --mat-button-toggle-text-color: var(--color-text-muted);
+  --mat-button-toggle-selected-state-background-color: var(--color-accent-soft);
+  --mat-button-toggle-selected-state-text-color: var(--color-accent-strong);
+  flex: none;
   border-radius: 999px;
   white-space: nowrap;
+
+  .mat-button-toggle-checked {
+    font-weight: 600;
+  }
 }
 
 .bulk-analysis-button {
