@@ -1,0 +1,19 @@
+.analysis-progress {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: min(16rem, 100%);
+  padding: 1.5rem clamp(1rem, 5vw, 2rem);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.analysis-progress-steps {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.analysis-progress-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

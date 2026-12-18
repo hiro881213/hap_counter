@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-export type ToastAction = '保存' | '削除' | 'BBS解析' | '人数解析' | 'BBS解析と人数解析';
+export type ToastAction = '保存' | '削除' | 'BBS解析' | '人数解析' | 'BBS解析と人数解析' | '一括BBS解析';
 
 @Injectable({ providedIn: 'root' })
 export class Toast {

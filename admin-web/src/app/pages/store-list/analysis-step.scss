@@ -10,6 +10,19 @@
   font-weight: 400;
 }
 
+.step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-state {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 mat-spinner,
 svg {
   flex: none;

@@ -1,16 +1,23 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
+import { Toast } from '../../shared/toast';
+import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
+import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
+import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
@@ -24,6 +31,8 @@ import { happingBarsUrl, type HappingBar } from './store-record';
     DatePipe,
     ListDeleteButtonComponent,
     ListEditButtonComponent,
+    MatButtonModule,
+    MatCheckboxModule,
     MatTooltipModule,
     RouterLink,
   ],
@@ -39,6 +48,10 @@ export class StoreListComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
+  private readonly toast = inject(Toast);
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly bulkAnalyzing = signal(false);
+  private readonly bulkProgress = signal<readonly AnalysisProgressStep[]>([]);
   protected readonly storeLocations = signal<StoreLocations | null>(null);
   protected readonly hasDistrict = computed(() => this.storeLocations()?.hasDistrict ?? null);
   protected readonly list = createAdminListState(() =>
@@ -54,8 +67,90 @@ export class StoreListComponent {
     ),
   );
 
+  // BBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
+  private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectableIds = computed(
+    () => new Set((this.list.records() ?? []).filter(bar => bar.hpBbsUrl).map(bar => bar.id)),
+  );
+  protected readonly selectedIds = computed(
+    () => new Set([...this.selectableIds()].filter(id => this.checkedIds().has(id))),
+  );
+  protected readonly allSelected = computed(() => {
+    const count = this.selectableIds().size;
+    return count > 0 && this.selectedIds().size === count;
+  });
+  protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
+
+  protected toggleStore(id: string, checked: boolean): void {
+    const ids = new Set(this.selectedIds());
+    if (checked) ids.add(id);
+    else ids.delete(id);
+    this.checkedIds.set(ids);
+  }
+
+  protected toggleAllStores(checked: boolean): void {
+    this.checkedIds.set(checked ? this.selectableIds() : new Set());
+  }
+
+  /** 選択した店舗を並列に投稿Noまで解析し、1店舗以上成功したら人数を数える。 */
+  protected runBulkAnalysis(): void {
+    const stores = (this.list.records() ?? []).filter(bar => this.selectedIds().has(bar.id));
+    if (!stores.length || this.bulkAnalyzing()) return;
+
+    const visitorsIndex = stores.length;
+    const setStep = (index: number, state: AnalysisStepState) =>
+      this.bulkProgress.update(steps => steps.map((step, i) => (i === index ? { ...step, state } : step)));
+    this.bulkProgress.set([
+      ...stores.map(store => ({ name: store.name, state: 'running' as const, showState: false })),
+      { name: '人数解析', state: 'pending' },
+    ]);
+    this.bulkAnalyzing.set(true);
+    const dialogRef = openAnalysisProgress(this.dialog, {
+      title: '一括BBS解析',
+      steps: this.bulkProgress.asReadonly(),
+    });
+    let completed = false;
+
+    forkJoin(
+      stores.map((store, index) =>
+        // 選んだ店舗は必ず解析するため、直近の成功によるスキップはしない。
+        analyzeBbs(this.http, { storeId: store.id, skipRecentSuccess: false, untilSavedPost: true }).pipe(
+          map((response): AnalysisStepState => (response === null ? 'skipped' : 'done')),
+          catchError(() => of<AnalysisStepState>('failed')),
+          tap(state => setStep(index, state)),
+        ),
+      ),
+    )
+      .pipe(
+        switchMap(results => {
+          if (!results.includes('done')) {
+            setStep(visitorsIndex, 'skipped');
+            return of({ results, visitors: 'skipped' as const });
+          }
+          setStep(visitorsIndex, 'running');
+          return analyzeVisitors(this.http).pipe(
+            tap(visitors => setStep(visitorsIndex, visitors)),
+            map(visitors => ({ results, visitors })),
+          );
+        }),
+        tap(() => (completed = true)),
+        finalize(() => {
+          this.bulkAnalyzing.set(false);
+          closeAnalysisProgress(dialogRef, completed);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(({ results, visitors }) => {
+        if (results.includes('failed')) this.toast.failure('一括BBS解析');
+        else if (visitors === 'failed') this.toast.failure('人数解析');
+        else if (visitors === 'skipped') this.toast.skipped('一括BBS解析');
+        else this.toast.success('一括BBS解析');
+        this.list.reload();
+      });
+  }
+
   protected openBbsDetail(event: MouseEvent, route: string[]): void {
-    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    if (event.target instanceof Element && event.target.closest('a, button, .list-select-cell')) return;
 
     void this.router.navigate(route);
   }

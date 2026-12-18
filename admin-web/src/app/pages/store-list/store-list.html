@@ -9,11 +9,22 @@
   [state]="list"
   [table]="table"
   (add)="openStoreDialog()"
-/>
+>
+  <button mat-flat-button listAction type="button" class="bulk-analysis-button"
+    [disabled]="list.busy() || bulkAnalyzing() || !selectedIds().size" (click)="runBulkAnalysis()">
+    <span class="bulk-analysis-label">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+        <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
+      </svg>
+      一括BBS解析
+    </span>
+  </button>
+</app-admin-list>
 
 <ng-template #table>
   <table aria-label="店舗一覧">
     <colgroup>
+      <col class="list-select-column" />
       <col class="store-name-column" />
       <col />
       <col class="store-analysis-column" />
@@ -23,6 +34,10 @@
     </colgroup>
     <thead>
       <tr>
+        <th scope="col" class="list-select-cell">
+          <mat-checkbox aria-label="すべての店舗を選択" [checked]="allSelected()" [indeterminate]="someSelected()"
+            [disabled]="!selectableIds().size" (change)="toggleAllStores($event.checked)" />
+        </th>
         <th scope="col">店舗名</th>
         <th scope="col">場所</th>
         <th scope="col">直近のBBS解析</th>
@@ -36,7 +51,14 @@
       @for (bar of list.records(); track bar.id) {
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';
-        <tr class="store-row" (click)="openBbsDetail($event, detailRoute)">
+        <tr class="store-row" [class.store-row-selected]="selectedIds().has(bar.id)"
+          (click)="openBbsDetail($event, detailRoute)">
+          <!-- 無効なチェックボックスはポインターイベントを受けないため、ツールチップはセルに付ける。 -->
+          <td class="list-select-cell" [matTooltip]="bar.hpBbsUrl ? '' : 'BBS URLが未設定です'">
+            <mat-checkbox [aria-label]="bar.name + 'を選択'" [checked]="selectedIds().has(bar.id)"
+              [disabled]="!bar.hpBbsUrl"
+              (change)="toggleStore(bar.id, $event.checked)" />
+          </td>
           <td class="list-heading-cell">
             <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
             @if (bar.identifier) {
