@@ -15,6 +15,7 @@ import { StoreListComponent } from './store-list';
 
 const storesUrl = '/api/admin/happing-bars';
 const locationsUrl = '/api/admin/locations';
+const bbsUrl = 'https://example.org/bbs';
 
 describe('StoreListComponent', () => {
   beforeEach(() => {
@@ -131,10 +132,11 @@ describe('StoreListComponent', () => {
 
   it('selects stores with the checkboxes at the left edge without opening the BBS detail', async () => {
     const { page, fixture, http } = mount();
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
     const stores = [
       { id: 'store-a', name: '店舗A', ...dates },
       { id: 'store-b', name: '店舗B', ...dates },
+      { id: 'store-c', name: 'BBSなし', ...dates, hpBbsUrl: null },
     ];
     http.expectOne(storesUrl).flush(stores);
     http.expectOne(locationsUrl).flush([]);
@@ -142,10 +144,19 @@ describe('StoreListComponent', () => {
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
     const all = await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }));
-    const [rowA, rowB] = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody td:first-child' }));
-    expect(Array.from(page.querySelectorAll('tr > :first-child input[type="checkbox"]'), box => box.ariaLabel)).toEqual(
-      ['すべての店舗を選択', '店舗Aを選択', '店舗Bを選択'],
+    const [rowA, rowB, rowWithoutBbs] = await loader.getAllHarnesses(
+      MatCheckboxHarness.with({ ancestor: 'tbody td:first-child' }),
     );
+    expect(Array.from(page.querySelectorAll('tr > :first-child input[type="checkbox"]'), box => box.ariaLabel)).toEqual(
+      ['すべての店舗を選択', '店舗Aを選択', '店舗Bを選択', 'BBSなしを選択'],
+    );
+    expect(await rowA.isDisabled()).toBe(false);
+    expect(await rowWithoutBbs.isDisabled()).toBe(true);
+    const tooltip = await loader.getHarness(
+      MatTooltipHarness.with({ selector: 'tbody tr:last-child .list-select-cell' }),
+    );
+    await tooltip.show();
+    expect(await tooltip.getTooltipText()).toBe('BBS URLが未設定です');
 
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     await rowA.check();
@@ -156,6 +167,7 @@ describe('StoreListComponent', () => {
     expect(page.querySelectorAll('.store-row-selected')).toHaveLength(1);
 
     await rowB.check();
+    expect(await rowWithoutBbs.isChecked()).toBe(false);
     expect(await all.isChecked()).toBe(true);
     expect(await all.isIndeterminate()).toBe(false);
 
@@ -166,12 +178,51 @@ describe('StoreListComponent', () => {
     await all.check();
     expect(await rowA.isChecked()).toBe(true);
     expect(await rowB.isChecked()).toBe(true);
+    expect(await rowWithoutBbs.isChecked()).toBe(false);
     expect(page.querySelectorAll('.store-row-selected')).toHaveLength(2);
+  });
+
+  it('disables selecting all stores if no store has a BBS URL', async () => {
+    const { fixture, http } = mount();
+    http
+      .expectOne(storesUrl)
+      .flush([
+        { id: 'store-a', name: '店舗A', hpBbsUrl: null, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp },
+      ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isDisabled()).toBe(true);
+    expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).isDisabled()).toBe(true);
+  });
+
+  it('places the bulk BBS analysis button at the top right and enables it only while stores are selected', async () => {
+    const { page, fixture, http } = mount();
+    const button = () =>
+      Array.from(page.querySelectorAll<HTMLButtonElement>('.list-actions button')).find(
+        item => item.textContent?.trim() === '一括BBS解析',
+      );
+    expect(button()?.disabled).toBe(true);
+
+    http
+      .expectOne(storesUrl)
+      .flush([
+        { id: 'store-a', name: '店舗A', hpBbsUrl: bbsUrl, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp },
+      ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+    expect(page.querySelector('.list-actions button')).toBe(button());
+    expect(button()?.disabled).toBe(true);
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).check();
+    expect(button()?.disabled).toBe(false);
   });
 
   it('keeps the selection of remaining stores after reloading the list', async () => {
     const { page, fixture, http } = mount();
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
     http.expectOne(storesUrl).flush([
       { id: 'store-a', name: '店舗A', ...dates },
       { id: 'store-b', name: '店舗B', ...dates },
@@ -255,7 +306,6 @@ describe('StoreListComponent', () => {
   it('shows only configured HP and BBS links with URL tooltips and opens them outside the editor', async () => {
     const { page, fixture, http } = mount();
     const homeUrl = 'https://example.com/';
-    const bbsUrl = 'https://example.org/bbs';
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
     http.expectOne(storesUrl).flush([
       { id: 'store-a', name: '店舗A', hpHomeUrl: homeUrl, hpBbsUrl: null, ...dates },

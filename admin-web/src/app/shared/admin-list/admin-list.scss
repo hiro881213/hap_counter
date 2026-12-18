@@ -42,6 +42,14 @@
   margin-block-end: 1rem;
 }
 
+.page-header {
+  flex-wrap: wrap;
+}
+
+h1 {
+  white-space: nowrap;
+}
+
 .list-heading {
   display: flex;
   flex-wrap: wrap;
@@ -55,6 +63,8 @@
 
 .list-actions {
   display: flex;
+  align-items: center;
+  margin-inline-start: auto;
   gap: 0.5rem;
 }
 

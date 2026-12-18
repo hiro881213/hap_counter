@@ -4,6 +4,23 @@
   --list-table-min-width: 72rem;
 }
 
+.bulk-analysis-button {
+  block-size: 2.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+// アイコンを文字の中心にそろえる。
+.bulk-analysis-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  svg {
+    flex: none;
+  }
+}
+
 .list-select-column {
   inline-size: 3.5rem;
 }

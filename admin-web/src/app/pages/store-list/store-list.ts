@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -25,6 +26,7 @@ import { happingBarsUrl, type HappingBar } from './store-record';
     DatePipe,
     ListDeleteButtonComponent,
     ListEditButtonComponent,
+    MatButtonModule,
     MatCheckboxModule,
     MatTooltipModule,
     RouterLink,
@@ -56,13 +58,16 @@ export class StoreListComponent {
     ),
   );
 
-  // 一覧の更新で消えた店舗は選択から外す。
+  // BBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
   private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectableIds = computed(
+    () => new Set((this.list.records() ?? []).filter(bar => bar.hpBbsUrl).map(bar => bar.id)),
+  );
   protected readonly selectedIds = computed(
-    () => new Set((this.list.records() ?? []).map(bar => bar.id).filter(id => this.checkedIds().has(id))),
+    () => new Set([...this.selectableIds()].filter(id => this.checkedIds().has(id))),
   );
   protected readonly allSelected = computed(() => {
-    const count = this.list.records()?.length ?? 0;
+    const count = this.selectableIds().size;
     return count > 0 && this.selectedIds().size === count;
   });
   protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
@@ -75,7 +80,7 @@ export class StoreListComponent {
   }
 
   protected toggleAllStores(checked: boolean): void {
-    this.checkedIds.set(new Set(checked ? (this.list.records() ?? []).map(bar => bar.id) : []));
+    this.checkedIds.set(checked ? this.selectableIds() : new Set());
   }
 
   protected openBbsDetail(event: MouseEvent, route: string[]): void {
