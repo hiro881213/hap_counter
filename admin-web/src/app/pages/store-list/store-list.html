@@ -5,15 +5,16 @@
   [addDisabledHint]="hasDistrict() === false ? '地区が登録されていません' : ''"
   refreshLabel="店舗一覧を更新"
   [showCount]="true"
-  emptyMessage="登録済みの店舗はありません。"
-  [state]="list"
+  [emptyMessage]="'登録済みの' + region() + 'の店舗はありません。'"
+  [state]="regionList"
   [table]="table"
   (add)="openStoreDialog()"
 >
-  <!-- 地域の切り替え。選択時の処理は未実装。 -->
-  <mat-button-toggle-group listHeadingAction class="region-toggle" aria-label="地域" value="kansai" hideSingleSelectionIndicator>
-    <mat-button-toggle value="kansai">関西</mat-button-toggle>
-    <mat-button-toggle value="kanto">関東</mat-button-toggle>
+  <mat-button-toggle-group listHeadingAction class="region-toggle" aria-label="地方" [value]="region()"
+    (change)="region.set($event.value)" hideSingleSelectionIndicator>
+    @for (name of regions; track name) {
+      <mat-button-toggle [value]="name">{{ name }}</mat-button-toggle>
+    }
   </mat-button-toggle-group>
   <button mat-flat-button listAction type="button" class="bulk-analysis-button"
     [disabled]="list.busy() || bulkAnalyzing() || !selectedIds().size" (click)="runBulkAnalysis()">
@@ -53,7 +54,7 @@
       </tr>
     </thead>
     <tbody>
-      @for (bar of list.records(); track bar.id) {
+      @for (bar of regionRecords(); track bar.id) {
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';
         <tr class="store-row" [class.store-row-selected]="selectedIds().has(bar.id)"

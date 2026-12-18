@@ -10,7 +10,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
-import { createAdminListState } from '../../shared/admin-list/admin-list-state';
+import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
@@ -23,6 +23,8 @@ import { AnalysisStatusComponent } from './analysis-status';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
+
+type StoreRegion = '関西' | '関東';
 
 @Component({
   selector: 'app-store-list',
@@ -69,10 +71,25 @@ export class StoreListComponent {
     ),
   );
 
+  // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
+  // 地方が分からない店舗は編集で直せるよう、どちらを選んでも表示する。
+  protected readonly regions = ['関西', '関東'] as const;
+  protected readonly region = signal<StoreRegion>('関西');
+  protected readonly regionRecords = computed(() => {
+    const records = this.list.records();
+    if (!records) return records;
+    const paths = this.storeLocations()?.districtPaths;
+    return records.filter(bar => {
+      const storeRegion = bar.locationId ? paths?.get(bar.locationId)?.[0] : undefined;
+      return !this.regions.some(region => region === storeRegion) || storeRegion === this.region();
+    });
+  });
+  protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
+
   // BBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
   private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly selectableIds = computed(
-    () => new Set((this.list.records() ?? []).filter(bar => bar.hpBbsUrl).map(bar => bar.id)),
+    () => new Set((this.regionRecords() ?? []).filter(bar => bar.hpBbsUrl).map(bar => bar.id)),
   );
   protected readonly selectedIds = computed(
     () => new Set([...this.selectableIds()].filter(id => this.checkedIds().has(id))),
@@ -96,7 +113,7 @@ export class StoreListComponent {
 
   /** 選択した店舗を並列に投稿Noまで解析し、1店舗以上成功したら人数を数える。 */
   protected runBulkAnalysis(): void {
-    const stores = (this.list.records() ?? []).filter(bar => this.selectedIds().has(bar.id));
+    const stores = (this.regionRecords() ?? []).filter(bar => this.selectedIds().has(bar.id));
     if (!stores.length || this.bulkAnalyzing()) return;
 
     const visitorsIndex = stores.length;

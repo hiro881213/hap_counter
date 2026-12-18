@@ -39,6 +39,12 @@ describe('StoreListComponent', () => {
     };
   }
 
+  function selectRegion(page: HTMLElement, name: string) {
+    Array.from(page.querySelectorAll<HTMLButtonElement>('.region-toggle button'))
+      .find(button => button.textContent?.trim() === name)!
+      .click();
+  }
+
   it('disables addition and explains why if only regions and prefectures exist', async () => {
     const { page, fixture, http, addButton } = mount();
     http.expectOne(storesUrl).flush([]);
@@ -65,6 +71,7 @@ describe('StoreListComponent', () => {
       { id: 'store-b', name: '識別子なし', identifier: null },
     ]);
     http.expectOne(locationsUrl).flush([region, prefecture, district]);
+    selectRegion(page, '関東');
     fixture.detectChanges();
 
     expect(addButton.disabled).toBe(false);
@@ -209,6 +216,56 @@ describe('StoreListComponent', () => {
     expect(await toggles[1].isChecked()).toBe(false);
     expect(page.querySelector('.list-heading > .region-toggle')).not.toBeNull();
     expect(page.querySelector('.list-actions .region-toggle')).toBeNull();
+  });
+
+  it('shows only the stores in the selected region and keeps stores without a known region in both', async () => {
+    const { page, fixture, http } = mount();
+    const kansai = {
+      ...region,
+      identifierId: 'region-kansai',
+      majorCategoryId: 'major-kansai',
+      name: '関西',
+      identifier: 'Kansai',
+    };
+    const osaka = {
+      ...prefecture,
+      identifierId: 'prefecture-osaka',
+      majorCategoryId: 'major-kansai',
+      middleCategoryId: 'middle-osaka',
+      name: '大阪府',
+      identifier: 'Osaka',
+    };
+    const kyobashi = {
+      ...district,
+      identifierId: 'district-kyobashi',
+      majorCategoryId: 'major-kansai',
+      middleCategoryId: 'middle-osaka',
+      minorCategoryId: 'minor-kyobashi',
+      name: '京橋',
+      identifier: 'Kyobashi',
+    };
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    http.expectOne(storesUrl).flush([
+      { id: 'store-kansai', name: '関西の店舗', locationId: kyobashi.identifierId, hpBbsUrl: bbsUrl, ...dates },
+      { id: 'store-kanto', name: '関東の店舗', locationId: district.identifierId, hpBbsUrl: bbsUrl, ...dates },
+      { id: 'store-unknown', name: '場所なし', locationId: null, ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([region, prefecture, district, kansai, osaka, kyobashi]);
+    fixture.detectChanges();
+    const names = () => Array.from(page.querySelectorAll('.store-detail-link'), link => link.textContent?.trim());
+    const count = () => page.querySelector('.list-count')?.textContent;
+
+    expect(names()).toEqual(['関西の店舗', '場所なし']);
+    expect(count()).toBe('2件');
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).check();
+    selectRegion(page, '関東');
+    fixture.detectChanges();
+    expect(names()).toEqual(['関東の店舗', '場所なし']);
+    expect(count()).toBe('2件');
+    // 非表示になった関西の店舗は選択から外れ、一括解析の対象にならない。
+    expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isChecked()).toBe(false);
   });
 
   it('places the bulk BBS analysis button at the top right and enables it only while stores are selected', async () => {
@@ -428,6 +485,8 @@ describe('StoreListComponent', () => {
     http.expectOne({ method: 'GET', url: storesUrl }).flush([store]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
+    selectRegion(page, '関東');
+    fixture.detectChanges();
 
     expect(page.querySelector('[role="progressbar"]')).toBeNull();
     expect(page.querySelector('tbody')?.textContent).toContain('確認店舗');
@@ -527,6 +586,8 @@ describe('StoreListComponent', () => {
     http.expectOne(storesUrl).flush([updated]);
     http.expectOne(locationsUrl).flush(places);
     fixture.detectChanges();
+    selectRegion(page, '関東');
+    fixture.detectChanges();
 
     expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
       '関東',
@@ -569,6 +630,6 @@ describe('StoreListComponent', () => {
     http.expectOne(locationsUrl).flush([]);
     fixture.detectChanges();
 
-    expect(page.textContent).toContain('登録済みの店舗はありません。');
+    expect(page.textContent).toContain('登録済みの関西の店舗はありません。');
   });
 });
