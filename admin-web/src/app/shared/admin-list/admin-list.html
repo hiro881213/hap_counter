@@ -6,6 +6,7 @@
       @if (showCount() && list.records(); as records) {
         <span class="list-count">{{ records.length }}件</span>
       }
+      <ng-content select="[listHeadingAction]" />
     </div>
     <div class="list-actions">
       <ng-content select="[listAction]" />
