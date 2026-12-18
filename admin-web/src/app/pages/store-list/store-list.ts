@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -32,6 +33,7 @@ import { happingBarsUrl, type HappingBar } from './store-record';
     ListDeleteButtonComponent,
     ListEditButtonComponent,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
     MatTooltipModule,
     RouterLink,

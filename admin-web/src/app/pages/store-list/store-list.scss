@@ -4,6 +4,12 @@
   --list-table-min-width: 72rem;
 }
 
+.region-toggle {
+  --mat-button-toggle-height: 2.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .bulk-analysis-button {
   block-size: 2.75rem;
   border-radius: 999px;

@@ -2,6 +2,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
@@ -197,6 +198,18 @@ describe('StoreListComponent', () => {
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).isDisabled()).toBe(true);
   });
 
+  it('places the Kansai and Kanto region toggle at the top right with Kansai selected', async () => {
+    const { fixture, page, http } = mount();
+    http.expectOne(storesUrl).flush([]);
+    http.expectOne(locationsUrl).flush([]);
+    const group = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatButtonToggleGroupHarness);
+    const toggles = await group.getToggles();
+    expect(await Promise.all(toggles.map(toggle => toggle.getText()))).toEqual(['関西', '関東']);
+    expect(await toggles[0].isChecked()).toBe(true);
+    expect(await toggles[1].isChecked()).toBe(false);
+    expect(page.querySelector('.list-actions > .region-toggle')).not.toBeNull();
+  });
+
   it('places the bulk BBS analysis button at the top right and enables it only while stores are selected', async () => {
     const { page, fixture, http } = mount();
     const button = () =>
@@ -212,7 +225,7 @@ describe('StoreListComponent', () => {
       ]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
-    expect(page.querySelector('.list-actions button')).toBe(button());
+    expect(page.querySelector('.list-actions > button')).toBe(button());
     expect(button()?.disabled).toBe(true);
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
