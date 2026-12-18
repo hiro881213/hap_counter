@@ -14,6 +14,7 @@
 <ng-template #table>
   <table aria-label="店舗一覧">
     <colgroup>
+      <col class="list-select-column" />
       <col class="store-name-column" />
       <col />
       <col class="store-analysis-column" />
@@ -23,6 +24,10 @@
     </colgroup>
     <thead>
       <tr>
+        <th scope="col" class="list-select-cell">
+          <mat-checkbox aria-label="すべての店舗を選択" [checked]="allSelected()" [indeterminate]="someSelected()"
+            [disabled]="!list.records()?.length" (change)="toggleAllStores($event.checked)" />
+        </th>
         <th scope="col">店舗名</th>
         <th scope="col">場所</th>
         <th scope="col">直近のBBS解析</th>
@@ -36,7 +41,12 @@
       @for (bar of list.records(); track bar.id) {
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';
-        <tr class="store-row" (click)="openBbsDetail($event, detailRoute)">
+        <tr class="store-row" [class.store-row-selected]="selectedIds().has(bar.id)"
+          (click)="openBbsDetail($event, detailRoute)">
+          <td class="list-select-cell">
+            <mat-checkbox [aria-label]="bar.name + 'を選択'" [checked]="selectedIds().has(bar.id)"
+              (change)="toggleStore(bar.id, $event.checked)" />
+          </td>
           <td class="list-heading-cell">
             <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
             @if (bar.identifier) {

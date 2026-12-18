@@ -2,6 +2,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -74,6 +75,7 @@ describe('StoreListComponent', () => {
       '新宿',
     ]);
     expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim())).toEqual([
+      '',
       '店舗名',
       '場所',
       '直近のBBS解析',
@@ -125,6 +127,75 @@ describe('StoreListComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     page.querySelector<HTMLElement>('app-analysis-status')!.click();
     expect(navigate).toHaveBeenCalledExactlyOnceWith(['/stores', 'store-a', 'bbs-analysis']);
+  });
+
+  it('selects stores with the checkboxes at the left edge without opening the BBS detail', async () => {
+    const { page, fixture, http } = mount();
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    const stores = [
+      { id: 'store-a', name: '店舗A', ...dates },
+      { id: 'store-b', name: '店舗B', ...dates },
+    ];
+    http.expectOne(storesUrl).flush(stores);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const all = await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }));
+    const [rowA, rowB] = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody td:first-child' }));
+    expect(Array.from(page.querySelectorAll('tr > :first-child input[type="checkbox"]'), box => box.ariaLabel)).toEqual(
+      ['すべての店舗を選択', '店舗Aを選択', '店舗Bを選択'],
+    );
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await rowA.check();
+    page.querySelector<HTMLElement>('tbody tr .list-select-cell')!.click();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(await rowA.isChecked()).toBe(true);
+    expect(await all.isIndeterminate()).toBe(true);
+    expect(page.querySelectorAll('.store-row-selected')).toHaveLength(1);
+
+    await rowB.check();
+    expect(await all.isChecked()).toBe(true);
+    expect(await all.isIndeterminate()).toBe(false);
+
+    await all.uncheck();
+    expect(await rowA.isChecked()).toBe(false);
+    expect(await rowB.isChecked()).toBe(false);
+
+    await all.check();
+    expect(await rowA.isChecked()).toBe(true);
+    expect(await rowB.isChecked()).toBe(true);
+    expect(page.querySelectorAll('.store-row-selected')).toHaveLength(2);
+  });
+
+  it('keeps the selection of remaining stores after reloading the list', async () => {
+    const { page, fixture, http } = mount();
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    http.expectOne(storesUrl).flush([
+      { id: 'store-a', name: '店舗A', ...dates },
+      { id: 'store-b', name: '店舗B', ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).check();
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
+    http.expectOne(storesUrl).flush([
+      { id: 'store-b', name: '店舗B', ...dates },
+      { id: 'store-c', name: '店舗C', ...dates },
+    ]);
+    http.expectOne(locationsUrl).flush([]);
+    await fixture.whenStable();
+
+    const checked = await Promise.all(
+      (await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody' }))).map(box => box.isChecked()),
+    );
+    expect(checked).toEqual([true, false]);
+    const all = await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }));
+    expect(await all.isIndeterminate()).toBe(true);
   });
 
   it('shows the latest BBS analysis status and only shows the execution time after an analysis', () => {

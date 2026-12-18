@@ -4,6 +4,20 @@
   --list-table-min-width: 72rem;
 }
 
+.list-select-column {
+  inline-size: 3.5rem;
+}
+
+.list-select-cell {
+  padding-block: 0;
+  padding-inline: 0.5rem 0;
+  cursor: default;
+}
+
+tbody tr.store-row-selected {
+  background: var(--color-accent-soft);
+}
+
 .store-name-column {
   inline-size: 15rem;
 }
@@ -100,6 +114,23 @@
 }
 
 @include admin-table.cards {
+  tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .list-select-cell {
+    grid-area: 1 / 1;
+    padding: 0;
+  }
+
+  .list-heading-cell {
+    grid-column: 2;
+  }
+
+  .list-row-actions {
+    grid-area: 1 / 3;
+  }
+
   .store-analysis app-analysis-status {
     justify-self: start;
   }

@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
@@ -24,6 +25,7 @@ import { happingBarsUrl, type HappingBar } from './store-record';
     DatePipe,
     ListDeleteButtonComponent,
     ListEditButtonComponent,
+    MatCheckboxModule,
     MatTooltipModule,
     RouterLink,
   ],
@@ -54,8 +56,30 @@ export class StoreListComponent {
     ),
   );
 
+  // 一覧の更新で消えた店舗は選択から外す。
+  private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly selectedIds = computed(
+    () => new Set((this.list.records() ?? []).map(bar => bar.id).filter(id => this.checkedIds().has(id))),
+  );
+  protected readonly allSelected = computed(() => {
+    const count = this.list.records()?.length ?? 0;
+    return count > 0 && this.selectedIds().size === count;
+  });
+  protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
+
+  protected toggleStore(id: string, checked: boolean): void {
+    const ids = new Set(this.selectedIds());
+    if (checked) ids.add(id);
+    else ids.delete(id);
+    this.checkedIds.set(ids);
+  }
+
+  protected toggleAllStores(checked: boolean): void {
+    this.checkedIds.set(new Set(checked ? (this.list.records() ?? []).map(bar => bar.id) : []));
+  }
+
   protected openBbsDetail(event: MouseEvent, route: string[]): void {
-    if (event.target instanceof Element && event.target.closest('a, button')) return;
+    if (event.target instanceof Element && event.target.closest('a, button, .list-select-cell')) return;
 
     void this.router.navigate(route);
   }
