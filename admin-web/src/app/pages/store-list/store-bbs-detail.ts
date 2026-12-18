@@ -1,21 +1,12 @@
 import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import {
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  signal,
-  type TemplateRef,
-  viewChild,
-  type WritableSignal,
-} from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -24,7 +15,6 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
-  type Observable,
   Subject,
   catchError,
   combineLatest,
@@ -43,7 +33,8 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { Toast } from '../../shared/toast';
-import { AnalysisStepComponent, type AnalysisStepState } from './analysis-step';
+import { analyzeVisitors, closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
+import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { postAvatars } from './post-avatars';
 import { VisitEditor } from './visit-editor';
@@ -64,9 +55,6 @@ interface AnalysisProgress {
   bbs: AnalysisStepState;
   visitors: AnalysisStepState;
 }
-
-// 最後のチェックのアニメーションが見えるよう、完了後もダイアログを少しの間残す。
-const progressCloseDelay = 700;
 
 type AnalysisRange = 'DATE' | 'POST_NO';
 
@@ -107,7 +95,6 @@ const loading: StoreBbsDetail = {
   selector: 'app-store-bbs-detail',
   imports: [
     AnalysisStatusComponent,
-    AnalysisStepComponent,
     AsyncPipe,
     BbsHtmlViewerComponent,
     DatePipe,
@@ -115,7 +102,6 @@ const loading: StoreBbsDetail = {
     ListDeleteButtonComponent,
     MatButtonModule,
     MatDatepickerModule,
-    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatProgressSpinnerModule,
@@ -148,7 +134,6 @@ export class StoreBbsDetailComponent {
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
   private readonly toast = inject(Toast);
-  private readonly progressDialog = viewChild.required<TemplateRef<unknown>>('progressDialog');
   private readonly reloadPosts = new Subject<void>();
   private readonly reloadVisitSummary = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
@@ -323,12 +308,12 @@ export class StoreBbsDetailComponent {
   private executeAnalysis(storeId: string | null, { storeName, skipRecentSuccess, range }: AnalyzeAction) {
     this.progress.set({ bbs: 'running', visitors: 'pending' });
     let completed = false;
-    const dialogRef = this.dialog.open(this.progressDialog(), {
-      ariaLabelledBy: 'bbs-analysis-progress-label',
-      data: storeName,
-      maxWidth: 'calc(100vw - 2rem)',
-      autoFocus: 'dialog',
-      disableClose: true,
+    const dialogRef = openAnalysisProgress(this.dialog, {
+      title: storeName,
+      steps: computed(() => [
+        { name: 'BBS解析', state: this.progress().bbs },
+        { name: '人数解析', state: this.progress().visitors },
+      ]),
     });
     this.running.set(true);
     const target =
@@ -355,7 +340,7 @@ export class StoreBbsDetailComponent {
         switchMap(result => {
           const bbs = result.runFailed ? 'failed' : result.skipped ? 'skipped' : 'done';
           this.progress.set({ bbs, visitors: 'running' });
-          return this.analyzeVisitors().pipe(
+          return analyzeVisitors(this.http).pipe(
             tap(visitors => {
               this.progress.set({ bbs, visitors });
               this.reloadPosts.next();
@@ -369,8 +354,7 @@ export class StoreBbsDetailComponent {
         }),
         finalize(() => {
           this.running.set(false);
-          if (completed) setTimeout(() => dialogRef.close(), progressCloseDelay);
-          else dialogRef.close();
+          closeAnalysisProgress(dialogRef, completed);
         }),
       );
   }
@@ -380,14 +364,6 @@ export class StoreBbsDetailComponent {
     else if (visitors === 'failed') this.toast.failure('人数解析');
     else if (bbs === 'skipped') this.toast.skipped('BBS解析');
     else this.toast.success('BBS解析');
-  }
-
-  /** 店舗を区別せず、未解析の全投稿の人数を数える。 */
-  private analyzeVisitors(): Observable<'done' | 'failed'> {
-    return this.http.post<void>('/batch-api/analyze-visitors', {}, { timeout: 35_000 }).pipe(
-      map(() => 'done' as const),
-      catchError(() => of('failed' as const)),
-    );
   }
 
   private loadStore(storeId: string | null, analysisResult: AnalysisResult) {

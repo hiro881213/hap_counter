@@ -34,11 +34,20 @@ const suffixes: Readonly<Record<AnalysisStepState, string>> = {
         }
       </svg>
     }
-    <span class="step-label">{{ label() }}</span>
+    @if (showState()) {
+      <span class="step-label">{{ label() }}</span>
+    } @else {
+      <span class="step-label">{{ name() }}</span>
+      <!-- 状態はアイコンで示し、読み上げにだけ文言を残す。 -->
+      <span class="step-state">{{ suffix() }}</span>
+    }
   `,
 })
 export class AnalysisStepComponent {
   readonly name = input.required<string>();
   readonly state = input.required<AnalysisStepState>();
-  protected readonly label = computed(() => this.name() + suffixes[this.state()]);
+  /** false の場合は、名前だけを表示する。 */
+  readonly showState = input(true);
+  protected readonly suffix = computed(() => suffixes[this.state()]);
+  protected readonly label = computed(() => this.name() + this.suffix());
 }

@@ -199,12 +199,3 @@
   }
 </main>
 
-<ng-template #progressDialog let-storeName>
-  <mat-dialog-content class="analysis-progress">
-    <span class="analysis-progress-store" id="bbs-analysis-progress-label" [title]="storeName">{{ storeName }}</span>
-    <div class="analysis-progress-steps" role="status">
-      <app-analysis-step name="BBS解析" [state]="progress().bbs" />
-      <app-analysis-step name="人数解析" [state]="progress().visitors" />
-    </div>
-  </mat-dialog-content>
-</ng-template>

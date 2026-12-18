@@ -220,6 +220,121 @@ describe('StoreListComponent', () => {
     expect(button()?.disabled).toBe(false);
   });
 
+  describe('bulk BBS analysis', () => {
+    const progressDialog = '[role="dialog"][aria-labelledby="bbs-analysis-progress-label"]';
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
+    const stores = [
+      { id: 'store-a', name: '店舗A', ...dates },
+      { id: 'store-b', name: '店舗B', ...dates },
+      { id: 'store-c', name: '店舗C', ...dates },
+    ];
+
+    async function startBulkAnalysis() {
+      const mounted = mount();
+      const { page, fixture, http } = mounted;
+      http.expectOne(storesUrl).flush(stores);
+      http.expectOne(locationsUrl).flush([]);
+      await fixture.whenStable();
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      const [rowA, , rowC] = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'tbody' }));
+      await rowA.check();
+      await rowC.check();
+      const button = Array.from(page.querySelectorAll<HTMLButtonElement>('.list-actions button')).find(
+        item => item.textContent?.trim() === '一括BBS解析',
+      )!;
+      button.click();
+      fixture.detectChanges();
+      const runs = http.match({ method: 'POST', url: '/batch-api/analyze-bbs' });
+      const dialog = document.querySelector(progressDialog);
+      const steps = () => {
+        fixture.detectChanges();
+        return Array.from(dialog!.querySelectorAll('app-analysis-step'), step => [
+          step.getAttribute('data-state'),
+          step.querySelector('.step-label')?.textContent?.trim(),
+        ]);
+      };
+      return { ...mounted, button, runs, dialog, steps };
+    }
+
+    function expectReload(http: HttpTestingController) {
+      http.expectOne({ method: 'GET', url: storesUrl }).flush(stores);
+      http.expectOne(locationsUrl).flush([]);
+    }
+
+    it('analyzes the selected stores in parallel until the saved post and then counts visitors', async () => {
+      const { http, button, runs, dialog, steps, toasts } = await startBulkAnalysis();
+
+      expect(runs.map(run => run.request.body)).toEqual([
+        { storeId: 'store-a', skipRecentSuccess: false, untilSavedPost: true },
+        { storeId: 'store-c', skipRecentSuccess: false, untilSavedPost: true },
+      ]);
+      expect(dialog?.querySelector('#bbs-analysis-progress-label')?.textContent).toBe('一括BBS解析');
+      expect(steps()).toEqual([
+        ['running', '店舗A'],
+        ['running', '店舗C'],
+        ['pending', '人数解析'],
+      ]);
+      expect(dialog?.querySelectorAll('[role="progressbar"]')).toHaveLength(2);
+      expect(dialog?.querySelector('app-analysis-step')?.textContent?.replace(/\s/g, '')).toBe('店舗A中');
+      expect(button.disabled).toBe(true);
+
+      runs[1].flush({ html: '' });
+      expect(steps()).toEqual([
+        ['running', '店舗A'],
+        ['done', '店舗C'],
+        ['pending', '人数解析'],
+      ]);
+      http.expectNone('/batch-api/analyze-visitors');
+
+      runs[0].flush(null, { status: 422, statusText: 'Unprocessable Content' });
+      expect(steps()).toEqual([
+        ['failed', '店舗A'],
+        ['done', '店舗C'],
+        ['running', '人数解析中'],
+      ]);
+      const visitors = http.expectOne({ method: 'POST', url: '/batch-api/analyze-visitors' });
+      visitors.flush(null, { status: 204, statusText: 'No Content' });
+      expect(steps()).toEqual([
+        ['failed', '店舗A'],
+        ['done', '店舗C'],
+        ['done', '人数解析完了'],
+      ]);
+      expect(toasts()).toEqual([['一括BBS解析に失敗しました', 'error-toast']]);
+      expectReload(http);
+      await vi.waitFor(() => expect(document.querySelector(progressDialog)).toBeNull());
+    });
+
+    it('reports success after every store and the visitor count succeed', async () => {
+      const { http, runs, steps, toasts } = await startBulkAnalysis();
+      runs.forEach(run => run.flush({ html: '' }));
+      http.expectOne('/batch-api/analyze-visitors').flush(null);
+      expect(steps().at(-1)).toEqual(['done', '人数解析完了']);
+      expect(toasts()).toEqual([['一括BBS解析に成功しました', 'success-toast']]);
+      expectReload(http);
+    });
+
+    it('reports a visitor count failure', async () => {
+      const { http, runs, toasts } = await startBulkAnalysis();
+      runs.forEach(run => run.flush({ html: '' }));
+      http.expectOne('/batch-api/analyze-visitors').flush(null, { status: 422, statusText: 'Unprocessable Content' });
+      expect(toasts()).toEqual([['人数解析に失敗しました', 'error-toast']]);
+      expectReload(http);
+    });
+
+    it('skips counting visitors if no store succeeds', async () => {
+      const { http, runs, steps, toasts } = await startBulkAnalysis();
+      runs.forEach(run => run.flush(null, { status: 422, statusText: 'Unprocessable Content' }));
+      http.expectNone('/batch-api/analyze-visitors');
+      expect(steps()).toEqual([
+        ['failed', '店舗A'],
+        ['failed', '店舗C'],
+        ['skipped', '人数解析スキップ'],
+      ]);
+      expect(toasts()).toEqual([['一括BBS解析に失敗しました', 'error-toast']]);
+      expectReload(http);
+    });
+  });
+
   it('keeps the selection of remaining stores after reloading the list', async () => {
     const { page, fixture, http } = mount();
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
