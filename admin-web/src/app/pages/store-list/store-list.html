@@ -72,7 +72,7 @@
             }
           </td>
           <td class="store-place" data-label="場所">
-            @if (bar.locationId && placePath(bar.locationId); as path) {
+            @if (placePath(bar.locationId); as path) {
               <span class="store-place-path">
                 @for (name of path; track $index; let first = $first) {
                   <span class="store-place-step">

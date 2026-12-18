@@ -23,24 +23,14 @@ import { AnalysisStatusComponent } from './analysis-status';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
-
-const storeRegions = ['関西', '関東'] as const;
-type StoreRegion = (typeof storeRegions)[number];
-/** 直前に選んだ地方を保存し、次に店舗一覧を開いたときの初期選択にする。 */
-export const storeRegionStorageKey = 'hap-counter.store-list.region';
-
-function isStoreRegion(value: unknown): value is StoreRegion {
-  return storeRegions.some(region => region === value);
-}
-
-function loadStoreRegion(): StoreRegion {
-  try {
-    const saved = localStorage.getItem(storeRegionStorageKey);
-    return isStoreRegion(saved) ? saved : '関西';
-  } catch {
-    return '関西';
-  }
-}
+import {
+  isStoreRegion,
+  loadStoreRegion,
+  regionOf,
+  saveStoreRegion,
+  storeRegions,
+  type StoreRegion,
+} from './store-region';
 
 @Component({
   selector: 'app-store-list',
@@ -94,17 +84,17 @@ export class StoreListComponent {
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
     if (!records) return records;
-    const paths = this.storeLocations()?.districtPaths;
+    const locations = this.storeLocations();
     return records.filter(bar => {
-      const storeRegion = bar.locationId ? paths?.get(bar.locationId)?.[0] : undefined;
+      const storeRegion = regionOf(locations, bar.locationId);
       return !isStoreRegion(storeRegion) || storeRegion === this.region();
     });
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
   /** 地方は切り替えボタンで分かるため、選択中の地方の店舗は都道府県から表示する。 */
-  protected placePath(locationId: string): readonly string[] | undefined {
-    const path = this.storeLocations()?.districtPaths.get(locationId);
+  protected placePath(locationId: string | null | undefined): readonly string[] | undefined {
+    const path = locationId ? this.storeLocations()?.districtPaths.get(locationId) : undefined;
     return path?.[0] === this.region() ? path.slice(1) : path;
   }
 
@@ -124,11 +114,7 @@ export class StoreListComponent {
 
   protected selectRegion(region: StoreRegion): void {
     this.region.set(region);
-    try {
-      localStorage.setItem(storeRegionStorageKey, region);
-    } catch {
-      // 保存できないブラウザでも、この画面での切り替えは続ける。
-    }
+    saveStoreRegion(region);
   }
 
   protected toggleStore(id: string, checked: boolean): void {

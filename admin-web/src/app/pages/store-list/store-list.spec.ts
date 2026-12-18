@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
 import { spyOnToasts } from '../../testing/toast';
-import { StoreListComponent, storeRegionStorageKey } from './store-list';
+import { StoreListComponent } from './store-list';
+import { storeRegionStorageKey } from './store-region';
 
 const storesUrl = '/api/admin/happing-bars';
 const locationsUrl = '/api/admin/locations';
@@ -259,6 +260,11 @@ describe('StoreListComponent', () => {
 
     expect(names()).toEqual(['関西の店舗', '場所なし']);
     expect(count()).toBe('2件');
+    // 地方は切り替えボタンで分かるため、場所は都道府県から表示する。
+    expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
+      '大阪府',
+      '京橋',
+    ]);
 
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).check();
