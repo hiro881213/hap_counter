@@ -48,6 +48,12 @@
   cursor: default;
 }
 
+// 非活性の行の灰色と見分けられるよう、開ける行のホバーは選択中より薄いアクセント色にする。
+// 選択中と非活性の行は、ホバーしても背景を変えない。
+tbody tr.store-row:not(.store-row-selected, .store-row-disabled):hover {
+  background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
+}
+
 tbody tr.store-row-selected {
   background: var(--color-accent-soft);
 }
