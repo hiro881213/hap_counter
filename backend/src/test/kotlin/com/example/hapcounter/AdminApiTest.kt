@@ -334,6 +334,24 @@ class AdminApiTest {
     }
 
     @Test
+    fun `stores default to BBS analysis disabled`() {
+        val store = createStore("店舗A").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeQuery("SELECT bbs_analysis_enabled FROM happing_bar_info WHERE id = '$store'").use {
+                    assertTrue(it.next())
+                    assertEquals(false, it.getBoolean(1))
+                    assertEquals(false, it.wasNull())
+                }
+                val failure = assertThrows(SQLException::class.java) {
+                    sql.executeUpdate("UPDATE happing_bar_info SET bbs_analysis_enabled = NULL WHERE id = '$store'")
+                }
+                assertEquals("23502", failure.sqlState)
+            }
+        }
+    }
+
+    @Test
     fun `manual visit saves are scoped to the store and overwrite the existing visit even when the date changes`() {
         val store = createStore("店舗A").read<String>("$.id")
         val other = createStore("店舗B").read<String>("$.id")
