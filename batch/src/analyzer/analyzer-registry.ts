@@ -2,6 +2,7 @@ import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
+import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { isInRange } from './post-fields.ts';
@@ -48,6 +49,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (_url, access) => fetchEsz(access),
       parse: parseEsz,
+    },
+  ],
+  [
+    'DEARS',
+    {
+      fetch: fetchDears,
+      parse: parseDears,
+      join: pages => pages.join('\n'),
     },
   ],
 ]);

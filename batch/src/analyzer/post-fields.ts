@@ -29,6 +29,25 @@ export function parseGender(gender: unknown): BbsPost['authorType'] {
   }
 }
 
+const japanOffsetMs = 9 * 60 * 60 * 1000;
+
+/** 日本時間の年月日・時分秒の文字列から日時を返す。存在しない日時は null にする。 */
+export function japanTime(
+  year: string,
+  month: string,
+  day: string,
+  hour: string,
+  minute: string,
+  second = '00',
+): Date | null {
+  const local = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
+  // Date.UTC が補正した存在しない日付は採用しない。
+  if (local.getUTCMonth() !== +month - 1 || local.getUTCDate() !== +day || +hour > 23 || +minute > 59 || +second > 59) {
+    return null;
+  }
+  return new Date(local.getTime() - japanOffsetMs);
+}
+
 export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
   return BigInt(internalNo) > BigInt(latestSavedNo);
 }
