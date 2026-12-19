@@ -334,17 +334,36 @@ class AdminApiTest {
     }
 
     @Test
-    fun `stores default to BBS analysis disabled`() {
-        val store = createStore("店舗A").read<String>("$.id")
+    fun `BBS analysis flag defaults to disabled, is saved on create and update, and is kept when omitted`() {
+        fun enabledInList(id: String): Boolean = JsonPath.read<List<Boolean>>(
+            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+            "$[?(@.id == '$id')].bbsAnalysisEnabled",
+        ).single()
+        fun update(id: String, vararg fields: Pair<String, Any>) = JsonPath.parse(
+            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
+                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        ).read<Boolean>("$.bbsAnalysisEnabled")
+
+        val disabled = createStore("店舗A")
+        assertEquals(false, disabled.read<Boolean>("$.bbsAnalysisEnabled"))
+        val disabledId = disabled.read<String>("$.id")
+        val enabledId = JsonPath.parse(
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗B", "bbsAnalysisEnabled" to true))
+                .andExpect(status().isCreated).andReturn().response.getContentAsString(Charsets.UTF_8),
+        ).also { assertEquals(true, it.read<Boolean>("$.bbsAnalysisEnabled")) }.read<String>("$.id")
+        assertEquals(false, enabledInList(disabledId))
+        assertEquals(true, enabledInList(enabledId))
+
+        assertEquals(true, update(disabledId, "bbsAnalysisEnabled" to true))
+        assertEquals(true, update(disabledId))
+        assertEquals(true, enabledInList(disabledId))
+        assertEquals(false, update(enabledId, "bbsAnalysisEnabled" to false))
+        assertEquals(false, enabledInList(enabledId))
+
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeQuery("SELECT bbs_analysis_enabled FROM happing_bar_info WHERE id = '$store'").use {
-                    assertTrue(it.next())
-                    assertEquals(false, it.getBoolean(1))
-                    assertEquals(false, it.wasNull())
-                }
                 val failure = assertThrows(SQLException::class.java) {
-                    sql.executeUpdate("UPDATE happing_bar_info SET bbs_analysis_enabled = NULL WHERE id = '$store'")
+                    sql.executeUpdate("UPDATE happing_bar_info SET bbs_analysis_enabled = NULL WHERE id = '$disabledId'")
                 }
                 assertEquals("23502", failure.sqlState)
             }

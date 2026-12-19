@@ -303,6 +303,11 @@ export interface components {
             locationId?: string;
             hpHomeUrl?: string;
             hpBbsUrl?: string;
+            /**
+             * @description Whether BBS analysis runs for the store.
+             * @default false
+             */
+            bbsAnalysisEnabled: boolean;
         };
         SaveHappingBarRequest: {
             name: string;
@@ -317,6 +322,8 @@ export interface components {
             hpHomeUrl?: string;
             /** @description Omit to keep the current URL. Send an empty string to clear it. */
             hpBbsUrl?: string;
+            /** @description Whether BBS analysis runs for the store. Omit to keep the current setting. */
+            bbsAnalysisEnabled?: boolean;
         };
         BbsVisitInfo: {
             /** Format: date */
@@ -358,6 +365,8 @@ export interface components {
             identifier?: string | null;
             hpHomeUrl?: string | null;
             hpBbsUrl?: string | null;
+            /** @description Whether BBS analysis runs for the store. */
+            bbsAnalysisEnabled: boolean;
             /**
              * @description Latest BBS analysis status, included in the store list response.
              * @enum {string}
