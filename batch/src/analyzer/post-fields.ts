@@ -1,4 +1,6 @@
+import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
+import { businessDate } from '../shared/business-date.ts';
 
 export function eligibleAuthor(value: unknown, excludedAuthors: readonly string[]): string | undefined {
   if (typeof value !== 'string' || !value.trim()) throw new Error('掲示板の投稿者名が取得できません。');
@@ -29,6 +31,15 @@ export function parseGender(gender: unknown): BbsPost['authorType'] {
 
 export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
   return BigInt(internalNo) > BigInt(latestSavedNo);
+}
+
+/** 登録済みの最大の投稿Noより新しく、取得日付（5:00区切り）の投稿かを返す。範囲を省略した条件は問わない。 */
+export function isInRange(
+  { internalNo, postedAt }: Pick<BbsPost, 'internalNo' | 'postedAt'>,
+  { targetDate, latestSavedNo }: AnalysisRange,
+): boolean {
+  if (latestSavedNo && !isNewerNo(internalNo, latestSavedNo)) return false;
+  return !targetDate || (!!postedAt && businessDate(postedAt) === targetDate);
 }
 
 /**

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isNewerNo, parseVisitPost } from './post-fields.ts';
+import { isInRange, isNewerNo, parseVisitPost } from './post-fields.ts';
 
 test('16桁の投稿Noも、数値の精度を落とさずに新旧を比べる', () => {
   assert.equal(isNewerNo('9007199254740993', '9007199254740992'), true);
@@ -22,4 +22,20 @@ test('来店予告掲示板の投稿は、店舗のお知らせと除外投稿�
   assert.equal(parseVisitPost(fields, ['山']), undefined);
   assert.throws(() => parseVisitPost({ ...fields, comment: null }, []), /本文/);
   assert.throws(() => parseVisitPost({ ...fields, timestamp: undefined }, []), /番号が不正/);
+});
+
+test('取得日付は日本時間の5:00で区切り、投稿Noは登録済みより新しいものだけを範囲に含める', () => {
+  const post = (postedAt: string | null, internalNo = '10') => ({
+    internalNo,
+    postedAt: postedAt === null ? null : new Date(postedAt),
+  });
+  const targetDate = '2026-12-19';
+  assert.equal(isInRange(post('2026-12-19T05:00:00+09:00'), { targetDate }), true);
+  assert.equal(isInRange(post('2026-12-20T04:59:59+09:00'), { targetDate }), true);
+  assert.equal(isInRange(post('2026-12-19T04:59:59+09:00'), { targetDate }), false);
+  assert.equal(isInRange(post('2026-12-20T05:00:00+09:00'), { targetDate }), false);
+  assert.equal(isInRange(post(null), { targetDate }), false);
+  assert.equal(isInRange(post(null), {}), true);
+  assert.equal(isInRange(post(null, '10'), { latestSavedNo: '9' }), true);
+  assert.equal(isInRange(post(null, '10'), { latestSavedNo: '10' }), false);
 });
