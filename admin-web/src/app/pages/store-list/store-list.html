@@ -57,16 +57,24 @@
       @for (bar of regionRecords(); track bar.id) {
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';
+        <!-- BBS解析が無効な店舗は非活性で表示し、選択やBBS解析詳細への遷移をさせない。 -->
         <tr class="store-row" [class.store-row-selected]="selectedIds().has(bar.id)"
-          (click)="openBbsDetail($event, detailRoute)">
+          [class.store-row-disabled]="!bar.bbsAnalysisEnabled"
+          (click)="bar.bbsAnalysisEnabled && openBbsDetail($event, detailRoute)">
           <!-- 無効なチェックボックスはポインターイベントを受けないため、ツールチップはセルに付ける。 -->
-          <td class="list-select-cell" [matTooltip]="bar.hpBbsUrl ? '' : 'BBS URLが未設定です'">
-            <mat-checkbox [aria-label]="bar.name + 'を選択'" [checked]="selectedIds().has(bar.id)"
-              [disabled]="!bar.hpBbsUrl"
-              (change)="toggleStore(bar.id, $event.checked)" />
+          <td class="list-select-cell" [matTooltip]="bar.bbsAnalysisEnabled && !bar.hpBbsUrl ? 'BBS URLが未設定です' : ''">
+            @if (bar.bbsAnalysisEnabled) {
+              <mat-checkbox [aria-label]="bar.name + 'を選択'" [checked]="selectedIds().has(bar.id)"
+                [disabled]="!bar.hpBbsUrl"
+                (change)="toggleStore(bar.id, $event.checked)" />
+            }
           </td>
           <td class="list-heading-cell">
-            <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
+            @if (bar.bbsAnalysisEnabled) {
+              <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
+            } @else {
+              <span class="store-detail-link">{{ bar.name }}</span>
+            }
             @if (bar.identifier) {
               <span class="list-subtext">{{ bar.identifier }}</span>
             }

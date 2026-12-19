@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { district, prefecture, region } from '../../../testing/location-fixtures';
 import { buildStoreLocations } from '../store-locations';
@@ -227,5 +228,30 @@ describe('StoreDialogComponent', () => {
     await identifier.setValue('Store_B-02');
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).toHaveBeenLastCalledWith({ name: '更新店舗', identifier: 'Store_B-02' });
+  });
+  it('sends the BBS analysis toggle when adding and only when it changes when editing', async () => {
+    const adding = mount({ locations: buildStoreLocations([region, prefecture, district]) });
+    const addToggle = await adding.loader.getHarness(MatSlideToggleHarness);
+    expect(await addToggle.getLabelText()).toBe('BBS解析');
+    expect(await addToggle.isChecked()).toBe(false);
+    await (await adding.loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue('新店舗');
+    await (
+      await adding.loader.getHarness(MatMenuHarness)
+    ).clickItem({ text: '関東' }, { text: '東京都' }, { text: '新宿' });
+    await addToggle.toggle();
+    adding.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(adding.close).toHaveBeenCalledWith(
+      expect.objectContaining({ name: '新店舗', locationId: district.identifierId, bbsAnalysisEnabled: true }),
+    );
+    TestBed.resetTestingModule();
+
+    const editing = mount({ locations: null, store: { name: '既存店舗', bbsAnalysisEnabled: true } });
+    const editToggle = await editing.loader.getHarness(MatSlideToggleHarness);
+    expect(await editToggle.isChecked()).toBe(true);
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗' });
+    await editToggle.toggle();
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗', bbsAnalysisEnabled: false });
   });
 });

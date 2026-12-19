@@ -96,7 +96,7 @@ describe('AdminAppComponent', () => {
     const http = TestBed.inject(HttpTestingController);
     const stores = [
       { id: 'store-a', name: '店舗A' },
-      { id: 'store-b', name: '店舗B', hpBbsUrl: 'https://example.org/bbs' },
+      { id: 'store-b', name: '店舗B', hpBbsUrl: 'https://example.org/bbs', bbsAnalysisEnabled: true },
     ];
 
     await router.navigateByUrl('/stores');

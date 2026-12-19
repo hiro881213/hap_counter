@@ -72,14 +72,17 @@ internal class AdminHappingBarController(
     }
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
-        val fields = validatedFields(request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl)
+        val fields = validatedFields(
+            request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
+            request.bbsAnalysisEnabled,
+        )
         return ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(service.create(fields)))
     }
 
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(
             request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
-            allowClearingIdentifier = true,
+            request.bbsAnalysisEnabled, allowClearingIdentifier = true,
         )
         return ResponseEntity.ok(storeInfo(service.update(id, fields)))
     }
@@ -95,11 +98,14 @@ internal class AdminHappingBarController(
         locationId: UUID?,
         homeUrl: String?,
         bbsUrl: String?,
+        bbsAnalysisEnabled: Boolean?,
         allowClearingIdentifier: Boolean = false,
     ): HappingBarFields {
         if (!allowClearingIdentifier && identifier == "") throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         return validator.checked(
-            HappingBarFields(name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim()),
+            HappingBarFields(
+                name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim(), bbsAnalysisEnabled,
+            ),
         )
     }
 
@@ -121,6 +127,7 @@ internal class AdminHappingBarController(
         .locationId(model.locationId)
         .hpHomeUrl(model.hpHomeUrl)
         .hpBbsUrl(model.hpBbsUrl)
+        .bbsAnalysisEnabled(model.bbsAnalysisEnabled)
         .createdAt(model.createdAt)
         .updatedAt(model.updatedAt)
         .bbsAnalyticsStatus(model.bbsAnalyticsStatus?.let { HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(it.name) })

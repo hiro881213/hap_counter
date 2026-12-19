@@ -14,6 +14,7 @@ internal object Stores : Table("happing_bar_info") {
     val locationId = javaUUID("location_id").nullable()
     val hpHomeUrl = varchar("hp_home_url", 64).nullable()
     val hpBbsUrl = varchar("hp_bbs_url", 64).nullable()
+    val bbsAnalysisEnabled = bool("bbs_analysis_enabled")
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
     val updatedAt = timestampWithTimeZone("updated_at").databaseGenerated()
     override val primaryKey = PrimaryKey(id)

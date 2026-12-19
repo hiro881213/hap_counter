@@ -98,10 +98,11 @@ export class StoreListComponent {
     return path?.[0] === this.region() ? path.slice(1) : path;
   }
 
-  // BBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
+  // BBS解析が有効でBBS URLがある店舗だけを選択でき、一覧の更新で消えた店舗や選択できなくなった店舗は選択から外す。
   private readonly checkedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly selectableIds = computed(
-    () => new Set((this.regionRecords() ?? []).filter(bar => bar.hpBbsUrl).map(bar => bar.id)),
+    () =>
+      new Set((this.regionRecords() ?? []).filter(bar => bar.bbsAnalysisEnabled && bar.hpBbsUrl).map(bar => bar.id)),
   );
   protected readonly selectedIds = computed(
     () => new Set([...this.selectableIds()].filter(id => this.checkedIds().has(id))),

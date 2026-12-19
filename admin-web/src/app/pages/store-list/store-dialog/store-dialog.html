@@ -94,6 +94,9 @@
       </button>
       <span class="bbs-url-status" role="status">{{ bbsStatus() === 'idle' ? '' : bbsStatusLabel() }}</span>
     </div>
+    <mat-slide-toggle class="bbs-analysis-toggle" name="bbsAnalysisEnabled" formControlName="bbsAnalysisEnabled">
+      BBS解析
+    </mat-slide-toggle>
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>

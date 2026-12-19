@@ -7,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { Subscription } from 'rxjs';
 import type { components } from '../../../../../../api-types/schema';
@@ -16,7 +17,8 @@ import type { StoreLocations } from '../store-locations';
 export type StoreDetails = Pick<
   components['schemas']['HappingBarInfo'],
   'name' | 'identifier' | 'locationId' | 'hpHomeUrl' | 'hpBbsUrl'
->;
+> &
+  Partial<Pick<components['schemas']['HappingBarInfo'], 'bbsAnalysisEnabled'>>;
 
 export interface StoreDialogData {
   readonly locations: StoreLocations | null;
@@ -34,6 +36,7 @@ export type StoreDialogResult = components['schemas']['SaveHappingBarRequest'];
     MatFormFieldModule,
     MatInputModule,
     MatMenuModule,
+    MatSlideToggleModule,
     MatTooltipModule,
   ],
   templateUrl: './store-dialog.html',
@@ -59,6 +62,7 @@ export class StoreDialogComponent {
   private readonly initialIdentifier = this.data.store?.identifier ?? '';
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
+  private readonly initialBbsAnalysisEnabled = this.data.store?.bbsAnalysisEnabled ?? false;
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
   protected readonly identifierMaxLength = 32;
   protected readonly urlMaxLength = 64;
@@ -67,6 +71,7 @@ export class StoreDialogComponent {
     identifier: [this.initialIdentifier, Validators.pattern(/^[A-Za-z0-9_-]{1,32}$/)],
     hpHomeUrl: [this.initialHomeUrl, Validators.maxLength(this.urlMaxLength)],
     hpBbsUrl: [this.initialBbsUrl, Validators.maxLength(this.urlMaxLength)],
+    bbsAnalysisEnabled: [this.initialBbsAnalysisEnabled],
   });
   private readonly values = formValues(this.form);
   private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl.trim());
@@ -82,7 +87,7 @@ export class StoreDialogComponent {
   });
   protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
-    const { name, identifier, hpHomeUrl } = this.values();
+    const { name, identifier, hpHomeUrl, bbsAnalysisEnabled } = this.values();
     const district = this.selectedDistrict();
     if (this.form.invalid || (this.creating && !district)) return null;
     const homeUrl = hpHomeUrl.trim();
@@ -95,6 +100,7 @@ export class StoreDialogComponent {
       locationId: district?.id,
       hpHomeUrl: homeUrl === this.initialHomeUrl ? undefined : homeUrl,
       hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
+      bbsAnalysisEnabled: bbsAnalysisEnabled === this.initialBbsAnalysisEnabled ? undefined : bbsAnalysisEnabled,
     };
   });
 

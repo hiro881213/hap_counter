@@ -17,6 +17,7 @@ internal data class HappingBar(
     val locationId: UUID?,
     val hpHomeUrl: String?,
     val hpBbsUrl: String?,
+    val bbsAnalysisEnabled: Boolean,
     val createdAt: OffsetDateTime,
     val updatedAt: OffsetDateTime,
     val bbsAnalyticsStatus: BbsAnalyticsStatus? = null,
@@ -31,6 +32,8 @@ internal data class HappingBarFields(
     val locationId: UUID?,
     @field:Size(max = 64) @field:Pattern(regexp = POSTGRES_TEXT) val hpHomeUrl: String?,
     @field:Size(max = 64) @field:Pattern(regexp = POSTGRES_TEXT) val hpBbsUrl: String?,
+    /** 更新時は null なら現在の値を維持する。 */
+    val bbsAnalysisEnabled: Boolean?,
 )
 
 internal enum class BbsAnalyticsStatus {
