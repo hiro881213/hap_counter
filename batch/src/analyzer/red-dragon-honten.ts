@@ -3,7 +3,7 @@ import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } from './paging.ts';
-import { eligibleAuthor, isInRange, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, isInRange, japanTime, parseInternalNo } from './post-fields.ts';
 
 /** 1ページの投稿数。`pg` には表示を始める投稿の位置を指定する。 */
 const postsPerPage = 10;
@@ -129,18 +129,11 @@ function parseAuthorType(src: string | undefined): BbsPost['authorType'] {
   }
 }
 
-const japanOffsetMs = 9 * 60 * 60 * 1000;
-
 function parsePostedAt(text: string): Date | null {
   const match = text.match(
     /^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?:\([a-z]{3}\))?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/i,
   );
   if (!match) return null;
   const [, year, month, day, hour, minute, second = '00'] = match;
-  const local = new Date(Date.UTC(+year, +month - 1, +day, +hour, +minute, +second));
-  // Date.UTC が補正した存在しない日付は採用しない。
-  if (local.getUTCMonth() !== +month - 1 || local.getUTCDate() !== +day || +hour > 23 || +minute > 59 || +second > 59) {
-    return null;
-  }
-  return new Date(local.getTime() - japanOffsetMs);
+  return japanTime(year, month, day, hour, minute, second);
 }
