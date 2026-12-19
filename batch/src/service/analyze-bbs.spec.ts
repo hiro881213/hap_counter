@@ -317,7 +317,7 @@ test('先頭の投稿保存が完了してから成功または失敗の履歴�
   }
 });
 
-test('除外名に部分一致する投稿が続いても、最初の対象投稿だけを保存する', async t => {
+test('除外名に部分一致する投稿を除き、残りの投稿をすべて保存する', async t => {
   const html = ['店長＠イベント', '本日スタッフ担当', '副店長', '山田', '佐藤']
     .map(
       (author, index) => `<div class="art">
@@ -347,6 +347,14 @@ test('除外名に部分一致する投稿が続いても、最初の対象投�
           {
             internalNo: '4',
             authorName: '山田',
+            authorType: 'OTHER',
+            postedAt: null,
+            title: '予定',
+            content: '行きます',
+          },
+          {
+            internalNo: '5',
+            authorName: '佐藤',
             authorType: 'OTHER',
             postedAt: null,
             title: '予定',
@@ -465,35 +473,34 @@ test('取得日付の投稿が複数ページにある場合は、全ページ�
   );
 });
 
-test('RED_DRAGON_HONTEN は取得日付や投稿Noまでの解析を指定しても無視し、掲示板URLの先頭の投稿だけを保存する', async t => {
-  const html = [2, 1]
-    .map(
-      number => `<div class="art"><strong>予定</strong>
+test('RED_DRAGON_HONTEN の投稿Noまでの解析では、ページのずれで重複した投稿を1件にまとめ、原文を改行でつなぐ', async t => {
+  const article = (number: number) => `<div class="art"><strong>予定</strong>
         <div class="art-info"><b>山田</b><span class="num">${number}</span></div>
-        <img src="./cmn/time.png"> 2026/12/${number}(Tue) 20:00
-        <p><span style="color:#123456">行きます</span></p></div>`,
-    )
-    .join('');
-  for (const range of [{ targetDate: '2026-12-01' }, { untilSavedPost: true }]) {
-    const accessBbs = t.mock.fn(async () => html);
-    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
-    const result = await analyzeBbs(id, {
-      findStore: async () => ({ ...store, latestPostNo: '5' }),
-      accessBbs,
-      savePosts,
-      saveResult: async () => {},
-      ...range,
-    });
-    assert.equal(result, html);
-    assert.deepEqual(
-      accessBbs.mock.calls.map(call => call.arguments),
-      [[hpBbsUrl]],
-    );
-    assert.deepEqual(
-      savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
-      [['2']],
-    );
-  }
+        <p><span style="color:#123456">行きます</span></p></div>`;
+  // 1ページ目の取得後に投稿が増え、2ページ目の先頭に 8 がもう一度現れる。
+  const pages = [
+    [9, 8],
+    [8, 7, 6],
+    [5, 4],
+  ].map(numbers => numbers.map(article).join(''));
+  const accessBbs = t.mock.fn(async (url: string) => pages[Number(new URL(url).searchParams.get('pg') ?? 0) / 10]);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, latestPostNo: '5' }),
+    accessBbs,
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, pages.join('\n'));
+  assert.deepEqual(
+    accessBbs.mock.calls.map(call => call.arguments[0]),
+    [hpBbsUrl, `${hpBbsUrl}?pg=10&bbs=0`, `${hpBbsUrl}?pg=20&bbs=0`],
+  );
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['9', '8', '7', '6']],
+  );
 });
 
 test('投稿Noまでの解析では、登録済みの最大の投稿Noより新しい投稿を全ページ分まとめて保存する', async t => {

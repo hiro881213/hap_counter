@@ -41,9 +41,13 @@ export async function analyzeBbs(
     const analyzer = resolveAnalyzer(identifier, url);
     const range = untilSavedPost ? { latestSavedNo: store.latestPostNo ?? undefined } : { targetDate };
     const pages = await analyzer.fetch(accessBbs, range);
-    // 複数ページになるのは JSON の掲示板だけなので、原文のまま配列にまとめる。
-    html = pages.length > 1 ? `[${pages.join(',\n')}]` : (pages[0] ?? '');
-    const posts = pages.flatMap(page => analyzer.parse(page, store.excludedAuthors, range));
+    html = analyzer.join(pages);
+    // ページを順に取得する間に新しい投稿が増えると、同じ投稿が次のページにも現れるため1件にまとめる。
+    const posts = [
+      ...new Map(
+        pages.flatMap(page => analyzer.parse(page, store.excludedAuthors, range)).map(post => [post.internalNo, post]),
+      ).values(),
+    ];
     // 途中で失敗して最大の投稿Noだけが進まないよう、全ページの取得後にまとめて登録する。
     if (posts.length) await savePosts(id, posts, executedAt);
   } catch (error) {

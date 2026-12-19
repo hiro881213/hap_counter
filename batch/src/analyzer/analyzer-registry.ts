@@ -7,13 +7,17 @@ import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { isNewerNo } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
-import { parseRedDragonHonten } from './red-dragon-honten.ts';
+import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
   fetch?: (url: URL, access: AccessBbs, range: AnalysisRange) => Promise<string[]>;
   parse: (html: string, excludedAuthors: readonly string[], range: AnalysisRange) => BbsPost[];
+  /** 複数ページの原文を1つにまとめる。省略時は JSON の配列にする。 */
+  join?: (pages: string[]) => string;
 }
+
+const joinJson = (pages: string[]) => `[${pages.join(',\n')}]`;
 
 const analyzers = new Map<string, BbsAnalyzer>([
   [
@@ -32,10 +36,9 @@ const analyzers = new Map<string, BbsAnalyzer>([
   [
     'RED_DRAGON_HONTEN',
     {
-      parse(html, excludedAuthors) {
-        const post = parseRedDragonHonten(html, excludedAuthors);
-        return post ? [post] : [];
-      },
+      fetch: fetchRedDragonHonten,
+      parse: parseRedDragonHonten,
+      join: pages => pages.join('\n'),
     },
   ],
   [
@@ -65,5 +68,6 @@ export function resolveAnalyzer(identifier: Store['identifier'], url: string) {
     fetch: async (access: AccessBbs, range: AnalysisRange) =>
       analyzer.fetch ? analyzer.fetch(parsed, access, range) : [await access(url)],
     parse: analyzer.parse,
+    join: (pages: string[]) => (pages.length > 1 ? (analyzer.join ?? joinJson)(pages) : (pages[0] ?? '')),
   };
 }
