@@ -1,8 +1,9 @@
 import { load, type CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate, dayMs } from '../shared/business-date.ts';
-import { eligibleAuthor, isNewerNo, parseInternalNo } from './post-fields.ts';
+import { businessDate } from '../shared/business-date.ts';
+import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } from './paging.ts';
+import { eligibleAuthor, isInRange, parseInternalNo } from './post-fields.ts';
 
 /** 1ページの投稿数。`pg` には表示を始める投稿の位置を指定する。 */
 const postsPerPage = 10;
@@ -30,83 +31,18 @@ export async function fetchRedDragonHonten(
   access: AccessBbs,
   { targetDate, latestSavedNo }: AnalysisRange,
 ): Promise<string[]> {
-  const fetchPage = (page: number) => access(redDragonHontenPageUrl(url, page));
-  if (latestSavedNo) return fetchUntil(fetchPage, latestSavedNo);
-  const latest = await fetchPage(0);
-  return targetDate ? fetchDate(fetchPage, latest, targetDate) : [latest];
+  const bbs: PagedBbs = {
+    firstPage: 0,
+    fetchPage: page => access(redDragonHontenPageUrl(url, page)),
+    summarize: pageInfo,
+  };
+  if (latestSavedNo) return fetchPagesUntil(bbs, latestSavedNo);
+  const latest = await bbs.fetchPage(bbs.firstPage);
+  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, pagesPerDay) : [latest];
 }
 
-type FetchPage = (page: number) => Promise<string>;
-
-/**
- * 最新のページから、登録済みの投稿Noに届くまで次のページを取得して返す。
- * 登録済みの投稿が掲示板から削除されていても、それより古い番号が現れたページで止まる。
- */
-async function fetchUntil(fetchPage: FetchPage, latestSavedNo: string): Promise<string[]> {
-  const pages: string[] = [];
-  for (let page = 0; page <= lastPage; page++) {
-    const html = await fetchPage(page);
-    pages.push(html);
-    const { internalNos } = pageInfo(html);
-    if (!internalNos.length || internalNos.some(no => !isNewerNo(no, latestSavedNo))) break;
-  }
-  return pages;
-}
-
-/**
- * 新しい順に並ぶページから、その日の投稿がある最初のページを探し、
- * その日の投稿がなくなるまで次のページを取得して返す。
- */
-async function fetchDate(fetchPage: FetchPage, latest: string, targetDate: string): Promise<string[]> {
-  const latestDates = pageInfo(latest).dates;
-  const latestDate = latestDates.at(-1);
-  if (!latestDate || latestDate < targetDate) return [];
-
-  const pages: string[] = [];
-  let nextPage = 1;
-  if (latestDates.includes(targetDate)) {
-    pages.push(latest);
-  } else {
-    let first = 1;
-    let last = lastPage;
-    let page = Math.min(last, Math.max(first, pagesPerDay * daysBetween(targetDate, latestDate)));
-    while (first <= last) {
-      const html = await fetchPage(page);
-      const { dates } = pageInfo(html);
-      if (dates.includes(targetDate)) {
-        if (!pages.length) nextPage = page + 1;
-        pages.unshift(html);
-        // 同じ日の投稿が直前のページにもないかを確認する。
-        last = --page;
-        continue;
-      }
-      // 投稿がない最後より後のページは、対象日より古いページと同じく手前を探す。
-      if ((dates.at(0) ?? '') > targetDate) first = page + 1;
-      else last = page - 1;
-      page = Math.floor((first + last) / 2);
-    }
-  }
-
-  for (; pages.length && nextPage <= lastPage; nextPage++) {
-    const html = await fetchPage(nextPage);
-    if (!pageInfo(html).dates.includes(targetDate)) break;
-    pages.push(html);
-  }
-  return pages;
-}
-
-function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(to) - Date.parse(from)) / dayMs);
-}
-
-interface PageInfo {
-  internalNos: string[];
-  /** ページ内の投稿日付。古い順に並べる。 */
-  dates: string[];
-}
-
-/** 除外する投稿者も含め、ページ内の全投稿の番号と日付を返す。 */
-function pageInfo(html: string): PageInfo {
+/** 除外する投稿者も含め、ページ内の全投稿の番号と日付を返す。投稿のないページは掲示板の最後より後とみなす。 */
+function pageInfo(html: string): PageSummary {
   const $ = loadPage(html);
   const internalNos: string[] = [];
   const dates: string[] = [];
@@ -115,7 +51,7 @@ function pageInfo(html: string): PageInfo {
     internalNos.push(internalNo);
     if (postedAt) dates.push(businessDate(postedAt));
   }
-  return { internalNos, dates: dates.sort() };
+  return { internalNos, dates: dates.sort(), lastPage: internalNos.length ? lastPage : -1 };
 }
 
 function loadPage(html: string): CheerioAPI {
@@ -147,7 +83,7 @@ function readArticleInfo($: CheerioAPI, article: Article): Pick<BbsPost, 'intern
 export function parseRedDragonHonten(
   html: string,
   excludedAuthors: readonly string[],
-  { targetDate, latestSavedNo }: AnalysisRange = {},
+  range: AnalysisRange = {},
 ): BbsPost[] {
   const $ = loadPage(html);
   const posts: BbsPost[] = [];
@@ -158,8 +94,7 @@ export function parseRedDragonHonten(
     if (!authorName) continue;
 
     const { internalNo, postedAt } = readArticleInfo($, article);
-    if (latestSavedNo && !isNewerNo(internalNo, latestSavedNo)) continue;
-    if (targetDate && !(postedAt && businessDate(postedAt) === targetDate)) continue;
+    if (!isInRange({ internalNo, postedAt }, range)) continue;
 
     const title = article.children('strong').first();
     const body = article

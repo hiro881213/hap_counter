@@ -1,96 +1,49 @@
 import type { AccessBbs } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate, dayMs } from '../shared/business-date.ts';
-import { eligibleAuthor, isNewerNo, parseGender, parseInternalNo } from './post-fields.ts';
+import { businessDate } from '../shared/business-date.ts';
+import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } from './paging.ts';
+import { eligibleAuthor, parseGender, parseInternalNo } from './post-fields.ts';
 
 type RawPost = Record<string, unknown> | null;
 
-const pageFetcher = (url: URL, access: AccessBbs) => (page: number) =>
-  access(new URL(`/bbs-api/posts?page=${page}`, url).href);
+function pagedBbs(url: URL, access: AccessBbs): PagedBbs {
+  return {
+    firstPage: 1,
+    fetchPage: page => access(new URL(`/bbs-api/posts?page=${page}`, url).href),
+    summarize: pageInfo,
+  };
+}
 
 /**
- * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、新しい順に並ぶページから
- * その日の投稿がある最初のページを探し、その日の投稿がなくなるまで次のページを取得して返す。
+ * 取得日付を省略した場合は最新のページだけを返す。指定した場合は、その日の投稿があるページを返す。
+ * 通常は1日分が1ページのため、日数の差から見当をつけて探し始める。
  */
 export async function fetchHideOutTen(url: URL, access: AccessBbs, targetDate?: string): Promise<string[]> {
-  const fetchPage = pageFetcher(url, access);
-  const latest = await fetchPage(1);
-  if (!targetDate) return [latest];
-
-  const { dates: latestDates, totalPages } = pageInfo(latest);
-  const latestDate = latestDates.at(-1);
-  if (!latestDate || latestDate < targetDate) return [];
-
-  const pages: string[] = [];
-  let nextPage = 2;
-  if (latestDates.includes(targetDate)) {
-    pages.push(latest);
-  } else {
-    let first = 2;
-    let last = totalPages;
-    // 通常は1日分が1ページのため、日数の差から見当をつけて探し始める。
-    let page = Math.min(last, 1 + daysBetween(targetDate, latestDate));
-    while (first <= last) {
-      const json = await fetchPage(page);
-      const { dates } = pageInfo(json);
-      if (dates.includes(targetDate)) {
-        if (!pages.length) nextPage = page + 1;
-        pages.unshift(json);
-        // 同じ日の投稿が直前のページにもないかを確認する。
-        last = --page;
-        continue;
-      }
-      if ((dates.at(-1) ?? '') > targetDate) first = page + 1;
-      else last = page - 1;
-      page = Math.floor((first + last) / 2);
-    }
-  }
-
-  for (; pages.length && nextPage <= totalPages; nextPage++) {
-    const json = await fetchPage(nextPage);
-    if (!pageInfo(json).dates.includes(targetDate)) break;
-    pages.push(json);
-  }
-  return pages;
+  const bbs = pagedBbs(url, access);
+  const latest = await bbs.fetchPage(bbs.firstPage);
+  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, 1) : [latest];
 }
 
-/**
- * 最新のページから、登録済みの投稿Noに届くまで次のページを取得して返す。
- * 各ページの先頭にはその日で最も古い固定投稿が入るため、並び順ではなくページ内の番号で判定する。
- * 登録済みの投稿が掲示板から削除されていても、それより古い番号が現れたページで止まる。
- */
+/** 最新のページから、登録済みの投稿Noに届くまで次のページを取得して返す。各ページの先頭にはその日で最も古い固定投稿が入る。 */
 export async function fetchHideOutTenUntil(url: URL, access: AccessBbs, latestSavedNo: string): Promise<string[]> {
-  const fetchPage = pageFetcher(url, access);
-  const pages: string[] = [];
-  for (let page = 1, totalPages = 1; page <= totalPages; page++) {
-    const json = await fetchPage(page);
-    pages.push(json);
-    const info = pageInfo(json);
-    if (info.posts.some(post => !isNewerNo(parseInternalNo(post?.number), latestSavedNo))) break;
-    totalPages = info.totalPages;
-  }
-  return pages;
+  return fetchPagesUntil(pagedBbs(url, access), latestSavedNo);
 }
 
-function daysBetween(from: string, to: string): number {
-  return (Date.parse(to) - Date.parse(from)) / dayMs;
-}
-
-interface PageInfo {
-  posts: RawPost[];
-  /** ページ内の投稿日付。古い順に並べる。 */
-  dates: string[];
-  totalPages: number;
-}
-
-function pageInfo(json: string): PageInfo {
+function pageInfo(json: string): PageSummary {
   const { posts, totalPages } = parseJson(json) ?? {};
   if (!Array.isArray(posts) || !Number.isInteger(totalPages)) throw new Error('掲示板のページ情報が不正です。');
   const dates = posts
     .map(post => new Date(post?.createdAt ?? Number.NaN))
     .filter(time => Number.isFinite(time.getTime()))
     .map(businessDate);
-  return { posts, dates: dates.sort(), totalPages };
+  return {
+    // 番号は投稿Noまでの取得でだけ使うため、必要になったときに検証する。
+    get internalNos() {
+      return posts.map((post: RawPost) => parseInternalNo(post?.number));
+    },
+    dates: dates.sort(),
+    lastPage: totalPages,
+  };
 }
 
 /** 16桁の投稿番号は JavaScript の安全な整数範囲を超えるため、数値に変換せず原文のまま返す。 */

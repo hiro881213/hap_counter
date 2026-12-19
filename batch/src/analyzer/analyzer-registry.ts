@@ -1,11 +1,10 @@
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
-import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
-import { isNewerNo } from './post-fields.ts';
+import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 
@@ -25,12 +24,8 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (url, access, { targetDate, latestSavedNo }) =>
         latestSavedNo ? fetchHideOutTenUntil(url, access, latestSavedNo) : fetchHideOutTen(url, access, targetDate),
-      parse: (json, excludedAuthors, { targetDate, latestSavedNo }) =>
-        parseHideOutTen(json, excludedAuthors).filter(
-          ({ internalNo, postedAt }) =>
-            (!latestSavedNo || isNewerNo(internalNo, latestSavedNo)) &&
-            (!targetDate || (postedAt && businessDate(postedAt) === targetDate)),
-        ),
+      parse: (json, excludedAuthors, range) =>
+        parseHideOutTen(json, excludedAuthors).filter(post => isInRange(post, range)),
     },
   ],
   [

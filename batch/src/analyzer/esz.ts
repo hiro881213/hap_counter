@@ -1,7 +1,7 @@
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
-import { isNewerNo, parseVisitPost, parseVisitTime } from './post-fields.ts';
+import { isInRange, parseVisitPost, parseVisitTime } from './post-fields.ts';
 
 // 掲示板のHTMLには投稿が含まれず、Firestore も直接は読めないため、ページ内のスクリプトと同じ API から取得する。
 // API は新しい順に最大100件を返し、それより古い投稿の取得や日付での絞り込みには対応していない。
@@ -38,9 +38,6 @@ export function parseEsz(
       { name: raw?.name, gender: raw?.gender, comment: raw?.comment, timestamp: raw?.timestamp },
       excludedAuthors,
     );
-    if (!post?.postedAt) return [];
-    if (latestSavedNo && !isNewerNo(post.internalNo, latestSavedNo)) return [];
-    if (targetDate && businessDate(post.postedAt) !== targetDate) return [];
-    return [post];
+    return post?.postedAt && isInRange(post, { targetDate, latestSavedNo }) ? [post] : [];
   });
 }
