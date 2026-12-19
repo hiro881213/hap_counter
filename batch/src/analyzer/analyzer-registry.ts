@@ -4,7 +4,8 @@ import type { Store } from '../model/store.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
-import { fetchHideOutTen, fetchHideOutTenUntil, isNewerNo, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
+import { isNewerNo } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 

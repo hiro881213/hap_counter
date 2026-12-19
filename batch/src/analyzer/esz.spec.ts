@@ -86,6 +86,12 @@ test('最新100件にその日の投稿がすべて含まれるとは限らな�
   for (const oldest of ['2026-12-18T20:00:00.000Z', '2026-12-20T00:00:00.000Z']) {
     assert.throws(() => parseEsz(full(oldest), [], { targetDate: '2026-12-19' }), /最新100件/);
   }
+  // 店舗のお知らせや除外投稿者の投稿も、取得できた範囲の判定に含める。
+  const withNotice = page([
+    ...Array.from({ length: eszLimit - 1 }, () => post('male')),
+    post('staff', 'ESZ', '2026-12-18T00:00:00.000Z'),
+  ]);
+  assert.equal(parseEsz(withNotice, [], { targetDate: '2026-12-19' }).length, eszLimit - 1);
   // 100件に満たなければ、掲示板の全投稿を取得できている。
   assert.deepEqual(parseEsz(page([post('male')]), [], { targetDate: '2026-12-18' }), []);
 });

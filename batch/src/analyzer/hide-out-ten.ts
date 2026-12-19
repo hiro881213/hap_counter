@@ -1,7 +1,7 @@
 import type { AccessBbs } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
-import { eligibleAuthor, parseGender, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, isNewerNo, parseGender, parseInternalNo } from './post-fields.ts';
 
 type RawPost = Record<string, unknown> | null;
 
@@ -70,10 +70,6 @@ export async function fetchHideOutTenUntil(url: URL, access: AccessBbs, latestSa
     totalPages = info.totalPages;
   }
   return pages;
-}
-
-export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
-  return BigInt(internalNo) > BigInt(latestSavedNo);
 }
 
 function daysBetween(from: string, to: string): number {
