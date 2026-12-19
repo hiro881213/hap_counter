@@ -26,3 +26,43 @@ export function parseGender(gender: unknown): BbsPost['authorType'] {
       return 'OTHER';
   }
 }
+
+export function isNewerNo(internalNo: string, latestSavedNo: string): boolean {
+  return BigInt(internalNo) > BigInt(latestSavedNo);
+}
+
+/**
+ * 来店予告掲示板（RED DRAGON本店・ESZ など同じ仕組みの掲示板）の投稿日時を読む。
+ * 掲示板に投稿Noがないため、新しい投稿ほど大きくなる投稿日時のミリ秒で代用する。
+ */
+export function parseVisitTime(timestamp: unknown): { postedAt: Date; internalNo: string } {
+  const postedAt = new Date(typeof timestamp === 'string' ? timestamp : Number.NaN);
+  return { postedAt, internalNo: parseInternalNo(String(postedAt.getTime())) };
+}
+
+interface VisitFields {
+  name: unknown;
+  gender: unknown;
+  comment: unknown;
+  timestamp: unknown;
+}
+
+/** 来店予告掲示板の投稿を変換する。店舗のお知らせと除外投稿者の投稿は undefined を返す。 */
+export function parseVisitPost(
+  { name, gender, comment, timestamp }: VisitFields,
+  excludedAuthors: readonly string[],
+): BbsPost | undefined {
+  // 店舗からのお知らせは来店予告ではないため、除外投稿者名の設定にかかわらず対象外とする。
+  if (gender === 'staff') return undefined;
+  const authorName = eligibleAuthor(name, excludedAuthors);
+  if (!authorName) return undefined;
+  if (typeof comment !== 'string') throw new Error('掲示板の本文が取得できません。');
+  return {
+    ...parseVisitTime(timestamp),
+    authorName,
+    authorType: parseGender(gender),
+    // 掲示板にタイトルはない。
+    title: '',
+    content: comment,
+  };
+}

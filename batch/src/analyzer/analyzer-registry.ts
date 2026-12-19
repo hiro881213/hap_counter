@@ -3,7 +3,9 @@ import type { BbsPost } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
-import { fetchHideOutTen, fetchHideOutTenUntil, isNewerNo, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchEsz, parseEsz } from './esz.ts';
+import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
+import { isNewerNo } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { parseRedDragonHonten } from './red-dragon-honten.ts';
 
@@ -41,6 +43,13 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (_url, access, range) => fetchRedDragonHonten2(access, range),
       parse: parseRedDragonHonten2,
+    },
+  ],
+  [
+    'ESZ',
+    {
+      fetch: (_url, access) => fetchEsz(access),
+      parse: parseEsz,
     },
   ],
 ]);

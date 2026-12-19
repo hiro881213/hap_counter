@@ -144,6 +144,50 @@ test('RED_DRAGON_HONTEN_2 は登録済みの投稿Noより新しい投稿を取�
   }
 });
 
+test('ESZ は API の最新投稿から取得日付の投稿だけを保存する', async t => {
+  const identifier = 'ESZ';
+  const visit = (name: string, timestamp: string) => ({ name, gender: 'female', comment: '行きます', timestamp });
+  const json = JSON.stringify({
+    success: true,
+    data: [visit('翌日', '2026-12-18T20:00:00.000Z'), visit('当日', '2026-12-18T10:00:00.000Z')],
+  });
+  const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const findStore = async () => ({ ...store, identifier, hpBbsUrl: 'https://esz-osaka-bbs.web.app/' });
+  assert.equal(await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult, targetDate: '2026-12-18' }), json);
+  assert.match(accessBbs.mock.calls[0].arguments[0], /getEszOsakaVisits\?limit=100$/);
+  assert.deepEqual(
+    savePosts.mock.calls.map(c => c.arguments[1].map(({ authorName, authorType }) => [authorName, authorType])),
+    [[['当日', 'WOMAN']]],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
+});
+
+test('ESZ は登録済みの投稿Noより新しい投稿だけを保存する', async t => {
+  const identifier = 'ESZ';
+  const visit = (name: string, timestamp: string) => ({ name, gender: 'male', comment: '行きます', timestamp });
+  const json = JSON.stringify({
+    success: true,
+    data: [visit('新しい', '2026-12-19T04:07:34.533Z'), visit('登録済み', '2026-12-19T03:57:13.438Z')],
+  });
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier, latestPostNo: String(Date.parse('2026-12-19T03:57:13.438Z')) }),
+    accessBbs: async () => json,
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.deepEqual(
+    savePosts.mock.calls.map(c => c.arguments[1].map(({ authorName }) => authorName)),
+    [['新しい']],
+  );
+});
+
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
   const accessBbs = t.mock.fn(async () => '');
   for (const [identifier, error] of [
