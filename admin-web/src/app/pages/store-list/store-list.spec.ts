@@ -18,6 +18,13 @@ import { storeRegionStorageKey } from './store-region';
 const storesUrl = '/api/admin/happing-bars';
 const locationsUrl = '/api/admin/locations';
 const bbsUrl = 'https://example.org/bbs';
+// BBS解析が有効でBBS URLがあり、一覧で選択できる店舗の共通項目。
+const analyzableStore = {
+  createdAt: fixtureTimestamp,
+  updatedAt: fixtureTimestamp,
+  hpBbsUrl: bbsUrl,
+  bbsAnalysisEnabled: true,
+};
 
 describe('StoreListComponent', () => {
   beforeEach(() => {
@@ -131,11 +138,7 @@ describe('StoreListComponent', () => {
 
   it('opens the BBS detail when the analysis status in a row is clicked', () => {
     const { page, fixture, http } = mount();
-    http
-      .expectOne(storesUrl)
-      .flush([
-        { id: 'store-a', name: '店舗A', bbsAnalysisEnabled: true, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp },
-      ]);
+    http.expectOne(storesUrl).flush([{ id: 'store-a', name: '店舗A', ...analyzableStore }]);
     http.expectOne(locationsUrl).flush([]);
     fixture.detectChanges();
 
@@ -146,11 +149,10 @@ describe('StoreListComponent', () => {
 
   it('selects stores with the checkboxes at the left edge without opening the BBS detail', async () => {
     const { page, fixture, http } = mount();
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl, bbsAnalysisEnabled: true };
     const stores = [
-      { id: 'store-a', name: '店舗A', ...dates },
-      { id: 'store-b', name: '店舗B', ...dates },
-      { id: 'store-c', name: 'BBSなし', ...dates, hpBbsUrl: null },
+      { id: 'store-a', name: '店舗A', ...analyzableStore },
+      { id: 'store-b', name: '店舗B', ...analyzableStore },
+      { id: 'store-c', name: 'BBSなし', ...analyzableStore, hpBbsUrl: null },
     ];
     http.expectOne(storesUrl).flush(stores);
     http.expectOne(locationsUrl).flush([]);
@@ -198,10 +200,9 @@ describe('StoreListComponent', () => {
 
   it('shows stores with BBS analysis disabled as inactive without a checkbox or a link to the BBS detail', async () => {
     const { page, fixture, http } = mount();
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl };
     http.expectOne(storesUrl).flush([
-      { id: 'store-a', name: '店舗A', ...dates, bbsAnalysisEnabled: true },
-      { id: 'store-b', name: '解析なし', ...dates, bbsAnalysisEnabled: false },
+      { id: 'store-a', name: '店舗A', ...analyzableStore },
+      { id: 'store-b', name: '解析なし', ...analyzableStore, bbsAnalysisEnabled: false },
     ]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
@@ -227,11 +228,7 @@ describe('StoreListComponent', () => {
 
   it('disables selecting all stores if no store has a BBS URL', async () => {
     const { fixture, http } = mount();
-    http
-      .expectOne(storesUrl)
-      .flush([
-        { id: 'store-a', name: '店舗A', hpBbsUrl: null, bbsAnalysisEnabled: true, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp },
-      ]);
+    http.expectOne(storesUrl).flush([{ id: 'store-a', name: '店舗A', ...analyzableStore, hpBbsUrl: null }]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
 
@@ -338,11 +335,7 @@ describe('StoreListComponent', () => {
       );
     expect(button()?.disabled).toBe(true);
 
-    http
-      .expectOne(storesUrl)
-      .flush([
-        { id: 'store-a', name: '店舗A', hpBbsUrl: bbsUrl, bbsAnalysisEnabled: true, createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp },
-      ]);
+    http.expectOne(storesUrl).flush([{ id: 'store-a', name: '店舗A', ...analyzableStore }]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
     expect(page.querySelector('.list-actions > button')).toBe(button());
@@ -355,11 +348,10 @@ describe('StoreListComponent', () => {
 
   describe('bulk BBS analysis', () => {
     const progressDialog = '[role="dialog"][aria-labelledby="bbs-analysis-progress-label"]';
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl, bbsAnalysisEnabled: true };
     const stores = [
-      { id: 'store-a', name: '店舗A', ...dates },
-      { id: 'store-b', name: '店舗B', ...dates },
-      { id: 'store-c', name: '店舗C', ...dates },
+      { id: 'store-a', name: '店舗A', ...analyzableStore },
+      { id: 'store-b', name: '店舗B', ...analyzableStore },
+      { id: 'store-c', name: '店舗C', ...analyzableStore },
     ];
 
     async function startBulkAnalysis() {
@@ -470,10 +462,10 @@ describe('StoreListComponent', () => {
 
   it('keeps the selection of remaining selectable stores after reloading the list', async () => {
     const { page, fixture, http } = mount();
-    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp, hpBbsUrl: bbsUrl, bbsAnalysisEnabled: true };
     http.expectOne(storesUrl).flush([
-      { id: 'store-a', name: '店舗A', ...dates },
-      { id: 'store-b', name: '店舗B', ...dates },
+      { id: 'store-a', name: '店舗A', ...analyzableStore },
+      { id: 'store-b', name: '店舗B', ...analyzableStore },
+      { id: 'store-c', name: '店舗C', ...analyzableStore },
     ]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
@@ -481,11 +473,13 @@ describe('StoreListComponent', () => {
     const loader = TestbedHarnessEnvironment.loader(fixture);
     await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).check();
 
+    // BBS URLを消した店舗とBBS解析を無効にした店舗は、一覧の更新で選択から外れる。
     page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
     http.expectOne(storesUrl).flush([
-      { id: 'store-a', name: '店舗A', ...dates, hpBbsUrl: null },
-      { id: 'store-b', name: '店舗B', ...dates },
-      { id: 'store-c', name: '店舗C', ...dates },
+      { id: 'store-a', name: '店舗A', ...analyzableStore, hpBbsUrl: null },
+      { id: 'store-b', name: '店舗B', ...analyzableStore },
+      { id: 'store-c', name: '店舗C', ...analyzableStore, bbsAnalysisEnabled: false },
+      { id: 'store-d', name: '店舗D', ...analyzableStore },
     ]);
     http.expectOne(locationsUrl).flush([]);
     await fixture.whenStable();
@@ -494,6 +488,7 @@ describe('StoreListComponent', () => {
     const checked = await Promise.all(boxes.map(box => box.isChecked()));
     expect(checked).toEqual([false, true, false]);
     expect(await boxes[0].isDisabled()).toBe(true);
+    expect(page.querySelectorAll('.store-row-selected')).toHaveLength(1);
     const all = await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }));
     expect(await all.isIndeterminate()).toBe(true);
   });

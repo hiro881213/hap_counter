@@ -100,7 +100,7 @@ export class StoreDialogComponent {
       locationId: district?.id,
       hpHomeUrl: homeUrl === this.initialHomeUrl ? undefined : homeUrl,
       hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
-      ...(bbsAnalysisEnabled !== this.initialBbsAnalysisEnabled ? { bbsAnalysisEnabled } : {}),
+      bbsAnalysisEnabled: bbsAnalysisEnabled === this.initialBbsAnalysisEnabled ? undefined : bbsAnalysisEnabled,
     };
   });
 
