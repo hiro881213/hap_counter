@@ -1,6 +1,6 @@
 services:
   backend:
-    image: maven:3.10.2-eclipse-temurin-27-resolute
+    image: maven:3.10.3-eclipse-temurin-27-resolute
     working_dir: /app
     env_file:
       - path: .env.local
@@ -28,7 +28,7 @@ services:
     ports:
       - "127.0.0.1:4200:4200"
   batch:
-    image: node:26.14.0
+    image: node:26.15.1
     working_dir: /app
     volumes:
       - ./batch:/app:ro

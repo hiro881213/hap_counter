@@ -16,7 +16,7 @@ services:
       retries: 15
 
   backend-test:
-    image: maven:3.10.2-eclipse-temurin-27-resolute
+    image: maven:3.10.3-eclipse-temurin-27-resolute
     working_dir: /app
     environment:
       HAP_COUNTER_TEST_JDBC_URL: jdbc:postgresql://postgres-test:5432/hap_counter_test

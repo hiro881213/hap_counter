@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: '26.14.0'
+          node-version: '26.15.1'
           cache: npm
           cache-dependency-path: batch/package-lock.json
       - run: npm ci

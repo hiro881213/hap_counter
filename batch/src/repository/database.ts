@@ -46,6 +46,22 @@ interface Database {
 // 開発用DBが無操作で停止する5分より短くし、切断済みの接続を使わないようにする。
 const idleTimeoutMillis = 4 * 60 * 1000;
 
+// 証明書またはホスト名を検証しない可能性がある sslmode。
+const weakSslModes = new Set(['prefer', 'require', 'verify-ca']);
+
+/**
+ * 接続文字列の sslmode が require などの場合は verify-full にし、バックエンドと同じく証明書とホスト名を検証する。
+ * neon deploy が出力する sslmode=require は、pg の次のメジャー版で証明書を検証しない設定に変わるため上書きする。
+ * sslmode がない、または disable の場合は、SSL を使わないローカルのテスト用DBのためにそのまま使う。
+ * URL として読めない接続文字列（ソケットのパスなど）は、pg の解釈に任せる。
+ */
+export function withVerifiedSsl(connectionString: string): string {
+  const url = URL.parse(connectionString);
+  if (!url || !weakSslModes.has(url.searchParams.get('sslmode') ?? '')) return connectionString;
+  url.searchParams.set('sslmode', 'verify-full');
+  return url.toString();
+}
+
 let pool: pg.Pool | undefined;
 let database: Kysely<Database> | undefined;
 
@@ -58,7 +74,7 @@ export function getDatabase(): Kysely<Database> {
   }
 
   pool = new pg.Pool({
-    connectionString,
+    connectionString: withVerifiedSsl(connectionString),
     connectionTimeoutMillis: 10_000,
     idleTimeoutMillis,
     keepAlive: true,
