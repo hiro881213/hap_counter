@@ -132,8 +132,10 @@ h1 {
     display: flex;
     flex: 1;
     flex-direction: column;
+    // 親が縦の flex のため幅を明示する。余白を含む幅になるので、最大幅に余白を足して通常の画面と同じ本文幅にする。
     box-sizing: border-box;
     inline-size: 100%;
+    max-inline-size: calc(#{admin-page.$content-max-width} + 2 * #{admin-page.$page-padding});
     min-block-size: 0;
   }
 

@@ -1,8 +1,14 @@
+// 画面の左右と上下の余白。
+$page-padding: clamp(1rem, 5vw, 3rem);
+
+// 一覧の枠線を含む、余白を除いた本文の最大幅。
+$content-max-width: calc(var(--list-table-width, 60.5rem) + 2px);
+
 @mixin layout {
   main {
-    max-inline-size: calc(var(--list-table-width, 60.5rem) + 2px);
+    max-inline-size: $content-max-width;
     margin-inline: auto;
-    padding: clamp(1rem, 5vw, 3rem);
+    padding: $page-padding;
   }
 
   .page-header {
