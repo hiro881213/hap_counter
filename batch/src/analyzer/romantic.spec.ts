@@ -218,3 +218,18 @@ test('ページ送りがない掲示板は1ページだけとみなす', async (
   assert.deepEqual(requested, [url.href]);
   assert.equal(pages.length, 1);
 });
+
+test('最後のページ番号は3桁区切りのページ送りから読み取る', async () => {
+  const url = new URL('https://osaka-romantic.com/bbs/');
+  const pages: Record<string, string> = {
+    [url.href]: page(1, 1904, reply(40, '2026/12/20(日) 21:03')),
+    [romanticPageUrl(url, 1)]: page(2, 1904, reply(30, '2026/12/20(日) 20:00')),
+  };
+  const requested: string[] = [];
+  const fetched = await fetchRomantic(url, async href => (requested.push(href), pages[href] ?? page(null, null)), {
+    latestSavedNo: '30',
+  });
+  // 「1,904」を読めないと最新のページだけで止まる。
+  assert.deepEqual(requested, [url.href, 'https://osaka-romantic.com/bbs/page/2/']);
+  assert.equal(fetched.length, 2);
+});
