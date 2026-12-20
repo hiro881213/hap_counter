@@ -10,13 +10,6 @@
   min-block-size: 0;
 }
 
-// 一覧だけをスクロールさせるため、列の見出しは一覧の上端に固定する。
-thead th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-}
-
 // 隣の追加・更新ボタンと同じ枠線と背景にそろえ、選択中の地方は件数バッジと同じ色で示す。
 .region-toggle {
   --mat-button-toggle-height: 2.75rem;
@@ -116,6 +109,7 @@ tbody tr.store-row-disabled {
 }
 
 // 頭文字の背景は淡い色、文字は同じ系統の濃い色にして、どの色でも読みやすくする。
+// 色相は data-tone（0〜7、store-avatar.ts の avatarToneCount 色）で切り替え、0 はアクセント色に近い色にする。
 .store-avatar {
   --avatar-hue: 241;
 
@@ -132,32 +126,10 @@ tbody tr.store-row-disabled {
   font-weight: 700;
   line-height: 1;
 
-  &[data-tone='1'] {
-    --avatar-hue: 330;
-  }
-
-  &[data-tone='2'] {
-    --avatar-hue: 160;
-  }
-
-  &[data-tone='3'] {
-    --avatar-hue: 28;
-  }
-
-  &[data-tone='4'] {
-    --avatar-hue: 198;
-  }
-
-  &[data-tone='5'] {
-    --avatar-hue: 275;
-  }
-
-  &[data-tone='6'] {
-    --avatar-hue: 0;
-  }
-
-  &[data-tone='7'] {
-    --avatar-hue: 90;
+  @each $tone, $hue in (1: 330, 2: 160, 3: 28, 4: 198, 5: 275, 6: 0, 7: 90) {
+    &[data-tone='#{$tone}'] {
+      --avatar-hue: #{$hue};
+    }
   }
 }
 
