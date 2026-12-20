@@ -222,6 +222,51 @@ test('DEARS は掲示板URLの最新ページから、除外投稿者を除い�
   );
 });
 
+test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
+  const identifier = 'KURONEKO';
+  // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。
+  const document = (name: string, venue: string, timestampValue: string) => ({
+    document: {
+      fields: {
+        name: { stringValue: name },
+        gender: { stringValue: 'female' },
+        comment: { stringValue: '伺います' },
+        timestamp: { timestampValue },
+        visitVenue: { stringValue: venue },
+      },
+    },
+  });
+  const json = JSON.stringify([
+    document('なな', 'kuroneko', '2026-12-19T18:21:13.329Z'),
+    document('しろ', 'shironeko', '2026-12-19T02:06:24.719Z'),
+    document('スタッフ', 'kuroneko', '2026-12-19T14:22:29.154Z'),
+  ]);
+  const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const findStore = async () => ({
+    ...store,
+    identifier,
+    hpBbsUrl: 'https://www.kuroneko.site/bbs?page=1',
+    excludedAuthors: ['スタッフ'],
+  });
+  assert.equal(await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult }), json);
+  assert.match(accessBbs.mock.calls[0].arguments[0], /nemovisit-8f90e/);
+  assert.deepEqual(
+    savePosts.mock.calls.map(c => c.arguments[1].map(({ authorName, authorType }) => [authorName, authorType])),
+    [
+      [
+        ['なな', 'WOMAN'],
+        ['しろ', 'WOMAN'],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
+});
+
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
   const accessBbs = t.mock.fn(async () => '');
   for (const [identifier, error] of [

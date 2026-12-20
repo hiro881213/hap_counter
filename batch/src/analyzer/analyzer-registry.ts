@@ -5,6 +5,7 @@ import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
@@ -57,6 +58,13 @@ const analyzers = new Map<string, BbsAnalyzer>([
       fetch: fetchDears,
       parse: parseDears,
       join: pages => pages.join('\n'),
+    },
+  ],
+  [
+    'KURONEKO',
+    {
+      fetch: (_url, access, range) => fetchKuroneko(access, range),
+      parse: parseKuroneko,
     },
   ],
 ]);
