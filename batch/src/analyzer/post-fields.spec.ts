@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isInRange, isNewerNo, parseVisitPost } from './post-fields.ts';
+import { isInRange, isNewerNo, japanTime, parseVisitPost } from './post-fields.ts';
 
 test('16桁の投稿Noも、数値の精度を落とさずに新旧を比べる', () => {
   assert.equal(isNewerNo('9007199254740993', '9007199254740992'), true);
@@ -38,4 +38,19 @@ test('取得日付は日本時間の5:00で区切り、投稿Noは登録済み�
   assert.equal(isInRange(post(null), {}), true);
   assert.equal(isInRange(post(null, '10'), { latestSavedNo: '9' }), true);
   assert.equal(isInRange(post(null, '10'), { latestSavedNo: '10' }), false);
+});
+
+test('日本時間の日時をUTCに直し、存在しない日時は null にする', () => {
+  assert.deepEqual(japanTime('2026', '1', '1', '0', '05'), new Date('2025-12-31T15:05:00Z'));
+  assert.deepEqual(japanTime('2024', '02', '29', '23', '59', '59'), new Date('2024-02-29T14:59:59Z'));
+  const invalid: Parameters<typeof japanTime>[] = [
+    ['2026', '02', '29', '00', '00'],
+    ['2026', '13', '01', '00', '00'],
+    ['2026', '12', '19', '24', '00'],
+    ['2026', '12', '19', '23', '60'],
+    ['2026', '12', '19', '23', '59', '60'],
+  ];
+  for (const args of invalid) {
+    assert.equal(japanTime(...args), null, args.join(' '));
+  }
 });

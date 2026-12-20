@@ -1,4 +1,5 @@
-import { dayMs } from '../shared/business-date.ts';
+import type { BbsPost } from '../model/bbs-post.ts';
+import { businessDate, dayMs } from '../shared/business-date.ts';
 import { isNewerNo } from './post-fields.ts';
 
 /** 新しい順に並ぶ掲示板の1ページ分の情報。除外する投稿者の投稿も含める。 */
@@ -8,6 +9,21 @@ export interface PageSummary {
   dates: string[];
   /** 取得できる最後のページ番号。 */
   lastPage: number;
+}
+
+/**
+ * 除外する投稿者も含めたページ内の全投稿から、ページの情報を返す。
+ * 投稿のないページは掲示板の最後より後とみなす。日時のない投稿は日付に含めない。
+ */
+export function summarizePosts(
+  posts: readonly Pick<BbsPost, 'internalNo' | 'postedAt'>[],
+  lastPage: number,
+): PageSummary {
+  return {
+    internalNos: posts.map(({ internalNo }) => internalNo),
+    dates: posts.flatMap(({ postedAt }) => (postedAt ? [businessDate(postedAt)] : [])).sort(),
+    lastPage: posts.length ? lastPage : -1,
+  };
 }
 
 export interface PagedBbs {
