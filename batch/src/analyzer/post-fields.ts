@@ -62,7 +62,7 @@ export function isInRange(
 }
 
 /**
- * 来店予告掲示板（RED DRAGON本店・ESZ など同じ仕組みの掲示板）の投稿日時を読む。
+ * 来店予告掲示板（RED DRAGON本店2・ESZ・KURONEKO など同じ仕組みの掲示板）の投稿日時を読む。
  * 掲示板に投稿Noがないため、新しい投稿ほど大きくなる投稿日時のミリ秒で代用する。
  */
 export function parseVisitTime(timestamp: unknown): { postedAt: Date; internalNo: string } {
@@ -82,8 +82,8 @@ export function parseVisitPost(
   { name, gender, comment, timestamp }: VisitFields,
   excludedAuthors: readonly string[],
 ): BbsPost | undefined {
-  // 店舗からのお知らせは来店予告ではないため、除外投稿者名の設定にかかわらず対象外とする。
-  if (gender === 'staff') return undefined;
+  // 店舗からのお知らせ（KURONEKO は staff_announcement）は来店予告ではないため、除外投稿者名の設定にかかわらず対象外とする。
+  if (gender === 'staff' || gender === 'staff_announcement') return undefined;
   const authorName = eligibleAuthor(name, excludedAuthors);
   if (!authorName) return undefined;
   if (typeof comment !== 'string') throw new Error('掲示板の本文が取得できません。');

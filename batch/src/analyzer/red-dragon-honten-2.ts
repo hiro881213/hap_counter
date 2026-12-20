@@ -1,69 +1,7 @@
-import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
-import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDateRange } from '../shared/business-date.ts';
-import { parseVisitPost } from './post-fields.ts';
+import { createVisitFirestore, fieldFilter } from './visit-firestore.ts';
 
-// 掲示板のHTMLには投稿が含まれないため、ページ内のスクリプトと同じ Firestore から投稿を読み取る。
-const queryUrl =
-  'https://firestore.googleapis.com/v1/projects/visit-announcement/databases/(default)/documents:runQuery';
-const latestLimit = 20;
-
-const filter = (fieldPath: string, op: string, value: Record<string, string>) => ({
-  fieldFilter: { field: { fieldPath }, op, value },
-});
-
-/**
- * 取得日付を指定した場合はその日の全投稿、登録済みの最大の投稿Noを指定した場合はそれより新しい全投稿、
- * どちらもない場合は最新の投稿を、新しい順のJSONで返す。
- */
-export async function fetchRedDragonHonten2(
-  access: AccessBbs,
-  { targetDate, latestSavedNo }: AnalysisRange,
-): Promise<string[]> {
-  // 同じコレクションに他店の投稿も入っているため、店舗で絞り込む。
-  const filters = [filter('store', 'EQUAL', { stringValue: 'reddragon_honten' })];
-  let limit: number | undefined;
-  if (targetDate) {
-    const { start, end } = businessDateRange(targetDate);
-    filters.push(
-      filter('timestamp', 'GREATER_THAN_OR_EQUAL', { timestampValue: start.toISOString() }),
-      filter('timestamp', 'LESS_THAN', { timestampValue: end.toISOString() }),
-    );
-  } else if (latestSavedNo) {
-    // 投稿Noは投稿日時のミリ秒なので、日時に戻して絞り込む。
-    const savedAt = new Date(Number(latestSavedNo)).toISOString();
-    filters.push(filter('timestamp', 'GREATER_THAN', { timestampValue: savedAt }));
-  } else {
-    limit = latestLimit;
-  }
-  const structuredQuery = {
-    from: [{ collectionId: 'visits' }],
-    where: { compositeFilter: { op: 'AND', filters } },
-    orderBy: [{ field: { fieldPath: 'timestamp' }, direction: 'DESCENDING' }],
-    limit,
-  };
-  return [await access(queryUrl, JSON.stringify({ structuredQuery }))];
-}
-
-type FirestoreValue = { stringValue?: unknown; timestampValue?: unknown } | undefined;
-
-export function parseRedDragonHonten2(json: string, excludedAuthors: readonly string[]): BbsPost[] {
-  const results: unknown = JSON.parse(json);
-  if (!Array.isArray(results)) throw new Error('掲示板の投稿データの形式が不正です。');
-
-  // 該当する投稿がない場合は、document のない結果が1件返る。
-  return results.flatMap(({ document }) => {
-    if (!document) return [];
-    const { name, gender, comment, timestamp }: Record<string, FirestoreValue> = document.fields ?? {};
-    const post = parseVisitPost(
-      {
-        name: name?.stringValue,
-        gender: gender?.stringValue,
-        comment: comment?.stringValue,
-        timestamp: timestamp?.timestampValue,
-      },
-      excludedAuthors,
-    );
-    return post ? [post] : [];
-  });
-}
+// 同じコレクションに他店の投稿も入っているため、店舗で絞り込む。
+export const { fetch: fetchRedDragonHonten2, parse: parseRedDragonHonten2 } = createVisitFirestore(
+  'visit-announcement',
+  [fieldFilter('store', 'EQUAL', { stringValue: 'reddragon_honten' })],
+);

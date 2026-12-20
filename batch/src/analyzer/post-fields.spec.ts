@@ -19,6 +19,7 @@ test('来店予告掲示板の投稿は、店舗のお知らせと除外投稿�
     content: '行きます',
   });
   assert.equal(parseVisitPost({ ...fields, gender: 'staff', name: undefined }, []), undefined);
+  assert.equal(parseVisitPost({ ...fields, gender: 'staff_announcement', name: undefined }, []), undefined);
   assert.equal(parseVisitPost(fields, ['山']), undefined);
   assert.throws(() => parseVisitPost({ ...fields, comment: null }, []), /本文/);
   assert.throws(() => parseVisitPost({ ...fields, timestamp: undefined }, []), /番号が不正/);
