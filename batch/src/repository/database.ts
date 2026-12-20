@@ -53,10 +53,11 @@ const weakSslModes = new Set(['prefer', 'require', 'verify-ca']);
  * 接続文字列の sslmode が require などの場合は verify-full にし、バックエンドと同じく証明書とホスト名を検証する。
  * neon deploy が出力する sslmode=require は、pg の次のメジャー版で証明書を検証しない設定に変わるため上書きする。
  * sslmode がない、または disable の場合は、SSL を使わないローカルのテスト用DBのためにそのまま使う。
+ * URL として読めない接続文字列（ソケットのパスなど）は、pg の解釈に任せる。
  */
 export function withVerifiedSsl(connectionString: string): string {
-  const url = new URL(connectionString);
-  if (!weakSslModes.has(url.searchParams.get('sslmode') ?? '')) return connectionString;
+  const url = URL.parse(connectionString);
+  if (!url || !weakSslModes.has(url.searchParams.get('sslmode') ?? '')) return connectionString;
   url.searchParams.set('sslmode', 'verify-full');
   return url.toString();
 }

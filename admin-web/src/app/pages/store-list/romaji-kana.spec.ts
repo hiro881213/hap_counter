@@ -15,6 +15,14 @@ describe('romaji kana', () => {
     expect(romajiToKana('SHIN_OSAKA')).toBe('しん_おさか');
   });
 
+  it('converts ch, sh and j followed by ya, yu or yo sounds', () => {
+    expect(romajiToKana('KABUKICHO')).toBe('かぶきちょ');
+    expect(romajiToKana('CHAYAMACHI')).toBe('ちゃやまち');
+    expect(romajiToKana('SENRICHUO')).toBe('せんりちゅお');
+    expect(romajiToKana('KYUSHU')).toBe('きゅしゅ');
+    expect(romajiToKana('JUSO')).toBe('じゅそ');
+  });
+
   it('orders identifiers by their reading instead of the alphabet', () => {
     expect(['SHINSAIBASHI', 'KYOHASHI', 'UMEDA'].sort(compareRomajiReading)).toEqual([
       'UMEDA',
@@ -22,5 +30,10 @@ describe('romaji kana', () => {
       'SHINSAIBASHI',
     ]);
     expect(['UENO', 'SHINJUKU', 'ROPPONGI'].sort(compareRomajiReading)).toEqual(['UENO', 'SHINJUKU', 'ROPPONGI']);
+    expect(['TENMA', 'CHAYAMACHI', 'SHINSAIBASHI'].sort(compareRomajiReading)).toEqual([
+      'SHINSAIBASHI',
+      'CHAYAMACHI',
+      'TENMA',
+    ]);
   });
 });
