@@ -13,19 +13,25 @@ export const fieldFilter = (fieldPath: string, op: string, value: Record<string,
   fieldFilter: { field: { fieldPath }, op, value },
 });
 
-export const firestoreQueryUrl = (projectId: string) =>
-  `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
-
 /**
- * 取得日付を指定した場合はその日の全投稿、登録済みの最大の投稿Noを指定した場合はそれより新しい全投稿、
- * どちらもない場合は最新の投稿を、新しい順のJSONで返す。storeFilters は掲示板ごとの絞り込み条件。
+ * Firestore の projectId の visits コレクションを読む掲示板の取得・変換処理を返す。
+ * storeFilters は、同じコレクションに他店の投稿も入っている場合の店舗の絞り込み条件。
  */
-export async function fetchVisitFirestore(
-  access: AccessBbs,
-  queryUrl: string,
-  storeFilters: readonly FieldFilter[],
-  { targetDate, latestSavedNo }: AnalysisRange,
-): Promise<string[]> {
+export function createVisitFirestore(projectId: string, storeFilters: readonly FieldFilter[] = []) {
+  const queryUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
+  return {
+    /**
+     * 取得日付を指定した場合はその日の全投稿、登録済みの最大の投稿Noを指定した場合はそれより新しい全投稿、
+     * どちらもない場合は最新の投稿を、新しい順のJSONで返す。
+     */
+    fetch: async (access: AccessBbs, range: AnalysisRange): Promise<string[]> => [
+      await access(queryUrl, JSON.stringify({ structuredQuery: visitsQuery(storeFilters, range) })),
+    ],
+    parse: parseVisitFirestore,
+  };
+}
+
+function visitsQuery(storeFilters: readonly FieldFilter[], { targetDate, latestSavedNo }: AnalysisRange) {
   const filters = [...storeFilters];
   let limit: number | undefined;
   if (targetDate) {
@@ -41,20 +47,18 @@ export async function fetchVisitFirestore(
   } else {
     limit = latestLimit;
   }
-  const structuredQuery = {
+  return {
     from: [{ collectionId: 'visits' }],
     // 条件のない compositeFilter は受け付けられないため、条件がなければ絞り込まない。
     where: filters.length ? { compositeFilter: { op: 'AND', filters } } : undefined,
     orderBy: [{ field: { fieldPath: 'timestamp' }, direction: 'DESCENDING' }],
     limit,
   };
-  return [await access(queryUrl, JSON.stringify({ structuredQuery }))];
 }
 
 type FirestoreValue = { stringValue?: unknown; timestampValue?: unknown } | undefined;
 
-/** Firestore の投稿を変換する。 */
-export function parseVisitFirestore(json: string, excludedAuthors: readonly string[]): BbsPost[] {
+function parseVisitFirestore(json: string, excludedAuthors: readonly string[]): BbsPost[] {
   const results: unknown = JSON.parse(json);
   if (!Array.isArray(results)) throw new Error('掲示板の投稿データの形式が不正です。');
 
