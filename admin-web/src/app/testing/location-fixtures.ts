@@ -34,3 +34,28 @@ export const district: LocationInfo = {
   identifier: 'Shinjuku',
   storeCount: 3,
 };
+
+export const ueno: LocationInfo = {
+  ...district,
+  identifierId: 'district-ueno',
+  minorCategoryId: 'minor-ueno',
+  name: '上野',
+  identifier: 'Ueno',
+};
+
+export const kanagawa: LocationInfo = {
+  ...prefecture,
+  identifierId: 'prefecture-kanagawa',
+  middleCategoryId: 'middle-kanagawa',
+  name: '神奈川県',
+  identifier: 'Kanagawa',
+};
+
+export const yokohama: LocationInfo = {
+  ...district,
+  identifierId: 'district-yokohama',
+  middleCategoryId: 'middle-kanagawa',
+  minorCategoryId: 'minor-yokohama',
+  name: '横浜',
+  identifier: 'Yokohama',
+};

@@ -10,7 +10,15 @@ import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
-import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
+import {
+  district,
+  fixtureTimestamp,
+  kanagawa,
+  prefecture,
+  region,
+  ueno,
+  yokohama,
+} from '../../testing/location-fixtures';
 import { spyOnToasts } from '../../testing/toast';
 import { StoreListComponent } from './store-list';
 import { storeRegionStorageKey } from './store-region';
@@ -303,6 +311,35 @@ describe('StoreListComponent', () => {
     expect(count()).toBe('2件');
     // 非表示になった関西の店舗は選択から外れ、一括解析の対象にならない。
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isChecked()).toBe(false);
+  });
+
+  it('sorts stores with BBS analysis enabled first, then by the reading of prefectures and districts, then disabled stores', () => {
+    const { page, fixture, http } = mount();
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    // 一覧APIは店舗名順に返す。
+    http.expectOne(storesUrl).flush([
+      { id: 'a', name: 'A横浜無効', locationId: yokohama.identifierId, bbsAnalysisEnabled: false, ...dates },
+      { id: 'b', name: 'B場所なし有効', locationId: null, ...analyzableStore },
+      { id: 'c', name: 'C上野有効', locationId: ueno.identifierId, ...analyzableStore },
+      { id: 'd', name: 'D新宿無効', locationId: district.identifierId, bbsAnalysisEnabled: false, ...dates },
+      { id: 'e', name: 'E横浜有効', locationId: yokohama.identifierId, ...analyzableStore },
+      { id: 'f', name: 'F新宿有効', locationId: district.identifierId, ...analyzableStore },
+      { id: 'g', name: 'G上野有効', locationId: ueno.identifierId, ...analyzableStore },
+    ]);
+    // 場所の並びではなく、識別子の読み（かながわ→とうきょう、うえの→しんじゅく）の順に並べる。
+    http.expectOne(locationsUrl).flush([region, prefecture, district, ueno, kanagawa, yokohama]);
+    selectRegion(page, '関東');
+    fixture.detectChanges();
+
+    expect(Array.from(page.querySelectorAll('.store-detail-link'), link => link.textContent?.trim())).toEqual([
+      'E横浜有効',
+      'C上野有効',
+      'G上野有効',
+      'F新宿有効',
+      'B場所なし有効',
+      'A横浜無効',
+      'D新宿無効',
+    ]);
   });
 
   it('saves the selected region and selects it first when the list is opened again', async () => {

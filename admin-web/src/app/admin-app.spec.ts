@@ -105,7 +105,8 @@ describe('AdminAppComponent', () => {
     http.expectOne('/api/admin/locations').flush([]);
     fixture.detectChanges();
 
-    const row = page.querySelectorAll<HTMLTableRowElement>('tbody tr')[1];
+    // BBS解析が有効な店舗は一覧の先頭に並ぶ。
+    const row = page.querySelectorAll<HTMLTableRowElement>('tbody tr')[0];
     const nameLink = row.querySelector<HTMLAnchorElement>('a.store-detail-link')!;
     expect(nameLink.getAttribute('href')).toBe('/stores/store-b/bbs-analysis');
     (entry === 'row' ? row.cells[1] : nameLink).click();
