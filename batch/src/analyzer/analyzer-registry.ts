@@ -10,6 +10,7 @@ import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
+import { fetchRomantic, parseRomantic } from './romantic.ts';
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
@@ -73,6 +74,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchEve,
       parse: parseEve,
+    },
+  ],
+  [
+    'ROMANTIC',
+    {
+      fetch: fetchRomantic,
+      parse: parseRomantic,
+      join: pages => pages.join('\n'),
     },
   ],
 ]);

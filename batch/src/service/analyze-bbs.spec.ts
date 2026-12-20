@@ -222,6 +222,40 @@ test('DEARS は掲示板URLの最新ページから、除外投稿者を除い�
   );
 });
 
+test('ROMANTIC は掲示板URLの最新ページから、店舗の返信と除外投稿者を除いた投稿を保存する', async t => {
+  const identifier = 'ROMANTIC';
+  const reply = (postId: number, author: string, icon: string) => `<div class="post-${postId} reply type-reply">
+    <div class="bbp-reply-content anon"><span class="orig-title"></span><img src="/wp-content/uploads/2025/07/${icon}" class="orig-img">
+    <span style="color:#800000"><p>行きます</p></span><div class="orig-meta-box"><span class="bbp-author-name">${author}</span>
+    <span class="bbp-reply-post-date">2026/12/20(日) 21:03</span><span class="bbp-reply-permalink">No.1</span></div></div></div>`;
+  const html = `<ul class="bbp-replies"><li class="bbp-body">${reply(3, '大阪　RED DRAGON', '%E3%82%A2%E3%82%A4%E3%82%B3%E3%83%B3.png')}
+    ${reply(2, '投稿者', 'onna.jpg')}${reply(1, 'スタッフ', 'otoko.jpg')}</li></ul>`;
+  const accessBbs = t.mock.fn(async () => html);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const findStore = async () => ({
+    ...store,
+    identifier,
+    hpBbsUrl: 'https://osaka-romantic.com/bbs/',
+    excludedAuthors: ['スタッフ'],
+  });
+  assert.equal(await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult }), html);
+  assert.deepEqual(
+    accessBbs.mock.calls.map(c => c.arguments),
+    [['https://osaka-romantic.com/bbs/']],
+  );
+  assert.deepEqual(
+    savePosts.mock.calls.map(c =>
+      c.arguments[1].map(({ internalNo, authorName, authorType }) => [internalNo, authorName, authorType]),
+    ),
+    [[['2', '投稿者', 'WOMAN']]],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。
