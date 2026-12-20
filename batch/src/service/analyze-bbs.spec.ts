@@ -188,6 +188,40 @@ test('ESZ は登録済みの投稿Noより新しい投稿だけを保存する',
   );
 });
 
+test('DEARS は掲示板URLの最新ページから、除外投稿者を除いた投稿を保存する', async t => {
+  const identifier = 'DEARS';
+  const box = (no: number, author: string, gender: string) => `<div id="comment-${no}" class="bbs-box">
+    <div class="m_bordered bbs_table"><div><div class="bbs-header"><div class="author">${author}</div>
+    <div class="type"><div class="data">2026.12.19 23:16</div>
+    <div class="gender"><span class="comment-type">${gender}</span></div></div></div></div><p>行きます</p></div></div>`;
+  const html = `<div class="comments-content">${box(2, '投稿者', '女性')}<ul class="children">${box(3, 'Dears', '')}</ul>
+    <div class="pagination"><span aria-current="page" class="page-numbers current">470</span></div></div>`;
+  const accessBbs = t.mock.fn(async () => html);
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const findStore = async () => ({
+    ...store,
+    identifier,
+    hpBbsUrl: 'https://example.org/bbs/',
+    excludedAuthors: ['Dears'],
+  });
+  assert.equal(await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult }), html);
+  assert.deepEqual(
+    accessBbs.mock.calls.map(c => c.arguments),
+    [['https://example.org/bbs/']],
+  );
+  assert.deepEqual(
+    savePosts.mock.calls.map(c =>
+      c.arguments[1].map(({ internalNo, authorName, authorType }) => [internalNo, authorName, authorType]),
+    ),
+    [[['2', '投稿者', 'WOMAN']]],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
+});
+
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
   const accessBbs = t.mock.fn(async () => '');
   for (const [identifier, error] of [

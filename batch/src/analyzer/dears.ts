@@ -1,14 +1,14 @@
-import { load, type CheerioAPI } from 'cheerio/slim';
+import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate } from '../shared/business-date.ts';
-import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } from './paging.ts';
+import { loadBbsHtml } from './html-page.ts';
+import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 1ページは15件の投稿と店舗の返信で、1日に2ページほど増えるため、日数の差から探し始めるページの見当をつける。 */
 const pagesPerDay = 2;
-/** 本文の br を、原文の改行と区別して残すための目印。 */
-const lineBreak = '\u0000';
+/** 本文の br を、原文の改行と区別して残すための目印（私用領域の文字）。 */
+const lineBreak = '\uE000';
 
 /** 掲示板のページ番号（1 が最古）から、そのページのURLを返す。 */
 export function dearsPageUrl(url: URL, pageNo: number): string {
@@ -27,7 +27,7 @@ export function dearsPageUrl(url: URL, pageNo: number): string {
  */
 export async function fetchDears(url: URL, access: AccessBbs, { targetDate, latestSavedNo }: AnalysisRange) {
   const latest = await access(url.href);
-  const latestPageNo = currentPageNo(loadPage(latest));
+  const latestPageNo = currentPageNo(loadBbsHtml(latest));
   const bbs: PagedBbs = {
     firstPage: 0,
     // 0 を最新とする順番を、掲示板のページ番号に読み替える。
@@ -49,24 +49,13 @@ function currentPageNo($: CheerioAPI): number {
 
 /** 除外する投稿者や返信も含め、ページ内の全投稿の番号と日付を返す。投稿のないページは掲示板の最後より後とみなす。 */
 function pageInfo(html: string, lastPage: number): PageSummary {
-  const $ = loadPage(html);
-  const internalNos: string[] = [];
-  const dates: string[] = [];
-  for (const element of articles($)) {
-    const { internalNo, postedAt } = readArticleInfo($(element));
-    internalNos.push(internalNo);
-    if (postedAt) dates.push(businessDate(postedAt));
-  }
-  return { internalNos, dates: dates.sort(), lastPage: internalNos.length ? lastPage : -1 };
-}
-
-function loadPage(html: string): CheerioAPI {
-  const $ = load(html);
-  const root = $.root();
-  if (!root.children().length && !root.text().trim()) {
-    throw new Error('掲示板のHTMLが空です。');
-  }
-  return $;
+  const $ = loadBbsHtml(html);
+  return summarizePosts(
+    articles($)
+      .toArray()
+      .map(element => readArticleInfo($(element))),
+    lastPage,
+  );
 }
 
 /** 投稿と、その下の ul.children にある返信を表示順に返す。 */
@@ -81,7 +70,7 @@ function readArticleInfo(article: Article): Pick<BbsPost, 'internalNo' | 'posted
 
 /** ページ内の投稿を表示順に返す。取得日付や登録済みの投稿Noを指定した場合は、その範囲の投稿だけを返す。 */
 export function parseDears(html: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
-  const $ = loadPage(html);
+  const $ = loadBbsHtml(html);
   const posts: BbsPost[] = [];
   for (const element of articles($)) {
     const article = $(element);
@@ -93,7 +82,7 @@ export function parseDears(html: string, excludedAuthors: readonly string[], ran
 
     const paragraphs = article.find('.bbs_table').first().children('p');
     if (!paragraphs.length) throw new Error('掲示板の本文が取得できません。');
-    // 改行は br で表され、原文の改行は br の後の整形にすぎないため除く。
+    // 改行は br で表され、原文の改行は表示どおり空白として扱う（br の後の整形の改行は除く）。
     paragraphs.find('br').replaceWith(lineBreak);
     posts.push({
       internalNo,
@@ -107,8 +96,8 @@ export function parseDears(html: string, excludedAuthors: readonly string[], ran
         .map(p =>
           $(p)
             .text()
-            .replace(/\s*\n\s*/g, '')
-            .replaceAll(lineBreak, '\n')
+            .replace(/\s*\n\s*/g, ' ')
+            .replace(/ ?\uE000 ?/g, '\n')
             .trim(),
         )
         .join('\n'),

@@ -56,6 +56,8 @@ test('投稿と店舗の返信を表示順に返し、除外投稿者・性別�
       content: '行きます',
     },
   ]);
+  const wrapped = page(1, box(1, '2026.12.19 23:16', 'A', '男性', '<p>see\n you<br />\nlater</p>'));
+  assert.equal(parseDears(wrapped, [])[0]?.content, 'see you\nlater');
   const [storeReply] = parseDears(html, []).filter(({ authorName }) => authorName === 'Dears');
   assert.equal(storeReply?.authorType, 'OTHER');
   assert.equal(storeReply?.content, 'ご来店予告ありがとうございます。\nお待ちしております。');

@@ -1,8 +1,8 @@
-import { load, type CheerioAPI } from 'cheerio/slim';
+import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate } from '../shared/business-date.ts';
-import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } from './paging.ts';
+import { loadBbsHtml } from './html-page.ts';
+import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseInternalNo } from './post-fields.ts';
 
 /** 1ページの投稿数。`pg` には表示を始める投稿の位置を指定する。 */
@@ -43,24 +43,13 @@ export async function fetchRedDragonHonten(
 
 /** 除外する投稿者も含め、ページ内の全投稿の番号と日付を返す。投稿のないページは掲示板の最後より後とみなす。 */
 function pageInfo(html: string): PageSummary {
-  const $ = loadPage(html);
-  const internalNos: string[] = [];
-  const dates: string[] = [];
-  for (const element of $('div.art')) {
-    const { internalNo, postedAt } = readArticleInfo($, $(element));
-    internalNos.push(internalNo);
-    if (postedAt) dates.push(businessDate(postedAt));
-  }
-  return { internalNos, dates: dates.sort(), lastPage: internalNos.length ? lastPage : -1 };
-}
-
-function loadPage(html: string): CheerioAPI {
-  const $ = load(html);
-  const root = $.root();
-  if (!root.children().length && !root.text().trim()) {
-    throw new Error('掲示板のHTMLが空です。');
-  }
-  return $;
+  const $ = loadBbsHtml(html);
+  return summarizePosts(
+    $('div.art')
+      .toArray()
+      .map(element => readArticleInfo($, $(element))),
+    lastPage,
+  );
 }
 
 type Article = ReturnType<CheerioAPI>;
@@ -85,7 +74,7 @@ export function parseRedDragonHonten(
   excludedAuthors: readonly string[],
   range: AnalysisRange = {},
 ): BbsPost[] {
-  const $ = loadPage(html);
+  const $ = loadBbsHtml(html);
   const posts: BbsPost[] = [];
   for (const element of $('div.art')) {
     const article = $(element);
