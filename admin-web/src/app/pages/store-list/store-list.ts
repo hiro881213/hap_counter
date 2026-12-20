@@ -106,6 +106,18 @@ export class StoreListComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
+  /** 店舗名の最初の文字。英字は大文字にする。 */
+  protected initial(name: string): string {
+    return ([...name.trim()][0] ?? '?').toUpperCase();
+  }
+
+  /** 店舗ごとに変わらない色にするため、IDから6色のうち1色を選ぶ。 */
+  protected avatarTone(bar: HappingBar): number {
+    let hash = 0;
+    for (const char of bar.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return hash % 6;
+  }
+
   /** 地方は切り替えボタンで分かるため、選択中の地方の店舗は都道府県から表示する。 */
   protected placePath(locationId: string | null | undefined): readonly string[] | undefined {
     const path = locationId ? this.storeLocations()?.districtPaths.get(locationId) : undefined;

@@ -71,18 +71,29 @@
             }
           </td>
           <td class="list-heading-cell">
-            @if (bar.bbsAnalysisEnabled) {
-              <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
-            } @else {
-              <span class="store-detail-link">{{ bar.name }}</span>
-            }
-            @if (bar.identifier) {
-              <span class="list-subtext">{{ bar.identifier }}</span>
-            }
+            <div class="store-identity">
+              <!-- 店舗を見分けやすいよう、店舗名の頭文字を店舗ごとの色で表示する。 -->
+              <span class="store-avatar" aria-hidden="true" [attr.data-tone]="avatarTone(bar)">{{ initial(bar.name) }}</span>
+              <div class="store-identity-text">
+                @if (bar.bbsAnalysisEnabled) {
+                  <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>
+                } @else {
+                  <span class="store-detail-link">{{ bar.name }}</span>
+                }
+                @if (bar.identifier) {
+                  <span class="list-subtext">{{ bar.identifier }}</span>
+                }
+              </div>
+            </div>
           </td>
           <td class="store-place" data-label="場所">
             @if (placePath(bar.locationId); as path) {
               <span class="store-place-path">
+                <svg class="store-place-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"
+                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
+                  <circle cx="12" cy="10" r="2.5" />
+                </svg>
                 @for (name of path; track $index; let first = $first) {
                   <span class="store-place-step">
                     @if (!first) {
@@ -135,8 +146,14 @@
               }
             </div>
           </td>
-          <td class="list-timestamp" data-label="登録日付">{{ bar.createdAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
-          <td class="list-timestamp" data-label="更新日付">{{ bar.updatedAt | date:'yy/MM/dd HH:mm:ss':'+0900' }}</td>
+          @for (at of [bar.createdAt, bar.updatedAt]; track $index) {
+            <!-- 日付を主に見せ、時刻は控えめに添える。 -->
+            <td class="list-timestamp" [attr.data-label]="$first ? '登録日付' : '更新日付'">
+              <time class="store-time" [attr.datetime]="at"><span class="store-time-date">{{
+                at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
+                at | date:'HH:mm:ss':'+0900' }}</span></time>
+            </td>
+          }
           <td class="list-row-actions">
             <div class="list-action-buttons">
               <button appListEdit [attr.aria-label]="bar.name + 'を更新'"
