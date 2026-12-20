@@ -1,8 +1,12 @@
 // 場所マスタには読みの項目がないため、ローマ字の識別子をひらがなにして五十音順の並び替えに使う。
-const vowels = ['a', 'i', 'u', 'e', 'o'] as const;
+const vowels = 'aiueo';
+const isVowel = (char: string | undefined) => !!char && vowels.includes(char);
 
+/** 母音の順に並べた行のかなを返す。「・」はその音がないことを表す。 */
 function row(consonant: string, kana: string): [string, string][] {
-  return vowels.map((vowel, index): [string, string] => [consonant + vowel, kana[index]]).filter(([, k]) => k !== '・');
+  return [...vowels]
+    .map((vowel, index): [string, string] => [consonant + vowel, kana[index]])
+    .filter(([, k]) => k !== '・');
 }
 
 function youon(consonant: string, base: string): [string, string][] {
@@ -62,16 +66,16 @@ export function romajiToKana(text: string): string {
     const char = source[i];
     const next = source[i + 1];
     // 子音が重なれば促音、母音・y が続かない n は撥音にする。
-    if (char !== 'n' && /[a-z]/.test(char) && !'aiueo'.includes(char) && char === next) {
+    if (char === next && char !== 'n' && /[a-z]/.test(char) && !isVowel(char)) {
       kana += 'っ';
       i += 1;
       continue;
     }
-    if (char === 'n' && (next === undefined || !'aiueoy'.includes(next))) {
+    if (char === 'n' && !isVowel(next) && next !== 'y') {
       kana += 'ん';
       // 「nn」「n'」は1つの撥音として読む。「nna」のように母音が続くときは後ろの n を次の音に使う。
       const after = source[i + 2];
-      const joined = next === "'" || (next === 'n' && (after === undefined || !'aiueoy'.includes(after)));
+      const joined = next === "'" || (next === 'n' && !isVowel(after) && after !== 'y');
       i += joined ? 2 : 1;
       continue;
     }

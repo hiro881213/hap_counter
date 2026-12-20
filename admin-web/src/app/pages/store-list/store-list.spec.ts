@@ -10,7 +10,15 @@ import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
-import { district, fixtureTimestamp, prefecture, region } from '../../testing/location-fixtures';
+import {
+  district,
+  fixtureTimestamp,
+  kanagawa,
+  prefecture,
+  region,
+  ueno,
+  yokohama,
+} from '../../testing/location-fixtures';
 import { spyOnToasts } from '../../testing/toast';
 import { StoreListComponent } from './store-list';
 import { storeRegionStorageKey } from './store-region';
@@ -307,28 +315,6 @@ describe('StoreListComponent', () => {
 
   it('sorts stores with BBS analysis enabled first, then by the reading of prefectures and districts, then disabled stores', () => {
     const { page, fixture, http } = mount();
-    const kanagawa = {
-      ...prefecture,
-      identifierId: 'prefecture-kanagawa',
-      middleCategoryId: 'middle-kanagawa',
-      name: '神奈川県',
-      identifier: 'Kanagawa',
-    };
-    const yokohama = {
-      ...district,
-      identifierId: 'district-yokohama',
-      middleCategoryId: 'middle-kanagawa',
-      minorCategoryId: 'minor-yokohama',
-      name: '横浜',
-      identifier: 'Yokohama',
-    };
-    const ueno = {
-      ...district,
-      identifierId: 'district-ueno',
-      minorCategoryId: 'minor-ueno',
-      name: '上野',
-      identifier: 'Ueno',
-    };
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
     // 一覧APIは店舗名順に返す。
     http.expectOne(storesUrl).flush([
