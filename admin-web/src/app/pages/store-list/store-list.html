@@ -8,6 +8,7 @@
   [emptyMessage]="'登録済みの' + region() + 'の店舗はありません。'"
   [state]="regionList"
   [table]="table"
+  [scrollBody]="true"
   (add)="openStoreDialog()"
 >
   <mat-button-toggle-group listHeadingAction class="region-toggle" aria-label="地方" [value]="region()"

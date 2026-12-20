@@ -2,6 +2,19 @@
 
 :host {
   --list-table-min-width: 72rem;
+
+  // 画面の高さに収め、残りの高さを一覧に渡す。
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+// 一覧だけをスクロールさせるため、列の見出しは一覧の上端に固定する。
+thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
 }
 
 // 隣の追加・更新ボタンと同じ枠線と背景にそろえ、選択中の地方は件数バッジと同じ色で示す。

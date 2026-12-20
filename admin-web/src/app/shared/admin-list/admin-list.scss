@@ -119,3 +119,33 @@ h1 {
     inline-size: min(20rem, 80vw);
   }
 }
+
+// 見出しと操作ボタンを残したまま、一覧の中だけを縦横にスクロールさせる。
+// 画面が低すぎて一覧が見えなくなる場合は、一覧の最低限の高さを残してページ全体のスクロールに戻す。
+:host(.scroll-body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+
+  main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: 0;
+  }
+
+  .page-header,
+  .list-update-error {
+    flex: none;
+  }
+
+  .table-scroll {
+    flex: 0 1 auto;
+    min-block-size: 12rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
