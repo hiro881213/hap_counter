@@ -4,6 +4,7 @@ import type { Store } from '../model/store.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
+import { fetchEve, parseEve } from './eve.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { isInRange } from './post-fields.ts';
@@ -65,6 +66,13 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (_url, access, range) => fetchKuroneko(access, range),
       parse: parseKuroneko,
+    },
+  ],
+  [
+    'EVE',
+    {
+      fetch: fetchEve,
+      parse: parseEve,
     },
   ],
 ]);
