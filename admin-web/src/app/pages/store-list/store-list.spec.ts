@@ -305,6 +305,57 @@ describe('StoreListComponent', () => {
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isChecked()).toBe(false);
   });
 
+  it('sorts stores with BBS analysis enabled first, then by prefecture and district, then disabled stores', () => {
+    const { page, fixture, http } = mount();
+    const kanagawa = {
+      ...prefecture,
+      identifierId: 'prefecture-kanagawa',
+      middleCategoryId: 'middle-kanagawa',
+      name: '神奈川県',
+      identifier: 'Kanagawa',
+    };
+    const yokohama = {
+      ...district,
+      identifierId: 'district-yokohama',
+      middleCategoryId: 'middle-kanagawa',
+      minorCategoryId: 'minor-yokohama',
+      name: '横浜',
+      identifier: 'Yokohama',
+    };
+    const ueno = {
+      ...district,
+      identifierId: 'district-ueno',
+      minorCategoryId: 'minor-ueno',
+      name: '上野',
+      identifier: 'Ueno',
+    };
+    const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };
+    // 一覧APIは店舗名順に返す。
+    http.expectOne(storesUrl).flush([
+      { id: 'a', name: 'A横浜無効', locationId: yokohama.identifierId, bbsAnalysisEnabled: false, ...dates },
+      { id: 'b', name: 'B場所なし有効', locationId: null, ...analyzableStore },
+      { id: 'c', name: 'C上野有効', locationId: ueno.identifierId, ...analyzableStore },
+      { id: 'd', name: 'D新宿無効', locationId: district.identifierId, bbsAnalysisEnabled: false, ...dates },
+      { id: 'e', name: 'E横浜有効', locationId: yokohama.identifierId, ...analyzableStore },
+      { id: 'f', name: 'F新宿有効', locationId: district.identifierId, ...analyzableStore },
+      { id: 'g', name: 'G上野有効', locationId: ueno.identifierId, ...analyzableStore },
+    ]);
+    // 場所管理の並び（東京都→新宿→上野→神奈川県→横浜）を都道府県・地区の順に使う。
+    http.expectOne(locationsUrl).flush([region, prefecture, district, ueno, kanagawa, yokohama]);
+    selectRegion(page, '関東');
+    fixture.detectChanges();
+
+    expect(Array.from(page.querySelectorAll('.store-detail-link'), link => link.textContent?.trim())).toEqual([
+      'F新宿有効',
+      'C上野有効',
+      'G上野有効',
+      'E横浜有効',
+      'B場所なし有効',
+      'D新宿無効',
+      'A横浜無効',
+    ]);
+  });
+
   it('saves the selected region and selects it first when the list is opened again', async () => {
     localStorage.setItem(storeRegionStorageKey, '未知の地方');
     const first = mount();

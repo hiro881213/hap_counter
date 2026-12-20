@@ -32,6 +32,19 @@ import {
   type StoreRegion,
 } from './store-region';
 
+/**
+ * BBS解析が有効な店舗を先に、無効な店舗を後に並べ、それぞれを場所管理と同じ都道府県→地区の順にする。
+ * 地区が分からない店舗は同じ解析有無の中で最後にし、同じ地区の中は一覧APIの順（店舗名順）を保つ。
+ */
+function sortStores(records: readonly HappingBar[], locations: StoreLocations | null): readonly HappingBar[] {
+  const districtOrder = new Map([...(locations?.districtPaths.keys() ?? [])].map((id, index) => [id, index]));
+  const placeOrder = (bar: HappingBar) =>
+    (bar.locationId ? districtOrder.get(bar.locationId) : undefined) ?? Number.MAX_SAFE_INTEGER;
+  return [...records].sort(
+    (a, b) => Number(!!b.bbsAnalysisEnabled) - Number(!!a.bbsAnalysisEnabled) || placeOrder(a) - placeOrder(b),
+  );
+}
+
 @Component({
   selector: 'app-store-list',
   imports: [
@@ -85,10 +98,11 @@ export class StoreListComponent {
     const records = this.list.records();
     if (!records) return records;
     const locations = this.storeLocations();
-    return records.filter(bar => {
+    const filtered = records.filter(bar => {
       const storeRegion = regionOf(locations, bar.locationId);
       return !isStoreRegion(storeRegion) || storeRegion === this.region();
     });
+    return sortStores(filtered, locations);
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 

@@ -3,6 +3,7 @@ import { buildLocationHierarchy, type LocationNode } from '../../shared/location
 
 export interface StoreLocations {
   readonly regions: readonly LocationNode[];
+  /** 地区の場所ID→[地方, 都道府県, 地区]。場所管理と同じく、都道府県→地区の順に並ぶ。 */
   readonly districtPaths: ReadonlyMap<string, readonly string[]>;
   readonly hasDistrict: boolean;
 }
