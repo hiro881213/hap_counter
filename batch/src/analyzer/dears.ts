@@ -1,22 +1,16 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { loadBbsHtml } from './html-page.ts';
+import { loadBbsHtml, paragraphsText, wordPressPageUrl } from './html-page.ts';
 import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 1ページは15件の投稿と店舗の返信で、1日に2ページほど増えるため、日数の差から探し始めるページの見当をつける。 */
 const pagesPerDay = 2;
-/** 本文の br を、原文の改行と区別して残すための目印（私用領域の文字）。 */
-const lineBreak = '\uE000';
 
 /** 掲示板のページ番号（1 が最古）から、そのページのURLを返す。 */
 export function dearsPageUrl(url: URL, pageNo: number): string {
-  const base = new URL(url);
-  base.search = '';
-  base.hash = '';
-  if (!base.pathname.endsWith('/')) base.pathname += '/';
-  return new URL(`comment-page-${pageNo}/`, base).href;
+  return wordPressPageUrl(url, `comment-page-${pageNo}/`);
 }
 
 /**
@@ -82,8 +76,6 @@ export function parseDears(html: string, excludedAuthors: readonly string[], ran
 
     const paragraphs = article.find('.bbs_table').first().children('p');
     if (!paragraphs.length) throw new Error('掲示板の本文が取得できません。');
-    // 改行は br で表され、原文の改行は表示どおり空白として扱う（br の後の整形の改行は除く）。
-    paragraphs.find('br').replaceWith(lineBreak);
     posts.push({
       internalNo,
       authorName,
@@ -91,16 +83,7 @@ export function parseDears(html: string, excludedAuthors: readonly string[], ran
       postedAt,
       // 掲示板にタイトルはない。
       title: '',
-      content: paragraphs
-        .toArray()
-        .map(p =>
-          $(p)
-            .text()
-            .replace(/\s*\n\s*/g, ' ')
-            .replace(/ ?\uE000 ?/g, '\n')
-            .trim(),
-        )
-        .join('\n'),
+      content: paragraphsText($, paragraphs),
     });
   }
   return posts;
