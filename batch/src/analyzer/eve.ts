@@ -34,7 +34,7 @@ export async function fetchEve(url: URL, access: AccessBbs, { targetDate, latest
     first = targetDate;
     last = nextDate(targetDate);
   } else if (latestSavedNo) {
-    // 投稿Noは投稿日時のミリ秒。5:00区切りの日付は、4:00に切り替わる掲示板の営業日と同じか前日になる。
+    // 投稿Noは投稿日時のミリ秒（同じ時刻の投稿は数ミリ秒ずらす）。5:00区切りの日付は、4:00に切り替わる掲示板の営業日と同じか前日になる。
     first = businessDate(new Date(Number(latestSavedNo)));
     last = today;
   } else {
@@ -65,22 +65,21 @@ function readResponse(json: string): EveResponse {
 }
 
 /**
- * 投稿の id ごとの投稿Noを返す。投稿Noは投稿日時のミリ秒とし、同じ時刻の投稿は id の昇順に1ずつずらす。
- * 投稿日時の多くは秒単位で同じ秒の投稿もあるため、ずらさないと1件にまとまってしまう。
+ * 投稿と同じ並びで投稿Noを返す。投稿Noは投稿日時のミリ秒とし、前の投稿No以下になる投稿（同じ時刻の投稿など）は、
+ * id の昇順に前の投稿No+1にずらす。投稿日時の多くは秒単位で同じ秒の投稿もあるため、ずらさないと1件にまとまってしまう。
  * 番号が変わらないよう、管理人の投稿や除外投稿者の投稿も含めた全投稿で振る。
  */
-export function eveInternalNos(posts: readonly Record<string, unknown>[]): Map<string, string> {
-  const timed = posts.map(({ id, createdAt }) => {
+export function eveInternalNos(posts: readonly Record<string, unknown>[]): string[] {
+  const timed = posts.map(({ id, createdAt }, index) => {
     if (typeof id !== 'string' || !id) throw new Error('掲示板の投稿IDが取得できません。');
-    return { id, no: BigInt(parseVisitTime(createdAt).internalNo) };
+    return { index, id, time: BigInt(parseVisitTime(createdAt).internalNo) };
   });
-  timed.sort((a, b) => (a.no === b.no ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.no < b.no ? -1 : 1));
-  const nos = new Map<string, string>();
+  timed.sort((a, b) => (a.time !== b.time ? (a.time < b.time ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const nos: string[] = [];
   let previous = -1n;
-  for (const { id, no } of timed) {
-    // 前の投稿と同じ番号（ずらした結果を含む）になる場合は、その次の番号にする。
-    previous = no > previous ? no : previous + 1n;
-    nos.set(id, parseInternalNo(String(previous)));
+  for (const { index, time } of timed) {
+    previous = time > previous ? time : previous + 1n;
+    nos[index] = parseInternalNo(String(previous));
   }
   return nos;
 }
@@ -92,14 +91,14 @@ export function eveInternalNos(posts: readonly Record<string, unknown>[]): Map<s
 export function parseEve(json: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
   const { posts } = readResponse(json);
   const internalNos = eveInternalNos(posts);
-  return posts.flatMap(raw => {
+  return posts.flatMap((raw, index) => {
     if (raw.isAdmin === true) return [];
     const post = parseVisitPost(
       { name: raw.nickname, gender: raw.gender, comment: raw.comment, timestamp: raw.createdAt },
       excludedAuthors,
     );
     if (!post) return [];
-    const eve = { ...post, internalNo: internalNos.get(String(raw.id)) ?? post.internalNo };
+    const eve = { ...post, internalNo: internalNos[index] };
     return isInRange(eve, range) ? [eve] : [];
   });
 }
