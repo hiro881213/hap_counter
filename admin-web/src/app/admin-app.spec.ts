@@ -71,6 +71,8 @@ describe('AdminAppComponent', () => {
 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.classList).not.toContain('fit-viewport');
     const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await menu.open();
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(0);
@@ -83,6 +85,9 @@ describe('AdminAppComponent', () => {
 
     expect(router.url).toBe('/stores');
     expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('店舗一覧');
+    // 店舗一覧は画面の高さに収め、一覧だけをスクロールさせる。
+    expect(fixture.nativeElement.classList).toContain('fit-viewport');
+    expect(fixture.nativeElement.querySelector('app-admin-list').classList).toContain('scroll-body');
     await menu.open();
     expect(await menu.getItems({ text: /店舗一覧/ })).toHaveLength(0);
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);

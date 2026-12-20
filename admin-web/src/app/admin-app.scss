@@ -2,6 +2,17 @@
   display: block;
 }
 
+// 画面の高さに収める画面では、ヘッダーの残りの高さを表示中の画面に渡す。
+:host(.fit-viewport) {
+  display: flex;
+  flex-direction: column;
+  block-size: 100dvh;
+
+  header {
+    flex: none;
+  }
+}
+
 header {
   background: var(--color-surface);
   padding: 0.5rem clamp(1rem, 5vw, 3rem);

@@ -20,6 +20,7 @@ import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep 
 import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
 import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
+import { assignAvatarTones, storeInitial } from './store-avatar';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { buildStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
@@ -105,6 +106,14 @@ export class StoreListComponent {
     return sortStores(filtered, locations);
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
+
+  // 頭文字アイコンの色は、表示中の店舗どうしで重ならないように決める。
+  private readonly avatarTones = computed(() => assignAvatarTones(this.regionRecords() ?? []));
+  protected readonly initial = storeInitial;
+
+  protected avatarTone(bar: HappingBar): number {
+    return this.avatarTones().get(bar.id) ?? 0;
+  }
 
   /** 地方は切り替えボタンで分かるため、選択中の地方の店舗は都道府県から表示する。 */
   protected placePath(locationId: string | null | undefined): readonly string[] | undefined {

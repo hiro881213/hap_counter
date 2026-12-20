@@ -121,6 +121,12 @@ describe('StoreListComponent', () => {
       ['確認店舗', 'RED_DRAGON'],
       ['識別子なし', undefined],
     ]);
+    // 頭文字は読み上げず、識別子があればその最初の英数字、なければ店舗名の最初の文字を表示する。
+    const avatars = Array.from(page.querySelectorAll('.list-heading-cell .store-avatar'));
+    expect(avatars.map(avatar => [avatar.textContent, avatar.getAttribute('aria-hidden')])).toEqual([
+      ['R', 'true'],
+      ['識', 'true'],
+    ]);
     expect(
       Array.from(page.querySelectorAll('tbody tr:first-child .list-timestamp'), cell => cell.textContent?.trim()),
     ).toEqual(['26/01/15 12:04:05', '26/01/16 15:07:08']);

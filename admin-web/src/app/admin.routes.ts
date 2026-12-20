@@ -10,6 +10,7 @@ export const adminRoutes: Routes = [
   {
     path: 'stores',
     loadComponent: () => import('./pages/store-list/store-list').then(m => m.StoreListComponent),
+    data: { fitViewport: true },
     title: '店舗一覧 | hap_counter 管理',
   },
   {
