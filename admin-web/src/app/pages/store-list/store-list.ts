@@ -45,6 +45,14 @@ function sortStores(records: readonly HappingBar[], locations: StoreLocations | 
   );
 }
 
+const avatarToneCount = 8;
+
+function fnv1a(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const char of text) hash = Math.imul(hash ^ char.charCodeAt(0), 0x01000193) >>> 0;
+  return hash;
+}
+
 @Component({
   selector: 'app-store-list',
   imports: [
@@ -106,16 +114,38 @@ export class StoreListComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
-  /** 店舗名の最初の文字。英字は大文字にする。 */
-  protected initial(name: string): string {
-    return ([...name.trim()][0] ?? '?').toUpperCase();
+  /**
+   * 頭文字アイコンの文字。かなは記号に見えやすいため、識別子（ローマ字）の最初の英数字を優先し、
+   * 識別子がなければ店舗名の最初の文字を大文字にして使う。
+   */
+  protected initial(bar: HappingBar): string {
+    const fromIdentifier = bar.identifier?.match(/[A-Za-z0-9]/)?.[0];
+    return (fromIdentifier ?? [...bar.name.trim()][0] ?? '?').toUpperCase();
   }
 
-  /** 店舗ごとに変わらない色にするため、IDから6色のうち1色を選ぶ。 */
+  /**
+   * 頭文字アイコンの色（8色）。識別子（なければ店舗名）のハッシュで色を決め、表示中の店舗と重なる場合は
+   * 空いている次の色にずらす。8色を使い切ったら、また全色を空きとして割り当てる。
+   */
+  private readonly avatarTones = computed(() => {
+    const tones = new Map<string, number>();
+    const key = (bar: HappingBar) => bar.identifier || bar.name;
+    const stores = [...(this.regionRecords() ?? [])].sort(
+      (a, b) => key(a).localeCompare(key(b)) || a.id.localeCompare(b.id),
+    );
+    let used = new Set<number>();
+    for (const bar of stores) {
+      if (used.size === avatarToneCount) used = new Set();
+      let tone = fnv1a(key(bar)) % avatarToneCount;
+      while (used.has(tone)) tone = (tone + 1) % avatarToneCount;
+      used.add(tone);
+      tones.set(bar.id, tone);
+    }
+    return tones;
+  });
+
   protected avatarTone(bar: HappingBar): number {
-    let hash = 0;
-    for (const char of bar.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-    return hash % 6;
+    return this.avatarTones().get(bar.id) ?? 0;
   }
 
   /** 地方は切り替えボタンで分かるため、選択中の地方の店舗は都道府県から表示する。 */

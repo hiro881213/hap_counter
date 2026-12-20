@@ -73,7 +73,7 @@
           <td class="list-heading-cell">
             <div class="store-identity">
               <!-- 店舗を見分けやすいよう、店舗名の頭文字を店舗ごとの色で表示する。 -->
-              <span class="store-avatar" aria-hidden="true" [attr.data-tone]="avatarTone(bar)">{{ initial(bar.name) }}</span>
+              <span class="store-avatar" aria-hidden="true" [attr.data-tone]="avatarTone(bar)">{{ initial(bar) }}</span>
               <div class="store-identity-text">
                 @if (bar.bbsAnalysisEnabled) {
                   <a class="store-detail-link" [routerLink]="detailRoute">{{ bar.name }}</a>

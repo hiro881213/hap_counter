@@ -151,12 +151,19 @@ tbody tr.store-row-disabled {
   &[data-tone='5'] {
     --avatar-hue: 275;
   }
+
+  &[data-tone='6'] {
+    --avatar-hue: 0;
+  }
+
+  &[data-tone='7'] {
+    --avatar-hue: 90;
+  }
 }
 
 .list-heading-cell .list-subtext {
   margin-block-start: 0.125rem;
   color: var(--color-text-subtle);
-  letter-spacing: 0.04em;
 }
 
 .store-detail-link {
