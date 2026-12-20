@@ -14,7 +14,7 @@ docker compose up --build --remove-orphans
 
 ## ローカルで起動
 
-Docker と同じ構成で実行するには、Node.js 26.14.0 以上の 26 系、npm 12.2.3、JDK 27.0.1.1、Maven 3.10.2 を使用します。
+Docker と同じ構成で実行するには、Node.js 26.15.1 以上の 26 系、npm 12.2.3、JDK 27.0.1.1、Maven 3.10.3 を使用します。
 
 バックエンドを起動します。
 
