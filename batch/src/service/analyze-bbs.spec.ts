@@ -267,6 +267,52 @@ test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿
   );
 });
 
+test('EVE は取得日付を含む掲示板の2つの営業日から、管理人の投稿を除いたその日の投稿を保存する', async t => {
+  const identifier = 'EVE';
+  const post = (nickname: string, createdAt: string, isAdmin = false) => ({
+    id: nickname,
+    nickname,
+    gender: isAdmin ? '管理人' : '女性',
+    comment: '行きます',
+    createdAt,
+    isAdmin,
+    replies: [],
+  });
+  const response = (dateKey: string, posts: unknown[]) =>
+    JSON.stringify({
+      posts,
+      settings: { businessResetTime: '04:00' },
+      currentBusinessDate: '2026-12-20',
+      reqDateKey: dateKey,
+    });
+  const days: Record<string, string> = {
+    today: response('2026-12-20', []),
+    '2026-12-18': response('2026-12-18', [
+      post('当日', '2026-12-18T12:00:00.000Z'),
+      post('管理人', '2026-12-18T01:00:00.000Z', true),
+      post('前日4:30', '2026-12-17T19:30:00.000Z'),
+    ]),
+    '2026-12-19': response('2026-12-19', [
+      post('翌日5:00', '2026-12-18T20:00:00.000Z'),
+      post('翌日4:30', '2026-12-18T19:30:00.000Z'),
+    ]),
+  };
+  const accessBbs = t.mock.fn(async (url: string) => days[new URL(url).searchParams.get('dateKey') ?? ''] ?? '');
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const saveResult = t.mock.fn(async () => {});
+  const findStore = async () => ({ ...store, identifier, hpBbsUrl: 'https://bar-eve-bbs.netlify.app/' });
+  const html = await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult, targetDate: '2026-12-18' });
+  assert.deepEqual(JSON.parse(html ?? ''), [JSON.parse(days['2026-12-18']), JSON.parse(days['2026-12-19'])]);
+  assert.deepEqual(
+    savePosts.mock.calls.map(c => c.arguments[1].map(({ authorName }) => authorName)),
+    [['当日', '翌日4:30']],
+  );
+  assert.deepEqual(
+    saveResult.mock.calls.map(c => c.arguments),
+    [[id, 'SUCCESS', identifier]],
+  );
+});
+
 test('未対応・未設定の識別子は掲示板にアクセスせず ERROR を1件保存する', async t => {
   const accessBbs = t.mock.fn(async () => '');
   for (const [identifier, error] of [
