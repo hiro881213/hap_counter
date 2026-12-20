@@ -1,7 +1,7 @@
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
-import { isInRange, parseVisitPost } from './post-fields.ts';
+import { isInRange, parseInternalNo, parseVisitPost, parseVisitTime } from './post-fields.ts';
 
 // 掲示板のHTMLには投稿が含まれないため、ページ内のスクリプトと同じ API（getPosts）から、掲示板の営業日ごとの全投稿を取得する。
 // 掲示板の営業日は日本時間の4:00に切り替わり、5:00区切りの取得日付とずれるため、取得日付とその翌日の営業日を読む。
@@ -65,16 +65,41 @@ function readResponse(json: string): EveResponse {
 }
 
 /**
+ * 投稿の id ごとの投稿Noを返す。投稿Noは投稿日時のミリ秒とし、同じ時刻の投稿は id の昇順に1ずつずらす。
+ * 投稿日時の多くは秒単位で同じ秒の投稿もあるため、ずらさないと1件にまとまってしまう。
+ * 番号が変わらないよう、管理人の投稿や除外投稿者の投稿も含めた全投稿で振る。
+ */
+export function eveInternalNos(posts: readonly Record<string, unknown>[]): Map<string, string> {
+  const timed = posts.map(({ id, createdAt }) => {
+    if (typeof id !== 'string' || !id) throw new Error('掲示板の投稿IDが取得できません。');
+    return { id, no: BigInt(parseVisitTime(createdAt).internalNo) };
+  });
+  timed.sort((a, b) => (a.no === b.no ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.no < b.no ? -1 : 1));
+  const nos = new Map<string, string>();
+  let previous = -1n;
+  for (const { id, no } of timed) {
+    // 前の投稿と同じ番号（ずらした結果を含む）になる場合は、その次の番号にする。
+    previous = no > previous ? no : previous + 1n;
+    nos.set(id, parseInternalNo(String(previous)));
+  }
+  return nos;
+}
+
+/**
  * 営業日の投稿を、取得日付または登録済みの最大の投稿Noで絞り込む。
  * 管理人の投稿（店舗のお知らせ）と、投稿に付く管理人の返信は、除外投稿者名の設定にかかわらず対象外とする。
  */
 export function parseEve(json: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
-  return readResponse(json).posts.flatMap(raw => {
+  const { posts } = readResponse(json);
+  const internalNos = eveInternalNos(posts);
+  return posts.flatMap(raw => {
     if (raw.isAdmin === true) return [];
     const post = parseVisitPost(
       { name: raw.nickname, gender: raw.gender, comment: raw.comment, timestamp: raw.createdAt },
       excludedAuthors,
     );
-    return post && isInRange(post, range) ? [post] : [];
+    if (!post) return [];
+    const eve = { ...post, internalNo: internalNos.get(String(raw.id)) ?? post.internalNo };
+    return isInRange(eve, range) ? [eve] : [];
   });
 }

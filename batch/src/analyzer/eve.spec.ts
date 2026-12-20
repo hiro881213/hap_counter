@@ -6,7 +6,7 @@ import { evePostsUrl, fetchEve, parseEve } from './eve.ts';
 const bbsUrl = new URL('https://bar-eve-bbs.netlify.app/');
 
 const post = (nickname: string, gender = '男性', createdAt = '2026-12-20T10:59:18.000Z', isAdmin = false) => ({
-  id: '3xkKsm2L6J6H61tpA41k',
+  id: `id-${nickname}`,
   nickname,
   gender,
   comment: '初見です。\n初めて行きます',
@@ -98,6 +98,40 @@ test('投稿日時のミリ秒を投稿Noとし、タイトルは空、本文の
   ]);
 });
 
+test('同じ時刻の投稿は id の昇順に投稿Noを1ずつずらし、すべて別の投稿として返す', () => {
+  const second = Date.parse('2026-12-20T10:59:18.000Z');
+  const json = response([
+    post('ひなこ', '女性', '2026-12-20T10:59:18.000Z'),
+    post('たっぴー', '男性', '2026-12-20T10:59:18.000Z'),
+    // ずらした番号と重なる、ミリ秒の入った投稿も、さらに後ろにずらす。
+    post('ミリ秒', '男性', '2026-12-20T10:59:18.001Z'),
+    post('次', '男性', '2026-12-20T10:59:18.005Z'),
+  ]);
+  assert.deepEqual(
+    parseEve(json, []).map(({ authorName, internalNo, postedAt }) => [authorName, internalNo, postedAt?.toISOString()]),
+    [
+      // id-たっぴー < id-ひなこ（UTF-16 の順）なので、たっぴーが先になる。
+      ['ひなこ', String(second + 1), '2026-12-20T10:59:18.000Z'],
+      ['たっぴー', String(second), '2026-12-20T10:59:18.000Z'],
+      ['ミリ秒', String(second + 2), '2026-12-20T10:59:18.001Z'],
+      ['次', String(second + 5), '2026-12-20T10:59:18.005Z'],
+    ],
+  );
+});
+
+test('取得し直しても、並び順や除外投稿者・管理人の投稿にかかわらず投稿Noは変わらない', () => {
+  const posts = [
+    post('ひなこ', '女性', '2026-12-20T10:59:18.000Z'),
+    post('たっぴー', '男性', '2026-12-20T10:59:18.000Z'),
+    post('管理人', '管理人', '2026-12-20T10:59:18.000Z', true),
+  ];
+  const nos = (json: string, excluded: string[] = []) =>
+    Object.fromEntries(parseEve(json, excluded).map(({ authorName, internalNo }) => [authorName, internalNo]));
+  const first = nos(response(posts));
+  assert.deepEqual(nos(response(posts.toReversed())), first);
+  assert.deepEqual(nos(response(posts), ['ひなこ']), { たっぴー: first['たっぴー'] });
+});
+
 test('投稿者タイプを変換し、管理人の投稿と除外投稿者を対象外とする', () => {
   const json = response([
     ...['男性', '女性', 'カップル', '無記名'].map(gender => post(gender, gender)),
@@ -149,6 +183,7 @@ test('形式や必須項目が不正ならエラーにする', () => {
     [response([post(' ')]), /投稿者名/],
     [response([post('山田', '男性', '不明')]), /番号が不正/],
     [response([{ ...post('山田'), comment: undefined }]), /本文/],
+    [response([{ ...post('山田'), id: undefined }]), /投稿ID/],
   ] as const) {
     assert.throws(() => parseEve(json, []), error);
   }
