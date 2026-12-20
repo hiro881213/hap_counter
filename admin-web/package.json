@@ -28,7 +28,8 @@
     "@mdi/js": "^7.4.47",
     "prettier": "^3.10.3",
     "rxjs": "~7.8.2",
-    "tslib": "^2.9.1"
+    "tslib": "^2.9.1",
+    "wanakana": "^5.3.1"
   },
   "devDependencies": {
     "@angular/build": "~22.3.2",
