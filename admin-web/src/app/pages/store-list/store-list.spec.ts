@@ -305,7 +305,7 @@ describe('StoreListComponent', () => {
     expect(await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'thead' }))).isChecked()).toBe(false);
   });
 
-  it('sorts stores with BBS analysis enabled first, then by prefecture and district, then disabled stores', () => {
+  it('sorts stores with BBS analysis enabled first, then by the reading of prefectures and districts, then disabled stores', () => {
     const { page, fixture, http } = mount();
     const kanagawa = {
       ...prefecture,
@@ -340,19 +340,19 @@ describe('StoreListComponent', () => {
       { id: 'f', name: 'F新宿有効', locationId: district.identifierId, ...analyzableStore },
       { id: 'g', name: 'G上野有効', locationId: ueno.identifierId, ...analyzableStore },
     ]);
-    // 場所管理の並び（東京都→新宿→上野→神奈川県→横浜）を都道府県・地区の順に使う。
+    // 場所の並びではなく、識別子の読み（かながわ→とうきょう、うえの→しんじゅく）の順に並べる。
     http.expectOne(locationsUrl).flush([region, prefecture, district, ueno, kanagawa, yokohama]);
     selectRegion(page, '関東');
     fixture.detectChanges();
 
     expect(Array.from(page.querySelectorAll('.store-detail-link'), link => link.textContent?.trim())).toEqual([
-      'F新宿有効',
+      'E横浜有効',
       'C上野有効',
       'G上野有効',
-      'E横浜有効',
+      'F新宿有効',
       'B場所なし有効',
-      'D新宿無効',
       'A横浜無効',
+      'D新宿無効',
     ]);
   });
 

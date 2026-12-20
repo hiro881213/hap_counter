@@ -33,7 +33,7 @@ import {
 } from './store-region';
 
 /**
- * BBS解析が有効な店舗を先に、無効な店舗を後に並べ、それぞれを場所管理と同じ都道府県→地区の順にする。
+ * BBS解析が有効な店舗を先に、無効な店舗を後に並べ、それぞれを都道府県→地区の読みの順（districtPaths の順）にする。
  * 地区が分からない店舗は同じ解析有無の中で最後にし、同じ地区の中は一覧APIの順（店舗名順）を保つ。
  */
 function sortStores(records: readonly HappingBar[], locations: StoreLocations | null): readonly HappingBar[] {

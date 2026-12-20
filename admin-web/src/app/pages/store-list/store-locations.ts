@@ -1,9 +1,10 @@
 import { locationLevel, type LocationInfo } from '../../shared/location-catalog';
 import { buildLocationHierarchy, type LocationNode } from '../../shared/location-hierarchy';
+import { compareRomajiReading } from './romaji-kana';
 
 export interface StoreLocations {
   readonly regions: readonly LocationNode[];
-  /** 地区の場所ID→[地方, 都道府県, 地区]。場所管理と同じく、都道府県→地区の順に並ぶ。 */
+  /** 地区の場所ID→[地方, 都道府県, 地区]。地方ごとに、都道府県→地区をそれぞれ識別子の読みの五十音順に並べる。 */
   readonly districtPaths: ReadonlyMap<string, readonly string[]>;
   readonly hasDistrict: boolean;
 }
@@ -13,8 +14,8 @@ export function buildStoreLocations(locations: readonly LocationInfo[]): StoreLo
   const regions = roots.filter(node => node.level === 'region');
   const districtPaths = new Map<string, readonly string[]>();
   for (const region of regions) {
-    for (const prefecture of region.children) {
-      for (const district of prefecture.children) {
+    for (const prefecture of byReading(region.children)) {
+      for (const district of byReading(prefecture.children)) {
         districtPaths.set(district.location.identifierId, [
           region.location.name,
           prefecture.location.name,
@@ -24,4 +25,8 @@ export function buildStoreLocations(locations: readonly LocationInfo[]): StoreLo
     }
   }
   return { regions, districtPaths, hasDistrict: locations.some(location => locationLevel(location) === 'district') };
+}
+
+function byReading(nodes: readonly LocationNode[]): LocationNode[] {
+  return [...nodes].sort((a, b) => compareRomajiReading(a.location.identifier, b.location.identifier));
 }
