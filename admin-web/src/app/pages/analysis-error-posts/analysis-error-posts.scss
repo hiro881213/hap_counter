@@ -40,11 +40,13 @@ td {
   vertical-align: top;
 }
 
-// 投稿時間の下に投稿者名を置く。長い名前は列幅で折り返す。
+// 投稿時間の下に投稿者名を店舗名と同じ太さで目立たせて置く。長い名前は列幅で折り返す。
 .post-author {
   display: block;
   margin-block-start: 0.25rem;
   color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: 600;
   overflow-wrap: anywhere;
   white-space: normal;
 }
