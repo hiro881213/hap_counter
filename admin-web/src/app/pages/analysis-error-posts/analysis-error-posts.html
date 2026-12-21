@@ -39,9 +39,9 @@
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
         @let deleted = deletedIds().has(post.id);
-        @let action = deleted ? 'DELETE' : 'NONE';
         @let postName = post.storeName + 'の投稿No.' + post.internalNo;
         @let editor = editors().get(post.id)!;
+        @let action = deleted ? 'DELETE' : isEditing(editor) ? 'EDIT' : 'NONE';
         <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->

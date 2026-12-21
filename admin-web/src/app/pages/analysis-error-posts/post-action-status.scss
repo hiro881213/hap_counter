@@ -10,6 +10,11 @@
   color: var(--color-text-muted);
 }
 
+:host([data-action='EDIT']) {
+  background: #e0e7ff;
+  color: var(--color-accent);
+}
+
 :host([data-action='DELETE']) {
   background: #fee2e2;
   color: var(--color-danger);

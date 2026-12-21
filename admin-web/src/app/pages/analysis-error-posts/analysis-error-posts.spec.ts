@@ -199,6 +199,50 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(firstRow.querySelector('app-visit-counts')?.hasAttribute('inert')).toBe(true);
   });
 
+  it('shows the editing icon once a visit date and any count are entered', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, loader, respond } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const [firstRow, secondRow] = Array.from(page.querySelectorAll<HTMLElement>('tbody tr'));
+    const statuses = () =>
+      Array.from(page.querySelectorAll('tbody .post-action-status'), icon => [
+        icon.getAttribute('data-action'),
+        icon.getAttribute('aria-label'),
+      ]);
+    const click = (row: HTMLElement, label: string) => {
+      row.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      fixture.detectChanges();
+    };
+    const [firstDate, secondDate] = await loader.getAllHarnesses(
+      MatDatepickerInputHarness.with({ selector: '.visit-date input' }),
+    );
+
+    // 人数だけ、来店年月日だけでは編集中にしない。
+    click(firstRow, '女性を1人増やす');
+    await secondDate.setValue('2026/12/20');
+    expect(statuses()).toEqual([
+      ['NONE', '未設定'],
+      ['NONE', '未設定'],
+    ]);
+
+    // 来店年月日といずれかの人数がそろうと編集中にする。
+    await firstDate.setValue('2026/12/20');
+    click(secondRow, '不明を1人増やす');
+    expect(statuses()).toEqual([
+      ['EDIT', '編集中'],
+      ['EDIT', '編集中'],
+    ]);
+
+    // 人数を0に戻すと未設定に戻し、削除設定は編集中より優先して示す。
+    click(firstRow, '女性を1人減らす');
+    secondRow.querySelector<HTMLButtonElement>('.post-row-action')!.click();
+    fixture.detectChanges();
+    expect(statuses()).toEqual([
+      ['NONE', '未設定'],
+      ['DELETE', '削除設定'],
+    ]);
+  });
+
   it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();

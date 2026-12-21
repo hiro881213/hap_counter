@@ -128,6 +128,12 @@ export class AnalysisErrorPostsComponent {
     });
   }
 
+  /** 来店年月日と、男性・女性・不明のいずれかの人数を入力した投稿を編集中とする。 */
+  protected isEditing(editor: VisitEditor): boolean {
+    const { maleCount, femaleCount, unknownGenderCount } = editor.counts();
+    return !!editor.date() && maleCount + femaleCount + unknownGenderCount > 0;
+  }
+
   /** 削除設定と取り消しを切り替える。 */
   protected toggleDeleted(id: string): void {
     this.deletedIds.update(ids => {
