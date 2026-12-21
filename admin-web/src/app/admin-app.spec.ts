@@ -93,6 +93,25 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 
+  it('navigates to the analysis error post list from the menu and omits it while open', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    await menu.open();
+    await menu.clickItem({ text: /解析エラー投稿リスト/ });
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/analysis-error-posts');
+    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('解析エラー投稿リスト');
+    await menu.open();
+    expect(await menu.getItems({ text: /解析エラー投稿リスト/ })).toHaveLength(0);
+    expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
+  });
+
   it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();

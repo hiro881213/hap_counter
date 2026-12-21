@@ -1,0 +1,5 @@
+@use '../../shared/admin-page';
+// 店舗一覧・場所マスタと同じ本文幅にそろえ、見出しの位置を合わせる。
+@use '../../shared/admin-list/admin-table';
+
+@include admin-page.layout;
