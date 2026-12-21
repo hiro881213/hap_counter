@@ -1,4 +1,4 @@
-@use '@angular/material' as mat;
+@use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
 
 :host {
@@ -13,24 +13,14 @@
 
 // 店舗BBS解析詳細の投稿日付と同じ入力欄にする。
 .post-date {
-  @include mat.form-field-overrides((
-    container-height: 2.75rem,
-    container-vertical-padding: 0.625rem,
-  ));
+  @include admin-page.date-field;
 
   inline-size: 12rem;
-
-  input {
-    cursor: pointer;
-  }
 }
 
 // 店舗一覧の一括BBS解析ボタンと同じ形にする。
 .list-action-button {
-  flex: none;
-  block-size: 2.75rem;
-  border-radius: 999px;
-  white-space: nowrap;
+  @include admin-page.action-button;
 }
 
 .post-time-column {
@@ -64,6 +54,23 @@ td {
     text-decoration: underline;
     text-underline-offset: 0.2em;
   }
+}
+
+// 投稿内容リストと同じ投稿者タイプのアイコンを、タイトルと本文の左側で上下の中央に置く。
+.post-message {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.post-avatar {
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+.post-text {
+  min-inline-size: 0;
 }
 
 .post-title {

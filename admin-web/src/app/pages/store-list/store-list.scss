@@ -1,3 +1,4 @@
+@use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
 
 :host {
@@ -11,9 +12,7 @@
 }
 
 .bulk-analysis-button {
-  block-size: 2.75rem;
-  border-radius: 999px;
-  white-space: nowrap;
+  @include admin-page.action-button;
 }
 
 // アイコンを文字の中心にそろえる。

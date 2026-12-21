@@ -16,6 +16,14 @@ export function regionOf(locations: StoreLocations | null, locationId: string | 
   return locationId ? locations?.districtPaths.get(locationId)?.[0] : undefined;
 }
 
+/**
+ * 店舗の地区が選んだ地方にあるかを返す。地方が分からない店舗は、編集で直せるようどちらの地方でも含める。
+ */
+export function isInRegion(locations: StoreLocations | null, locationId: string | null | undefined, region: StoreRegion) {
+  const storeRegion = regionOf(locations, locationId);
+  return !isStoreRegion(storeRegion) || storeRegion === region;
+}
+
 /** 保存がない、または読めない・想定外の値のときは関西にする。 */
 export function loadStoreRegion(): StoreRegion {
   try {

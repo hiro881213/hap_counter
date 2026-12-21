@@ -19,6 +19,7 @@ const kantoPost: AnalysisErrorPost = {
   storeName: '新宿の店舗',
   storeLocationId: district.identifierId,
   internalNo: '12',
+  authorType: 'CAPPLE',
   title: '今夜行きます',
   content: '22時ごろ\n2人で',
   createdAt: '2026-12-21T13:00:00Z',
@@ -31,6 +32,7 @@ const unknownRegionPost: AnalysisErrorPost = {
   storeName: '地区未設定の店舗',
   storeLocationId: null,
   internalNo: '3',
+  authorType: 'WOMAN',
   title: '日時不明',
   content: '本文',
   createdAt: '2026-12-21T01:02:03Z',
@@ -113,9 +115,20 @@ describe('AnalysisErrorPostsComponent', () => {
       ['26/12/21 21:34:56', '新宿の店舗No.12', '今夜行きます22時ごろ 2人で'],
       ['26/12/21 10:02:03投稿日時不明のため取得日時', '地区未設定の店舗No.3', '日時不明本文'],
     ]);
-    const body = page.querySelector('tbody .post-body')!;
-    expect(body.firstElementChild?.className).toBe('post-title');
-    expect(body.lastElementChild?.className).toBe('post-content');
+    // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
+    const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
+    expect(messages.map(message => message.firstElementChild?.getAttribute('aria-label'))).toEqual([
+      'カップル',
+      '女性',
+    ]);
+    expect(messages.map(message => message.querySelector('svg')?.getAttribute('data-type'))).toEqual([
+      'CAPPLE',
+      'WOMAN',
+    ]);
+    expect(Array.from(messages[0].querySelectorAll('.post-text > div'), div => div.className)).toEqual([
+      'post-title',
+      'post-content',
+    ]);
     expect(page.querySelector('tbody a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
 

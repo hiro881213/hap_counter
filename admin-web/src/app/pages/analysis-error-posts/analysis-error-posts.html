@@ -49,8 +49,13 @@
             <span class="list-subtext">No.{{ post.internalNo }}</span>
           </td>
           <td class="post-body" data-label="投稿内容">
-            <div class="post-title">{{ post.title }}</div>
-            <div class="post-content">{{ post.content }}</div>
+            <div class="post-message">
+              <svg [appPostAvatar]="post.authorType"></svg>
+              <div class="post-text">
+                <div class="post-title">{{ post.title }}</div>
+                <div class="post-content">{{ post.content }}</div>
+              </div>
+            </div>
           </td>
         </tr>
       }

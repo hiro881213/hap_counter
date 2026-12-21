@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { district, prefecture, region } from '../../testing/location-fixtures';
 import { buildStoreLocations } from './store-locations';
-import { loadStoreRegion, regionOf, saveStoreRegion, storeRegionStorageKey } from './store-region';
+import { isInRegion, loadStoreRegion, regionOf, saveStoreRegion, storeRegionStorageKey } from './store-region';
 
 describe('store region', () => {
   afterEach(() => {
@@ -39,5 +39,15 @@ describe('store region', () => {
     expect(regionOf(locations, 'unknown')).toBeUndefined();
     expect(regionOf(locations, null)).toBeUndefined();
     expect(regionOf(null, district.identifierId)).toBeUndefined();
+  });
+
+  it('includes stores in the selected region and stores whose region is unknown', () => {
+    const locations = buildStoreLocations([region, prefecture, district]);
+
+    expect(isInRegion(locations, district.identifierId, '関東')).toBe(true);
+    expect(isInRegion(locations, district.identifierId, '関西')).toBe(false);
+    expect(isInRegion(locations, null, '関西')).toBe(true);
+    expect(isInRegion(locations, 'unknown', '関東')).toBe(true);
+    expect(isInRegion(null, district.identifierId, '関西')).toBe(true);
   });
 });

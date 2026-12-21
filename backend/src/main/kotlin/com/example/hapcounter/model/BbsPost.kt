@@ -30,6 +30,7 @@ internal data class AnalysisErrorPost(
     val storeName: String,
     val storeLocationId: UUID?,
     val internalNo: String,
+    val authorType: String,
     val title: String,
     val content: String,
     val createdAt: OffsetDateTime,

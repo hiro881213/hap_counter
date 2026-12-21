@@ -115,6 +115,7 @@ internal class HappingBarRepository {
                     storeName = it[Stores.name],
                     storeLocationId = it[Stores.locationId],
                     internalNo = it[BbsPosts.internalNo].toPlainString(),
+                    authorType = it[BbsPosts.authorType],
                     title = it[BbsPosts.title],
                     content = it[BbsPosts.content],
                     createdAt = it[BbsPosts.createdAt],

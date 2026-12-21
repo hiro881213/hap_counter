@@ -13,7 +13,6 @@ import { createAdminListState, type AdminListViewState } from '../../shared/admi
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
-import { loadLocations } from '../../shared/location-catalog';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
@@ -22,13 +21,9 @@ import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
 import { assignAvatarTones, storeInitial } from './store-avatar';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
-import { buildStoreLocations, type StoreLocations } from './store-locations';
+import { loadStoreLocations, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
-import {
-  isStoreRegion,
-  loadStoreRegion,
-  regionOf,
-} from './store-region';
+import { isInRegion, loadStoreRegion } from './store-region';
 
 /**
  * BBS解析が有効な店舗を先に、無効な店舗を後に並べ、それぞれを都道府県→地区の読みの順（districtPaths の順）にする。
@@ -52,9 +47,9 @@ function sortStores(records: readonly HappingBar[], locations: StoreLocations | 
     ListDeleteButtonComponent,
     ListEditButtonComponent,
     MatButtonModule,
-    RegionToggleComponent,
     MatCheckboxModule,
     MatTooltipModule,
+    RegionToggleComponent,
     RouterLink,
   ],
   templateUrl: './store-list.html',
@@ -78,10 +73,7 @@ export class StoreListComponent {
   protected readonly list = createAdminListState(() =>
     forkJoin({
       bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
-      locations: loadLocations(this.http).pipe(
-        map(buildStoreLocations),
-        catchError(() => of(null)),
-      ),
+      locations: loadStoreLocations(this.http),
     }).pipe(
       tap(({ locations }) => this.storeLocations.set(locations)),
       map(({ bars }) => bars),
@@ -89,16 +81,12 @@ export class StoreListComponent {
   );
 
   // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
-  // 地方が分からない店舗は編集で直せるよう、どちらを選んでも表示する。
   protected readonly region = signal(loadStoreRegion());
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
     if (!records) return records;
     const locations = this.storeLocations();
-    const filtered = records.filter(bar => {
-      const storeRegion = regionOf(locations, bar.locationId);
-      return !isStoreRegion(storeRegion) || storeRegion === this.region();
-    });
+    const filtered = records.filter(bar => isInRegion(locations, bar.locationId, this.region()));
     return sortStores(filtered, locations);
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };

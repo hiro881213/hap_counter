@@ -273,11 +273,13 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 sql.executeUpdate("""
                     INSERT INTO single_bbs_info
-                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at, analysis_status)
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at, analysis_status,
+                         author_type)
                     SELECT gen_random_uuid(), bar, n, '投稿者', 'タイトル' || n, '本文' || n,
                            CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
                            CASE WHEN n <> 1 THEN ts::timestamptz END,
-                           status::bbs_analysis_status
+                           status::bbs_analysis_status,
+                           (ARRAY['MAN', 'WOMAN', 'CAPPLE', 'OTHER'])[n % 4 + 1]::bbs_author_type
                     FROM (VALUES
                         ('$first'::uuid, 1, '2026-12-02 05:00:00+09', 'ERROR'),
                         ('$second'::uuid, 2, '2026-12-03 04:59:59+09', 'ERROR'),
@@ -299,6 +301,7 @@ class AdminApiTest {
         assertEquals(listOf(first, second, first), posts.read<List<String>>("$[*].storeId"))
         assertEquals(district, posts.read<String>("$[0].storeLocationId"))
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["storeLocationId"] == null)
+        assertEquals(listOf("OTHER", "CAPPLE", "WOMAN"), posts.read<List<String>>("$[*].authorType"))
         assertEquals("タイトル3", posts.read<String>("$[0].title"))
         assertEquals("本文3", posts.read<String>("$[0].content"))
         assertEquals(

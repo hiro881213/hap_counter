@@ -387,6 +387,8 @@ export interface components {
              */
             storeLocationId?: string | null;
             internalNo: string;
+            /** @enum {string} */
+            authorType: "MAN" | "WOMAN" | "CAPPLE" | "OTHER";
             title: string;
             content: string;
             /** Format: date-time */
