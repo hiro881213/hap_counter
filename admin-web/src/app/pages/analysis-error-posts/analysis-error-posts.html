@@ -37,27 +37,29 @@
     <tbody>
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
+        @let deleted = deletedIds().has(post.id);
         <tr>
           <td class="list-heading-cell store-name">
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
           </td>
-          <td class="list-timestamp" data-label="投稿時間 | 投稿者名">
+          <td class="list-timestamp" [class.post-deleted]="deleted" data-label="投稿時間 | 投稿者名">
             <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
             @if (!post.postedAt) {
               <span class="list-subtext">投稿日時不明のため取得日時</span>
             }
             <span class="post-author">{{ post.authorName }}</span>
           </td>
-          <td class="post-body" data-label="投稿内容">
+          <td class="post-body" [class.post-deleted]="deleted" data-label="投稿内容">
             <div class="post-message">
               <svg [appPostAvatar]="post.authorType"></svg>
               <div class="post-text">
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
               </div>
-              <!-- 削除の処理はまだないため、店舗BBS解析詳細と同じアイコンだけを置く。 -->
-              <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'"></button>
+              <!-- 押した投稿に削除の印を付ける。もう一度押すと取り消す。 -->
+              <button appListDelete class="post-delete" [matTooltip]="deleted ? '削除を取り消す' : '投稿を削除'"
+                [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'" [attr.aria-pressed]="deleted"
+                (click)="toggleDeleted(post.id)"></button>
             </div>
           </td>
         </tr>

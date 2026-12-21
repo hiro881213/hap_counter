@@ -46,6 +46,8 @@ export class AnalysisErrorPostsComponent {
   protected readonly postDate = signal(currentPostDate());
   /** 一覧に表示している投稿日付。日付を選び直しても「表示」を押すまでは変わらない。 */
   private readonly shownDate = signal(this.postDate());
+  /** 削除アイコンを押して、削除の印を付けた投稿のID。一覧を取得し直すと外す。 */
+  protected readonly deletedIds = signal<ReadonlySet<string>>(new Set());
 
   // 「表示」を押したときの投稿日付で取得する。
   protected readonly list = createAdminListState(() => {
@@ -57,6 +59,7 @@ export class AnalysisErrorPostsComponent {
       tap(({ locations }) => {
         this.storeLocations.set(locations);
         this.shownDate.set(date);
+        this.deletedIds.set(new Set());
       }),
       map(({ posts }) => posts),
     );
@@ -72,4 +75,12 @@ export class AnalysisErrorPostsComponent {
   protected readonly emptyMessage = computed(
     () => `${this.shownDate().toLocaleDateString('ja-JP')}の${this.region()}の解析エラー投稿はありません。`,
   );
+
+  protected toggleDeleted(id: string): void {
+    this.deletedIds.update(ids => {
+      const next = new Set(ids);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  }
 }
