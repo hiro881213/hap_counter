@@ -43,7 +43,7 @@ import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
+import { bbsPostUrl, happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -134,10 +134,6 @@ export class StoreBbsDetailComponent {
   private readonly reloadVisitSummary = new Subject<void>();
   private readonly deletedPost = new Subject<BbsPost['id']>();
 
-  private postsUrl(storeId: string | null): string {
-    return `${happingBarsUrl}/${storeId}/posts`;
-  }
-
   private loadPosts(storeId: string | null, initialDate: Date) {
     return this.reloadPosts.pipe(
       startWith(undefined),
@@ -147,7 +143,7 @@ export class StoreBbsDetailComponent {
         const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
         const dateType = search.dateType;
         const visitDate = dateType === 'VISITED' ? date : undefined;
-        const posts = this.http.get<BbsPost[]>(this.postsUrl(storeId), { params: { date, dateType } }).pipe(
+        const posts = this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date, dateType } }).pipe(
           map(items =>
             items.map(post => ({
               ...post,
@@ -210,7 +206,7 @@ export class StoreBbsDetailComponent {
     if (!visit || editor.saving()) return;
     editor.state.set('saving');
     this.http
-      .put<void>(`${this.postsUrl(storeId)}/${id}/visits`, visit)
+      .put<void>(`${bbsPostUrl(storeId, id)}/visits`, visit)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -237,7 +233,7 @@ export class StoreBbsDetailComponent {
         filter(confirmed => !!confirmed),
         switchMap(() => {
           this.deleteState.set('deleting');
-          return this.http.delete<void>(`${this.postsUrl(storeId)}/${post.id}`);
+          return this.http.delete<void>(bbsPostUrl(storeId, post.id));
         }),
         takeUntilDestroyed(this.destroyRef),
       )

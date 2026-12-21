@@ -41,7 +41,8 @@
         @let deleted = deletedIds().has(post.id);
         @let postName = post.storeName + 'の投稿No.' + post.internalNo;
         @let editor = editors().get(post.id)!;
-        @let action = deleted ? 'DELETE' : isEditing(editor) ? 'EDIT' : 'NONE';
+        <!-- 来店年月日といずれかの人数を入力した投稿を編集中とする。 -->
+        @let action = deleted ? 'DELETE' : editor.filled() ? 'EDIT' : 'NONE';
         <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->

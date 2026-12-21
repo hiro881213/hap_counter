@@ -20,7 +20,7 @@ import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle'
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { VisitCountsComponent } from '../store-list/visit-counts';
 import { VisitEditor } from '../store-list/visit-editor';
-import { happingBarsUrl } from '../store-list/store-record';
+import { bbsPostUrl, type BbsVisit } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
 import { type AnalysisErrorPost, loadAnalysisErrorPosts } from './analysis-error-post';
@@ -29,7 +29,7 @@ import { PostActionStatusComponent, postActionLabels } from './post-action-statu
 /** 一括保存で来店情報を登録する投稿と、登録する来店情報。 */
 interface Registration {
   readonly post: AnalysisErrorPost;
-  readonly visit: NonNullable<ReturnType<VisitEditor['value']>>;
+  readonly visit: BbsVisit;
 }
 
 @Component({
@@ -109,8 +109,8 @@ export class AnalysisErrorPostsComponent {
     const editors = this.editors();
     return (this.list.records() ?? []).flatMap(post => {
       const editor = editors.get(post.id);
-      const visit = editor && this.isEditing(editor) ? editor.value() : null;
-      return visit && !ids.has(post.id) ? [{ post, visit } satisfies Registration] : [];
+      const visit = editor?.filled() && !ids.has(post.id) ? editor.value() : null;
+      return visit ? [{ post, visit } satisfies Registration] : [];
     });
   });
   protected readonly canSave = computed(
@@ -143,17 +143,16 @@ export class AnalysisErrorPostsComponent {
   }
 
   private save(deletions: readonly AnalysisErrorPost[], registrations: readonly Registration[]): void {
-    const url = (post: AnalysisErrorPost) => `${happingBarsUrl}/${post.storeId}/posts/${post.id}`;
     // 1件失敗しても残りは処理する。やり直したときに削除済みの投稿で失敗しないよう、削除の404は削除できたものとして扱う。
     const request = forkJoin([
       ...registrations.map(({ post, visit }) =>
-        this.http.put<void>(`${url(post)}/visits`, visit).pipe(
+        this.http.put<void>(`${bbsPostUrl(post.storeId, post.id)}/visits`, visit).pipe(
           map(() => true),
           catchError(() => of(false)),
         ),
       ),
       ...deletions.map(post =>
-        this.http.delete<void>(url(post)).pipe(
+        this.http.delete<void>(bbsPostUrl(post.storeId, post.id)).pipe(
           map(() => true),
           catchError((error: HttpErrorResponse) => of(error.status === 404)),
         ),
@@ -167,12 +166,6 @@ export class AnalysisErrorPostsComponent {
       ? (['保存', '保存できなかった投稿があります。'] as const)
       : (['削除', '削除できなかった投稿があります。'] as const);
     this.list.update(request, action, () => `${message}もう一度お試しください。`);
-  }
-
-  /** 来店年月日と、男性・女性・不明のいずれかの人数を入力した投稿を編集中とする。 */
-  protected isEditing(editor: VisitEditor): boolean {
-    const { maleCount, femaleCount, unknownGenderCount } = editor.counts();
-    return !!editor.date() && maleCount + femaleCount + unknownGenderCount > 0;
   }
 
   /** 削除設定と取り消しを切り替える。 */

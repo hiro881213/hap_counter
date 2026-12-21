@@ -5,11 +5,18 @@ import type { BbsPost } from './store-record';
 type Visit = BbsPost['visits'][number];
 type Counts = Omit<Visit, 'visitDate'>;
 
+const emptyCounts: Counts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
+
 export class VisitEditor {
   readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
   readonly date = signal<Date | null>(null);
-  readonly counts = signal<Counts>({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+  readonly counts = signal<Counts>(emptyCounts);
+  /** 来店年月日と、男性・女性・不明のいずれかの人数を入力しているか。 */
+  readonly filled = computed(() => {
+    const { maleCount, femaleCount, unknownGenderCount } = this.counts();
+    return !!this.date() && maleCount + femaleCount + unknownGenderCount > 0;
+  });
   private readonly saved = new Map<string, Visit>();
 
   constructor(visits: Visit[] = [], preferredDate?: string) {
@@ -35,7 +42,7 @@ export class VisitEditor {
   /** 来店年月日と人数を入力前の状態に戻す。 */
   reset(): void {
     this.date.set(null);
-    this.counts.set({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    this.counts.set(emptyCounts);
     this.state.set('idle');
   }
 
