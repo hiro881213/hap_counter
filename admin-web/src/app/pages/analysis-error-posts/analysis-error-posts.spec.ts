@@ -152,7 +152,7 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(page.querySelector('.list-count')?.textContent).toBe('1件');
   });
 
-  it('marks a post as deleted with a strikethrough and gray background, and unmarks it on a second press', async () => {
+  it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
@@ -160,34 +160,35 @@ describe('AnalysisErrorPostsComponent', () => {
       Array.from(page.querySelectorAll('tbody tr'), row =>
         Array.from(row.querySelectorAll('td.post-deleted'), cell => cell.getAttribute('data-label')),
       );
-    const deleteButtons = () => Array.from(page.querySelectorAll<HTMLButtonElement>('tbody button[appListDelete]'));
+    const actions = () => Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'));
+    const labels = () => actions().map(button => button.getAttribute('aria-label'));
+    const click = (index: number) => {
+      actions()[index].click();
+      fixture.detectChanges();
+    };
     expect(deletedCells()).toEqual([[], []]);
 
-    deleteButtons()[1].click();
-    fixture.detectChanges();
+    click(1);
     // 店舗名は残し、投稿時間・投稿者名と投稿内容だけに印を付ける。
     expect(deletedCells()).toEqual([[], ['投稿時間 | 投稿者名', '投稿内容']]);
-    expect(deleteButtons().map(button => button.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    const cell = page.querySelectorAll('tbody tr')[1].querySelector('td.post-body')!;
-    for (const selector of ['time', '.list-subtext', '.post-author']) {
-      expect(getComputedStyle(page.querySelectorAll(`tbody tr td.post-deleted ${selector}`)[0]).textDecorationLine).toBe(
-        'line-through',
-      );
+    // 押した投稿の削除アイコンは、取り消しボタンに切り替える。
+    expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3の削除を取り消す']);
+    expect(actions().map(button => button.matches('[appListUndo].list-row-action'))).toEqual([false, true]);
+    const row = page.querySelectorAll('tbody tr')[1];
+    for (const selector of ['time', '.list-subtext', '.post-author', '.post-title', '.post-content']) {
+      const style = getComputedStyle(row.querySelector(`td.post-deleted ${selector}`)!);
+      expect(style.textDecorationLine).toBe('line-through');
+      expect(style.textDecorationThickness).toBe('2px');
     }
-    for (const selector of ['.post-title', '.post-content']) {
-      expect(getComputedStyle(cell.querySelector(selector)!).textDecorationLine).toBe('line-through');
-    }
-    // 印を付けた投稿の削除アイコンは、ホバーしなくても表示して取り消せるようにする。
-    expect(getComputedStyle(deleteButtons()[1]).opacity).toBe('1');
-    expect(getComputedStyle(deleteButtons()[0]).opacity).toBe('0');
+    // 取り消しボタンは、ホバーしなくても表示して押せるようにする。
+    expect(actions().map(button => getComputedStyle(button).opacity)).toEqual(['0', '1']);
 
-    deleteButtons()[1].click();
-    fixture.detectChanges();
+    click(1);
     expect(deletedCells()).toEqual([[], []]);
+    expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3を削除']);
 
     // 一覧を取得し直したら印を外す。
-    deleteButtons()[0].click();
-    fixture.detectChanges();
+    click(0);
     expect(deletedCells()).toEqual([['投稿時間 | 投稿者名', '投稿内容'], []]);
     await (await loader.getHarness(MatButtonHarness.with({ text: '表示' }))).click();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);

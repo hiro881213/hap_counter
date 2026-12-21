@@ -10,6 +10,7 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, map, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { currentPostDate } from '../../shared/post-date';
@@ -25,6 +26,7 @@ import { loadAnalysisErrorPosts } from './analysis-error-post';
     AdminListComponent,
     DatePipe,
     ListDeleteButtonComponent,
+    ListUndoButtonComponent,
     MatButtonModule,
     MatDatepickerModule,
     MatFormFieldModule,

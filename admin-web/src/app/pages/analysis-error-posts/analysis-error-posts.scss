@@ -92,11 +92,11 @@ td.store-name {
 }
 
 // 行にホバーしたときに、投稿内容の右端へ削除アイコンを出す。
-.post-delete {
+.post-row-action {
   flex: none;
 }
 
-// 削除アイコンを押した投稿は、投稿時間・投稿者名と投稿内容をグレーの背景にして取り消し線を引く。
+// 削除アイコンを押した投稿は、投稿時間・投稿者名と投稿内容をグレーの背景にし、太い赤の取り消し線を引く。
 td.post-deleted {
   background: var(--color-line);
 
@@ -105,12 +105,14 @@ td.post-deleted {
   .post-author,
   .post-title,
   .post-content {
-    text-decoration: line-through;
+    text-decoration-line: line-through;
+    text-decoration-thickness: 2px;
+    text-decoration-color: var(--color-danger);
   }
 }
 
-// 削除を取り消せるよう、押した投稿の削除アイコンは常に表示する。
-.post-delete[aria-pressed='true'] {
+// 削除を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+.post-row-action[appListUndo] {
   opacity: 1;
   pointer-events: auto;
 }

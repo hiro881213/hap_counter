@@ -56,10 +56,16 @@
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
               </div>
-              <!-- 押した投稿に削除の印を付ける。もう一度押すと取り消す。 -->
-              <button appListDelete class="post-delete" [matTooltip]="deleted ? '削除を取り消す' : '投稿を削除'"
-                [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'" [attr.aria-pressed]="deleted"
-                (click)="toggleDeleted(post.id)"></button>
+              <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
+              @if (deleted) {
+                <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                  [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'の削除を取り消す'"
+                  (click)="toggleDeleted(post.id)"></button>
+              } @else {
+                <button appListDelete class="post-row-action" matTooltip="投稿を削除"
+                  [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'"
+                  (click)="toggleDeleted(post.id)"></button>
+              }
             </div>
           </td>
         </tr>
