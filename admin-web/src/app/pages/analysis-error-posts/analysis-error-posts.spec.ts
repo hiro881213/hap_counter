@@ -352,6 +352,85 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(await save.isDisabled()).toBe(true);
   });
 
+  /** 1行目を2026/12/20に来店した男性2人・不明1人の編集中にする。 */
+  async function editFirstRow({ page, fixture, loader }: ReturnType<typeof mount>) {
+    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
+    for (const label of ['男性を1人増やす', '男性を1人増やす', '不明を1人増やす']) {
+      firstRow.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+    }
+    fixture.detectChanges();
+    const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
+    await visitDate.setValue('2026/12/20');
+  }
+  const editedVisit = { visitDate: '2026-12-20', maleCount: 2, femaleCount: 0, unknownGenderCount: 1 };
+
+  it('registers the visits of editing posts without confirmation when no post is marked for deletion', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const mounted = mount();
+    const { http, loader, respond } = mounted;
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const toasts = spyOnToasts();
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    expect(await save.isDisabled()).toBe(true);
+
+    await editFirstRow(mounted);
+    expect(await save.isDisabled()).toBe(false);
+
+    await save.click();
+    expect(open).not.toHaveBeenCalled();
+    const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
+    expect(put.request.body).toEqual(editedVisit);
+    put.flush(null);
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
+    // 登録した投稿は手動解析になり、解析エラー投稿一覧から外れる。
+    respond('2026-12-21', [unknownRegionPost]);
+    expect(await save.isDisabled()).toBe(true);
+  });
+
+  it('registers editing posts and deletes marked posts at once after confirmation', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const mounted = mount();
+    const { page, fixture, http, loader, respond } = mounted;
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    await editFirstRow(mounted);
+    page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action')[1].click();
+    fixture.detectChanges();
+
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    await save.click();
+    expect(open.mock.calls[0][1]?.data).toEqual({
+      title: '投稿を一括削除',
+      name: '削除設定した1件の投稿',
+      description:
+        '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。編集中の1件の投稿は、来店情報を登録します。',
+    });
+    http
+      .expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` })
+      .flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` }).flush(null);
+    fixture.detectChanges();
+    // 失敗した投稿があれば、入力と印を残してやり直せるようにする。
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('保存できなかった投稿があります。もう一度お試しください。');
+    expect(Array.from(page.querySelectorAll('tbody .post-action-status'), icon => icon.getAttribute('data-action'))).toEqual([
+      'EDIT',
+      'DELETE',
+    ]);
+
+    await save.click();
+    const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
+    expect(put.request.body).toEqual(editedVisit);
+    put.flush(null);
+    http
+      .expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` })
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    respond('2026-12-21', []);
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(0);
+  });
+
   it('deletes marked posts that are hidden by switching the region and shows a toast', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, http, loader, respond, rows } = mount();

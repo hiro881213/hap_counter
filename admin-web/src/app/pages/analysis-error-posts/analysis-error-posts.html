@@ -16,7 +16,7 @@
   </mat-form-field>
   <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="list.busy()"
     (click)="list.reload()">表示</button>
-  <!-- 削除の印を付けた投稿があるときだけ押せる。 -->
+  <!-- 編集中または削除設定した投稿があるときだけ押せる。 -->
   <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="!canSave()"
     (click)="saveAll()">一括保存</button>
 </app-admin-list>
