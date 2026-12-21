@@ -3,7 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -15,6 +14,7 @@ import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-b
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { loadLocations } from '../../shared/location-catalog';
+import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
@@ -28,9 +28,6 @@ import {
   isStoreRegion,
   loadStoreRegion,
   regionOf,
-  saveStoreRegion,
-  storeRegions,
-  type StoreRegion,
 } from './store-region';
 
 /**
@@ -55,7 +52,7 @@ function sortStores(records: readonly HappingBar[], locations: StoreLocations | 
     ListDeleteButtonComponent,
     ListEditButtonComponent,
     MatButtonModule,
-    MatButtonToggleModule,
+    RegionToggleComponent,
     MatCheckboxModule,
     MatTooltipModule,
     RouterLink,
@@ -93,7 +90,6 @@ export class StoreListComponent {
 
   // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
   // 地方が分からない店舗は編集で直せるよう、どちらを選んでも表示する。
-  protected readonly regions = storeRegions;
   protected readonly region = signal(loadStoreRegion());
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
@@ -135,11 +131,6 @@ export class StoreListComponent {
     return count > 0 && this.selectedIds().size === count;
   });
   protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
-
-  protected selectRegion(region: StoreRegion): void {
-    this.region.set(region);
-    saveStoreRegion(region);
-  }
 
   protected toggleStore(id: string, checked: boolean): void {
     const ids = new Set(this.selectedIds());

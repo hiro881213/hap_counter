@@ -11,12 +11,7 @@
   [scrollBody]="true"
   (add)="openStoreDialog()"
 >
-  <mat-button-toggle-group listHeadingAction class="region-toggle" aria-label="地方" [value]="region()"
-    (change)="selectRegion($event.value)" hideSingleSelectionIndicator>
-    @for (name of regions; track name) {
-      <mat-button-toggle [value]="name">{{ name }}</mat-button-toggle>
-    }
-  </mat-button-toggle-group>
+  <app-region-toggle listHeadingAction [(region)]="region" />
   <button mat-flat-button listAction type="button" class="bulk-analysis-button"
     [disabled]="list.busy() || bulkAnalyzing() || !selectedIds().size" (click)="runBulkAnalysis()">
     <span class="bulk-analysis-label">

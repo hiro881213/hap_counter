@@ -1,5 +1,19 @@
 <main>
   <header class="page-header">
-    <h1>解析エラー投稿リスト</h1>
+    <div class="list-heading">
+      <h1>解析エラー投稿リスト</h1>
+      <app-region-toggle [(region)]="region" />
+    </div>
+    <div class="list-actions">
+      <mat-form-field class="post-date" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>投稿日付</mat-label>
+        <input matInput readonly [matDatepicker]="picker" [value]="postDate()"
+          (click)="picker.open()" (dateChange)="postDate.set($event.value)" />
+        <mat-datepicker-toggle matIconSuffix [for]="picker" aria-label="投稿日付を選択" />
+        <mat-datepicker #picker />
+      </mat-form-field>
+      <!-- 保存する内容ができるまでは押せないようにしておく。 -->
+      <button mat-flat-button type="button" class="bulk-save-button" disabled>一括保存</button>
+    </div>
   </header>
 </main>

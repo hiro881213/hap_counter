@@ -32,6 +32,7 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { currentPostDate } from '../../shared/post-date';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
@@ -77,12 +78,6 @@ interface StoreBbsDetail extends AnalysisResult {
   store: HappingBar | undefined;
   message: string;
   loadFailed: boolean;
-}
-
-// 投稿日付は日本時間の5:00に切り替わる。
-function currentPostDate(): Date {
-  const date = formatDate(Date.now() - 5 * 60 * 60 * 1000, 'yyyy-MM-dd', 'en-US', '+0900');
-  return new Date(date + 'T00:00:00');
 }
 
 const loading: StoreBbsDetail = {

@@ -1,5 +1,52 @@
+@use '@angular/material' as mat;
 @use '../../shared/admin-page';
 // 店舗一覧・場所マスタと同じ本文幅にそろえ、見出しの位置を合わせる。
 @use '../../shared/admin-list/admin-table';
 
 @include admin-page.layout;
+
+.page-header {
+  flex-wrap: wrap;
+}
+
+// 店舗一覧と同じく、見出しの隣に地方の切り替えを並べる。
+.list-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+
+h1 {
+  white-space: nowrap;
+}
+
+// 店舗一覧の操作ボタンと同じく右端に寄せ、高さを2.75remにそろえる。
+.list-actions {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 0.5rem;
+}
+
+// 店舗BBS解析詳細の投稿日付と同じ入力欄にする。
+.post-date {
+  @include mat.form-field-overrides((
+    container-height: 2.75rem,
+    container-vertical-padding: 0.625rem,
+  ));
+
+  inline-size: 12rem;
+
+  input {
+    cursor: pointer;
+  }
+}
+
+// 店舗一覧の一括BBS解析ボタンと同じ形にする。
+.bulk-save-button {
+  flex: none;
+  block-size: 2.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
