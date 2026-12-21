@@ -275,7 +275,7 @@ class AdminApiTest {
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at, analysis_status,
                          author_type)
-                    SELECT gen_random_uuid(), bar, n, '投稿者', 'タイトル' || n, '本文' || n,
+                    SELECT gen_random_uuid(), bar, n, '投稿者' || n, 'タイトル' || n, '本文' || n,
                            CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
                            CASE WHEN n <> 1 THEN ts::timestamptz END,
                            status::bbs_analysis_status,
@@ -301,6 +301,7 @@ class AdminApiTest {
         assertEquals(listOf(first, second, first), posts.read<List<String>>("$[*].storeId"))
         assertEquals(district, posts.read<String>("$[0].storeLocationId"))
         assertTrue(posts.read<Map<String, Any?>>("$[1]")["storeLocationId"] == null)
+        assertEquals(listOf("投稿者3", "投稿者2", "投稿者1"), posts.read<List<String>>("$[*].authorName"))
         assertEquals(listOf("OTHER", "CAPPLE", "WOMAN"), posts.read<List<String>>("$[*].authorType"))
         assertEquals("タイトル3", posts.read<String>("$[0].title"))
         assertEquals("本文3", posts.read<String>("$[0].content"))

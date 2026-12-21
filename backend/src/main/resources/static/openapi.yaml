@@ -595,7 +595,7 @@ components:
           description: How the visits were determined, null if not set
     AnalysisErrorPostInfo:
       type: object
-      required: [id, storeId, storeName, internalNo, authorType, title, content, createdAt]
+      required: [id, storeId, storeName, internalNo, authorName, authorType, title, content, createdAt]
       properties:
         id:
           type: string
@@ -611,6 +611,8 @@ components:
           format: uuid
           description: District of the store, null if not set
         internalNo:
+          type: string
+        authorName:
           type: string
         authorType:
           type: string

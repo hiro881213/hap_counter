@@ -44,7 +44,7 @@ internal class AdminHappingBarController(
     override fun listAnalysisErrorPosts(date: LocalDate): ResponseEntity<List<AnalysisErrorPostInfo>> =
         ResponseEntity.ok(service.analysisErrorPosts(date).map {
             AnalysisErrorPostInfo().id(it.id).storeId(it.storeId).storeName(it.storeName)
-                .storeLocationId(it.storeLocationId).internalNo(it.internalNo)
+                .storeLocationId(it.storeLocationId).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(AnalysisErrorPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
         })

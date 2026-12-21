@@ -40,12 +40,29 @@ td {
   vertical-align: top;
 }
 
-// 店舗一覧の店舗名リンクと同じ見た目にする。
-.store-link {
+// 店舗名は行の高さの上下中央に置く。
+td.store-name {
+  vertical-align: middle;
+}
+
+// 店舗名は店舗一覧の店舗名リンクと同じ見た目にし、投稿者名も同じ文字で目立たせる。
+.store-link,
+.post-author {
   color: var(--color-text);
   font-size: var(--font-size-body);
   font-weight: 600;
   line-height: 1.5;
+}
+
+// 投稿時間の下に投稿者名を置く。長い名前は列幅で折り返す。
+.post-author {
+  display: block;
+  margin-block-start: 0.25rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.store-link {
   text-decoration: none;
 
   &:hover,
