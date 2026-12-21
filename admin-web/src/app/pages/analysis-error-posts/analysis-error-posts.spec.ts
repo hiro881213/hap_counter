@@ -70,9 +70,13 @@ describe('AnalysisErrorPostsComponent', () => {
       http.expectOne(locationsUrl).flush([region, prefecture, district]);
       fixture.detectChanges();
     };
+    const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+    // 投稿ごとのカードを、店舗名・投稿者名と投稿時間・タイトル・本文・来店情報に分けて読む。
     const rows = () =>
-      Array.from(page.querySelectorAll('tbody tr'), row =>
-        Array.from(row.querySelectorAll('td'), cell => cell.textContent?.replace(/\s+/g, ' ').trim()),
+      Array.from(page.querySelectorAll('.post-card'), card =>
+        ['.store-link', '.post-byline', '.post-title', '.post-content', '.visit-controls'].map(selector =>
+          text(card.querySelector(selector)),
+        ),
       );
     return { fixture, page, http, loader, respond, rows };
   }
@@ -113,17 +117,28 @@ describe('AnalysisErrorPostsComponent', () => {
     const { page, loader, respond, rows } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
 
-    expect(Array.from(page.querySelectorAll('thead th'), th => th.textContent?.trim())).toEqual([
-      '店舗名',
-      '投稿時間 | 投稿者名',
-      '投稿内容',
-    ]);
+    // 表ではなく、投稿を1件ずつのカードにして並べる。
+    expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('ol.post-cards')?.getAttribute('aria-label')).toBe('解析エラー投稿一覧');
     expect(rows()).toEqual([
-      ['新宿の店舗', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で来店年月日 − 0 + − 0 + − 0 +'],
-      ['地区未設定の店舗', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文来店年月日 − 0 + − 0 + − 0 +'],
+      ['新宿の店舗', 'たろう26/12/21 21:34:56', '今夜行きます', '22時ごろ 2人で', '来店年月日 − 0 + − 0 + − 0 +'],
+      [
+        '地区未設定の店舗',
+        'はなこ26/12/21 10:02:03投稿日時不明のため取得日時',
+        '日時不明',
+        '本文',
+        '来店年月日 − 0 + − 0 + − 0 +',
+      ],
     ]);
-    // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
-    const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
+    // カードの上段に、操作のアイコン・店舗名・投稿番号・削除アイコンを並べる。
+    const headers = Array.from(page.querySelectorAll('.post-card > .post-card-header'));
+    const parts = ['post-action-status', 'store-link', 'post-no', 'post-row-action'];
+    const headerParts = (header: Element) =>
+      Array.from(header.children, child => parts.find(name => child.classList.contains(name)));
+    expect(headers.map(headerParts)).toEqual([parts, parts]);
+    expect(headers.map(header => header.querySelector('.post-no')?.textContent)).toEqual(['No.12', 'No.3']);
+    // 投稿者タイプのアイコンを吹き出しの左に置き、吹き出しには投稿者名と投稿時間、タイトル、本文の順に表示する。
+    const messages = Array.from(page.querySelectorAll('.post-card-body > .post-message'));
     expect(messages.map(message => message.firstElementChild?.getAttribute('aria-label'))).toEqual([
       'カップル',
       '女性',
@@ -132,23 +147,23 @@ describe('AnalysisErrorPostsComponent', () => {
       'CAPPLE',
       'WOMAN',
     ]);
-    expect(Array.from(messages[0].querySelectorAll('.post-text > div'), div => div.className)).toEqual([
+    expect(Array.from(messages[0].querySelectorAll('.post-bubble > div'), div => div.className)).toEqual([
+      'post-byline',
       'post-title',
       'post-content',
     ]);
-    // 投稿内容の右端に削除アイコンを置く。
-    expect(messages.map(message => message.lastElementChild?.getAttribute('aria-label'))).toEqual([
+    // 削除アイコンはカードの上段の右端に置く。
+    expect(headers.map(header => header.lastElementChild?.getAttribute('aria-label'))).toEqual([
       '新宿の店舗の投稿No.12を削除',
       '地区未設定の店舗の投稿No.3を削除',
     ]);
-    expect(messages.every(message => message.lastElementChild?.matches('button[appListDelete].list-row-action'))).toBe(
+    expect(headers.every(header => header.lastElementChild?.matches('button[appListDelete].list-row-action'))).toBe(
       true,
     );
-    // 店舗名のセルは上下中央に置き、投稿者名は店舗名と同じ太字で目立たせる。
+    // 投稿者名は太字で目立たせる。
     const styles = (selector: string) => Array.from(page.querySelectorAll(selector), cell => getComputedStyle(cell));
-    expect(styles('tbody .store-name').map(style => style.verticalAlign)).toEqual(['middle', 'middle']);
-    expect(styles('tbody .post-author').map(style => style.fontWeight)).toEqual(['600', '600']);
-    expect(page.querySelector('tbody a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
+    expect(styles('.post-card .post-author').map(style => style.fontWeight)).toEqual(['600', '600']);
+    expect(page.querySelector('.post-card a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
 
     const [kansai] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
@@ -157,17 +172,19 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(page.querySelector('.list-count')?.textContent).toBe('1件');
   });
 
-  it('places the visit date and male, female and unknown counts with plus and minus buttons on each row', async () => {
+  it('places the visit date and male, female and unknown counts with plus and minus buttons on each card', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
-    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
-    // 投稿内容の右、削除アイコンの左に置く。
-    const message = firstRow.querySelector('.post-message')!;
-    const classes = ['post-avatar', 'post-text', 'visit-controls', 'post-row-action'];
-    expect(
-      Array.from(message.children, child => classes.find(name => child.classList.contains(name))),
-    ).toEqual(classes);
+    const firstRow = page.querySelector<HTMLElement>('.post-card')!;
+    // 投稿内容の右に、来店年月日と人数をまとめた入力を置く。
+    const body = firstRow.querySelector('.post-card-body')!;
+    expect(Array.from(body.children, child => child.className)).toEqual(['post-message', 'visit-controls']);
+    expect(body.querySelector('.visit-controls')?.getAttribute('aria-label')).toBe('新宿の店舗の投稿No.12の来店情報');
+    expect(Array.from(body.querySelector('.visit-controls')!.children, child => child.localName)).toEqual([
+      'mat-form-field',
+      'app-visit-counts',
+    ]);
     const groups = Array.from(firstRow.querySelectorAll('app-visit-counts [role="group"]'));
     expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['男性', '女性', '不明']);
     const count = (label: string) =>
@@ -184,7 +201,7 @@ describe('AnalysisErrorPostsComponent', () => {
     fixture.detectChanges();
     expect([count('男性'), count('女性'), count('不明')]).toEqual(['2', '1', '0']);
     // 他の行の人数は変わらない。
-    const secondRow = page.querySelectorAll('tbody tr')[1];
+    const secondRow = page.querySelectorAll('.post-card')[1];
     expect(Array.from(secondRow.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
 
     const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
@@ -201,9 +218,9 @@ describe('AnalysisErrorPostsComponent', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
-    const [firstRow, secondRow] = Array.from(page.querySelectorAll<HTMLElement>('tbody tr'));
+    const [firstRow, secondRow] = Array.from(page.querySelectorAll<HTMLElement>('.post-card'));
     const statuses = () =>
-      Array.from(page.querySelectorAll('tbody .post-action-status'), icon => [
+      Array.from(page.querySelectorAll('.post-card .post-action-status'), icon => [
         icon.getAttribute('data-action'),
         icon.getAttribute('aria-label'),
       ]);
@@ -232,7 +249,7 @@ describe('AnalysisErrorPostsComponent', () => {
     ]);
     // 削除と同じく、編集中の投稿は削除アイコンを取り消しボタンに切り替える。
     const rowActions = () =>
-      Array.from(page.querySelectorAll('tbody .post-row-action'), button => button.getAttribute('aria-label'));
+      Array.from(page.querySelectorAll('.post-card .post-row-action'), button => button.getAttribute('aria-label'));
     expect(rowActions()).toEqual(['新宿の店舗の投稿No.12の編集を取り消す', '地区未設定の店舗の投稿No.3の編集を取り消す']);
 
     // 人数を0に戻すと未設定に戻る。
@@ -248,17 +265,17 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(rowActions()[1]).toBe('地区未設定の店舗の投稿No.3を削除');
   });
 
-  it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {
+  it('marks a post as deleted with a strikethrough and gray card, and switches to an undo button', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
     const deletedRows = () =>
-      Array.from(page.querySelectorAll('tbody tr'), row => row.classList.contains('post-deleted'));
-    const actions = () => Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'));
+      Array.from(page.querySelectorAll('.post-card'), card => card.classList.contains('post-deleted'));
+    const actions = () => Array.from(page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action'));
     const labels = () => actions().map(button => button.getAttribute('aria-label'));
     // 店舗名の左に、投稿に設定した操作のアイコンを置く。
     const actionStatuses = () =>
-      Array.from(page.querySelectorAll('tbody td.store-name > .post-action-status:first-child'), icon => [
+      Array.from(page.querySelectorAll('.post-card-header > .post-action-status:first-child'), icon => [
         icon.getAttribute('data-action'),
         icon.getAttribute('aria-label'),
       ]);
@@ -277,14 +294,18 @@ describe('AnalysisErrorPostsComponent', () => {
       ['NONE', '未設定'],
       ['DELETE', '削除設定'],
     ]);
-    // 背景のグレーは店舗名を含めた行全体に付ける。
+    // グレーの背景はカード全体に付け、左端の帯を削除の色にする。
     expect(deletedRows()).toEqual([false, true]);
+    expect(Array.from(page.querySelectorAll('.post-card'), card => card.getAttribute('data-action'))).toEqual([
+      'NONE',
+      'DELETE',
+    ]);
     // 押した投稿の削除アイコンは、取り消しボタンに切り替える。
     expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3の削除を取り消す']);
     expect(actions().map(button => button.matches('[appListUndo].list-row-action'))).toEqual([false, true]);
-    const row = page.querySelectorAll('tbody tr')[1];
+    const row = page.querySelectorAll('.post-card')[1];
     // 取り消し線は投稿時間・投稿者名と投稿内容に引き、店舗名には引かない。
-    for (const selector of ['time', '.list-subtext', '.post-author', '.post-title', '.post-content']) {
+    for (const selector of ['time', '.post-time-note', '.post-author', '.post-title', '.post-content']) {
       const style = getComputedStyle(row.querySelector(selector)!);
       expect(style.textDecorationLine).toBe('line-through');
       expect(style.textDecorationThickness).toBe('2px');
@@ -312,7 +333,7 @@ describe('AnalysisErrorPostsComponent', () => {
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
     const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
     const mark = (index: number) => {
-      page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action')[index].click();
+      page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action')[index].click();
       fixture.detectChanges();
     };
     expect(await save.isDisabled()).toBe(true);
@@ -348,13 +369,13 @@ describe('AnalysisErrorPostsComponent', () => {
     // 削除できたら、表示中の投稿日付で一覧を取得し直して印を外す。
     respond('2026-12-21', [kantoPost]);
     expect(rows().map(row => row[0])).toEqual(['新宿の店舗']);
-    expect(page.querySelectorAll('tbody tr.post-deleted')).toHaveLength(0);
+    expect(page.querySelectorAll('.post-card.post-deleted')).toHaveLength(0);
     expect(await save.isDisabled()).toBe(true);
   });
 
   /** 1行目を2026/12/20に来店した男性2人・不明1人の編集中にする。 */
   async function editFirstRow({ page, fixture, loader }: ReturnType<typeof mount>) {
-    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
+    const firstRow = page.querySelector<HTMLElement>('.post-card')!;
     for (const label of ['男性を1人増やす', '男性を1人増やす', '不明を1人増やす']) {
       firstRow.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
     }
@@ -397,7 +418,7 @@ describe('AnalysisErrorPostsComponent', () => {
       afterClosed: () => of(true),
     } as unknown as ReturnType<MatDialog['open']>);
     await editFirstRow(mounted);
-    page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action')[1].click();
+    page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action')[1].click();
     fixture.detectChanges();
 
     const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
@@ -415,7 +436,7 @@ describe('AnalysisErrorPostsComponent', () => {
     fixture.detectChanges();
     // 失敗した投稿があれば、入力と印を残してやり直せるようにする。
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('保存できなかった投稿があります。もう一度お試しください。');
-    expect(Array.from(page.querySelectorAll('tbody .post-action-status'), icon => icon.getAttribute('data-action'))).toEqual([
+    expect(Array.from(page.querySelectorAll('.post-card .post-action-status'), icon => icon.getAttribute('data-action'))).toEqual([
       'EDIT',
       'DELETE',
     ]);
@@ -428,7 +449,7 @@ describe('AnalysisErrorPostsComponent', () => {
       .expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` })
       .flush(null, { status: 404, statusText: 'Not Found' });
     respond('2026-12-21', []);
-    expect(page.querySelectorAll('tbody tr')).toHaveLength(0);
+    expect(page.querySelectorAll('.post-card')).toHaveLength(0);
   });
 
   it('deletes marked posts that are hidden by switching the region and shows a toast', async () => {
@@ -439,7 +460,7 @@ describe('AnalysisErrorPostsComponent', () => {
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(true),
     } as unknown as ReturnType<MatDialog['open']>);
-    page.querySelector<HTMLButtonElement>('tbody .post-row-action')!.click();
+    page.querySelector<HTMLButtonElement>('.post-card .post-row-action')!.click();
     fixture.detectChanges();
 
     const [kansai] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
@@ -462,7 +483,7 @@ describe('AnalysisErrorPostsComponent', () => {
     vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(true),
     } as unknown as ReturnType<MatDialog['open']>);
-    for (const button of Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'))) button.click();
+    for (const button of Array.from(page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action'))) button.click();
     fixture.detectChanges();
 
     const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
@@ -473,7 +494,7 @@ describe('AnalysisErrorPostsComponent', () => {
     http.expectOne(`${happingBarsUrl}/store-unknown/posts/post-unknown`).flush(null);
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できなかった投稿があります。もう一度お試しください。');
-    expect(page.querySelectorAll('tbody tr.post-deleted')).toHaveLength(2);
+    expect(page.querySelectorAll('.post-card.post-deleted')).toHaveLength(2);
 
     // やり直したときは、削除済みで見つからない投稿も削除できたものとして扱う。
     await save.click();

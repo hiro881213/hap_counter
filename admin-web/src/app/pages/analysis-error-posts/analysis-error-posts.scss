@@ -1,9 +1,7 @@
 @use '../../shared/admin-page';
-@use '../../shared/admin-list/admin-table';
+@use '../../shared/admin-list/row-actions';
 
 :host {
-  --list-table-min-width: 76rem;
-
   // 店舗一覧と同じく画面の高さに収め、残りの高さを一覧に渡す。
   display: flex;
   flex: 1;
@@ -23,52 +21,75 @@
   @include admin-page.action-button;
 }
 
-.post-time-column {
-  inline-size: 11rem;
+.post-cards {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.store-name-column {
-  inline-size: 14rem;
+// 投稿1件のカード。左端の帯の色で、投稿に設定した操作（編集中・削除設定）を示す。
+.post-card {
+  --post-card-state: transparent;
+
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    inline-size: 0.25rem;
+    background: var(--post-card-state);
+  }
+
+  &:hover {
+    border-color: var(--color-line-strong);
+    box-shadow:
+      0 1px 2px rgb(27 27 34 / 4%),
+      0 12px 28px -16px rgb(27 27 34 / 26%);
+  }
+
+  &[data-action='EDIT'] {
+    --post-card-state: var(--color-accent);
+
+    border-color: var(--color-accent-line);
+  }
+
+  &[data-action='DELETE'] {
+    --post-card-state: var(--color-danger);
+  }
 }
 
-// 行を開く操作はないため、ホバーしても押せるように見せない。
-tbody tr {
-  cursor: default;
+// 上段に、操作のアイコン・店舗名・投稿番号と、右端に削除・取り消しのボタンを並べる。
+.post-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem 0.75rem 1.25rem;
+  border-block-end: 1px solid var(--color-line);
 }
 
-td {
-  vertical-align: top;
-}
-
-// 店舗名は行の高さの上下中央に置き、左に操作のアイコンを並べる。
-td.store-name {
-  vertical-align: middle;
-}
-
-.post-action-status {
-  margin-inline-end: 0.5rem;
-  vertical-align: middle;
-}
-
-// 店舗名は店舗一覧の店舗名リンクと同じ見た目にし、投稿者名も同じ文字で目立たせる。
-.store-link,
-.post-author {
+.store-link {
+  min-inline-size: 0;
+  overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-size-body);
   font-weight: 600;
   line-height: 1.5;
-}
-
-// 投稿時間の下に投稿者名を置く。長い名前は列幅で折り返す。
-.post-author {
-  display: block;
-  margin-block-start: 0.25rem;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.store-link {
   text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
   &:hover,
   &:focus-visible {
@@ -78,63 +99,171 @@ td.store-name {
   }
 }
 
-// 投稿内容リストと同じ投稿者タイプのアイコンを、タイトルと本文の左側で上下の中央に置く。
+.post-no {
+  flex: none;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+@include row-actions.buttons('.post-card');
+
+.post-row-action {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+// 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+.post-row-action[appListUndo] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// 左に投稿内容、右に来店情報の入力を並べる。カードが狭いときは縦に積む。
+.post-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  align-items: start;
+  gap: 1.25rem;
+  padding: 1rem 1rem 1.125rem 1.25rem;
+}
+
+@container (width < 46rem) {
+  .post-card-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// 投稿者タイプのアイコンの右に、掲示板の書き込みのような吹き出しを置く。
 .post-message {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
+  min-inline-size: 0;
 }
 
 .post-avatar {
   flex: none;
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  box-shadow: 0 0 0 3px var(--color-surface);
 }
 
-.post-text {
+.post-bubble {
+  position: relative;
   flex: 1;
   min-inline-size: 0;
+  padding: 0.75rem 1rem 0.875rem;
+  border-radius: 0.25rem 1rem 1rem;
+  background: var(--color-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--color-line);
 }
 
-// 投稿内容の右側に、来店年月日と人数の入力を横に並べる。
-.visit-controls {
+.post-byline {
   display: flex;
-  flex: none;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  margin-block-end: 0.375rem;
+}
+
+.post-author {
+  color: var(--color-text);
+  font-size: var(--font-size-control);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+time {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.post-time-note {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: var(--font-size-caption);
+}
+
+.post-title {
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.post-content {
+  margin-block-start: 0.25rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-control);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+// 来店年月日の下に人数を置き、入力欄をまとめた薄いパネルにする。
+.visit-controls {
+  display: grid;
   gap: 0.75rem;
+  padding: 0.875rem;
+  border: 1px dashed var(--color-line-strong);
+  border-radius: 1rem;
+  background: var(--color-surface);
+
+  .post-card[data-action='EDIT'] & {
+    border-style: solid;
+    border-color: var(--color-accent-line);
+    background: color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-surface));
+  }
 }
 
 .visit-date {
   @include admin-page.date-field;
 
-  inline-size: 10.5rem;
+  inline-size: 100%;
 }
 
 app-visit-counts {
-  // 性別アイコンの顔を、投稿内容の左に置く投稿者アイコン（2.5rem）の顔と同じ大きさにする。
-  --visit-icon-size: 2.125rem;
+  // 性別アイコンの顔を、投稿者アイコンに近い大きさにする。
+  --visit-icon-size: 2rem;
 
-  inline-size: 23.5rem;
+  container-type: inline-size;
 
   &.disabled {
     opacity: 0.5;
   }
 }
 
-// 行にホバーしたときに、投稿内容の右端へ削除アイコンを出す。
-.post-row-action {
-  flex: none;
-}
+// 削除設定した投稿は、カード全体をグレーにし、投稿時間・投稿者名と投稿内容に太い赤の取り消し線を引く。
+.post-card.post-deleted {
+  border-color: var(--color-line);
+  background: var(--color-surface-muted);
+  box-shadow: none;
 
-// 削除設定した投稿は、店舗名も含めて行全体をグレーの背景にし、
-// 投稿時間・投稿者名と投稿内容には太い赤の取り消し線を引く。
-tr.post-deleted {
-  > td {
+  .post-card-header {
+    border-block-end-color: var(--color-line-strong);
+  }
+
+  .post-bubble,
+  .visit-controls {
     background: var(--color-line);
   }
 
+  .post-avatar {
+    filter: grayscale(1);
+    opacity: 0.7;
+  }
+
   time,
-  .list-subtext,
+  .post-time-note,
   .post-author,
   .post-title,
   .post-content {
@@ -144,26 +273,8 @@ tr.post-deleted {
   }
 }
 
-// 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
-.post-row-action[appListUndo] {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.post-title {
-  font-weight: 600;
-  line-height: 1.5;
-}
-
-.post-content {
-  margin-block-start: 0.25rem;
-  color: var(--color-text-muted);
-  line-height: 1.65;
-  white-space: pre-wrap;
-}
-
-@include admin-table.cards {
-  td[data-label] {
-    align-items: start;
+@media (prefers-reduced-motion: reduce) {
+  .post-card {
+    transition: none;
   }
 }
