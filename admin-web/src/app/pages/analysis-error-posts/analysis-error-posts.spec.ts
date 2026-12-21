@@ -5,11 +5,15 @@ import { TestBed } from '@angular/core/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
 import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatDatepickerInputHarness } from '@angular/material/datepicker/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
 import { storeRegionStorageKey } from '../store-list/store-region';
+import { happingBarsUrl } from '../store-list/store-record';
 import { type AnalysisErrorPost, analysisErrorPostsUrl } from './analysis-error-post';
 import { AnalysisErrorPostsComponent } from './analysis-error-posts';
 
@@ -213,6 +217,82 @@ describe('AnalysisErrorPostsComponent', () => {
     await (await loader.getHarness(MatButtonHarness.with({ text: '表示' }))).click();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
     expect(deletedCells()).toEqual([[], []]);
+  });
+
+  it('enables bulk save while posts are marked and deletes the marked posts after confirmation', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, http, loader, respond, rows } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    const mark = (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action')[index].click();
+      fixture.detectChanges();
+    };
+    expect(await save.isDisabled()).toBe(true);
+
+    mark(0);
+    expect(await save.isDisabled()).toBe(false);
+    mark(0);
+    expect(await save.isDisabled()).toBe(true);
+
+    mark(0);
+    mark(1);
+    // キャンセルしたら何も削除しない。
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(false),
+    } as unknown as ReturnType<MatDialog['open']>);
+    await save.click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      DeleteConfirmationDialogComponent,
+      expect.objectContaining({
+        data: {
+          title: '投稿を一括削除',
+          name: '削除設定した2件の投稿',
+          description: '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
+        },
+      }),
+    );
+    http.expectNone({ method: 'DELETE' });
+
+    open.mockReturnValue({ afterClosed: () => of(true) } as unknown as ReturnType<MatDialog['open']>);
+    await save.click();
+    http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-kanto/posts/post-kanto` }).flush(null);
+    http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` }).flush(null);
+    // 削除できたら、表示中の投稿日付で一覧を取得し直して印を外す。
+    respond('2026-12-21', [kantoPost]);
+    expect(rows().map(row => row[0])).toEqual(['新宿の店舗']);
+    expect(page.querySelectorAll('tbody .post-deleted')).toHaveLength(0);
+    expect(await save.isDisabled()).toBe(true);
+  });
+
+  it('keeps the marks and shows an error when some posts cannot be deleted', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, http, loader, respond } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    for (const button of Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'))) button.click();
+    fixture.detectChanges();
+
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    await save.click();
+    http
+      .expectOne(`${happingBarsUrl}/store-kanto/posts/post-kanto`)
+      .flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne(`${happingBarsUrl}/store-unknown/posts/post-unknown`).flush(null);
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できなかった投稿があります。もう一度お試しください。');
+    expect(page.querySelectorAll('tbody tr.post-deleted-row')).toHaveLength(2);
+
+    // やり直したときは、削除済みで見つからない投稿も削除できたものとして扱う。
+    await save.click();
+    http.expectOne(`${happingBarsUrl}/store-kanto/posts/post-kanto`).flush(null);
+    http
+      .expectOne(`${happingBarsUrl}/store-unknown/posts/post-unknown`)
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    respond('2026-12-21', []);
+    expect(page.textContent).toContain('2026/12/21の関東の解析エラー投稿はありません。');
   });
 
   it('loads the selected post date only when the show button is pressed and retries after a failure', async () => {

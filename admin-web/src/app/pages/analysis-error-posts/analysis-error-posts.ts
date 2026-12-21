@@ -1,21 +1,24 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, type HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { forkJoin, map, tap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
+import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { PostAvatarComponent } from '../store-list/post-avatar';
+import { happingBarsUrl } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
 import { loadAnalysisErrorPosts } from './analysis-error-post';
@@ -44,6 +47,7 @@ import { PostActionStatusComponent, postActionLabels } from './post-action-statu
 })
 export class AnalysisErrorPostsComponent {
   private readonly http = inject(HttpClient);
+  private readonly dialog = inject(MatDialog);
   private readonly storeLocations = signal<StoreLocations | null>(null);
   /** 店舗一覧と同じく、直前に選んだ地方を初期選択にする。 */
   protected readonly region = signal(loadStoreRegion());
@@ -80,6 +84,38 @@ export class AnalysisErrorPostsComponent {
   protected readonly emptyMessage = computed(
     () => `${this.shownDate().toLocaleDateString('ja-JP')}の${this.region()}の解析エラー投稿はありません。`,
   );
+
+  /** 一括保存で削除する投稿。地方を切り替えて見えなくなった投稿も含める。 */
+  private readonly postsToDelete = computed(() => {
+    const ids = this.deletedIds();
+    return (this.list.records() ?? []).filter(post => ids.has(post.id));
+  });
+  protected readonly canSave = computed(() => this.postsToDelete().length > 0 && !this.list.busy());
+
+  /** 削除の印を付けた投稿を、店舗BBS解析詳細と同じAPIでまとめて削除し、一覧を取得し直す。 */
+  protected saveAll(): void {
+    const posts = this.postsToDelete();
+    if (!this.canSave()) return;
+
+    confirmDelete(this.dialog, {
+      title: '投稿を一括削除',
+      name: `削除設定した${posts.length}件の投稿`,
+      description: '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
+    }).subscribe(confirmed => {
+      if (!confirmed) return;
+
+      // 1件失敗しても残りは削除する。やり直したときに削除済みの投稿で失敗しないよう、404は削除できたものとして扱う。
+      const request = forkJoin(
+        posts.map(post =>
+          this.http.delete<void>(`${happingBarsUrl}/${post.storeId}/posts/${post.id}`).pipe(
+            map(() => true),
+            catchError((error: HttpErrorResponse) => of(error.status === 404)),
+          ),
+        ),
+      ).pipe(switchMap(deleted => (deleted.every(Boolean) ? of(deleted) : throwError(() => new Error('delete failed')))));
+      this.list.update(request, '削除', () => '削除できなかった投稿があります。もう一度お試しください。');
+    });
+  }
 
   protected toggleDeleted(id: string): void {
     this.deletedIds.update(ids => {
