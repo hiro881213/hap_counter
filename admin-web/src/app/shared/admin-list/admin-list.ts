@@ -9,7 +9,7 @@ import type { AdminListViewState } from './admin-list-state';
   imports: [MatProgressBarModule, MatTooltipModule, NgTemplateOutlet],
   templateUrl: './admin-list.html',
   styleUrl: './admin-list.scss',
-  host: { '[class.scroll-body]': 'scrollBody()' },
+  host: { '[class.scroll-body]': 'scrollBody()', '[class.cards]': 'cards()' },
 })
 export class AdminListComponent implements OnInit {
   readonly title = input.required<string>();
@@ -24,6 +24,8 @@ export class AdminListComponent implements OnInit {
   readonly regionLabel = input<string>();
   /** 親の高さに収め、見出しを固定して一覧だけをスクロールさせる。 */
   readonly scrollBody = input(false);
+  /** 表ではなく1件ずつのカードを並べる画面では、一覧の枠を消してカードを背景の上に並べる。 */
+  readonly cards = input(false);
   readonly state = input.required<AdminListViewState>();
   readonly table = input.required<TemplateRef<unknown>>();
   readonly add = output<void>();

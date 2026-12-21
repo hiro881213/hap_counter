@@ -98,6 +98,8 @@ describe('StoreListComponent', () => {
     expect(page.querySelector('h1')?.textContent).toBe('店舗一覧');
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
     expect(page.querySelector('app-admin-list')?.hasAttribute('title')).toBe(false);
+    // 表の一覧は、カード表示にせず枠を付けたまま表示する。
+    expect(page.querySelector('app-admin-list')?.classList.contains('cards')).toBe(false);
     expect(Array.from(page.querySelectorAll('.store-place-name'), cell => cell.textContent?.trim())).toEqual([
       '東京都',
       '新宿',

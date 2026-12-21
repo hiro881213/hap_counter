@@ -151,3 +151,13 @@ h1 {
     overscroll-behavior: contain;
   }
 }
+
+// カードを並べる一覧は枠と背景を消し、カードの影がスクロール領域の端で切れないよう余白を取る。
+:host(.cards) .table-scroll {
+  margin: -0.5rem;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}

@@ -5,6 +5,7 @@
   [state]="regionList"
   [table]="table"
   [scrollBody]="true"
+  [cards]="true"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
   <mat-form-field listAction class="post-date" appearance="outline" subscriptSizing="dynamic">
@@ -22,79 +23,68 @@
 </app-admin-list>
 
 <ng-template #table>
-  <table aria-label="解析エラー投稿一覧">
-    <colgroup>
-      <col class="store-name-column" />
-      <col class="post-time-column" />
-      <col />
-    </colgroup>
-    <thead>
-      <tr>
-        <th scope="col">店舗名</th>
-        <th scope="col">投稿時間 | 投稿者名</th>
-        <th scope="col">投稿内容</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (post of regionPosts(); track post.id) {
-        @let at = post.postedAt ?? post.createdAt;
-        @let deleted = deletedIds().has(post.id);
-        @let postName = post.storeName + 'の投稿No.' + post.internalNo;
-        @let editor = editors().get(post.id)!;
-        <!-- 来店年月日といずれかの人数を入力した投稿を編集中とする。 -->
-        @let action = deleted ? 'DELETE' : editor.filled() ? 'EDIT' : 'NONE';
-        <tr [class.post-deleted]="deleted">
-          <td class="list-heading-cell store-name">
-            <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
-            <app-post-action-status role="img" tabindex="0" [action]="action"
-              [attr.aria-label]="actionLabels[action]" [matTooltip]="actionLabels[action]" />
-            <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
-          </td>
-          <td class="list-timestamp" data-label="投稿時間 | 投稿者名">
-            <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
-            @if (!post.postedAt) {
-              <span class="list-subtext">投稿日時不明のため取得日時</span>
+  <!-- 投稿を1件ずつカードにし、上段に店舗と操作、左に投稿内容の吹き出し、右に来店情報の入力を置く。 -->
+  <ol class="post-cards" aria-label="解析エラー投稿一覧">
+    @for (post of regionPosts(); track post.id) {
+      @let at = post.postedAt ?? post.createdAt;
+      @let deleted = deletedIds().has(post.id);
+      @let postName = post.storeName + 'の投稿No.' + post.internalNo;
+      @let editor = editors().get(post.id)!;
+      <!-- 来店年月日といずれかの人数を入力した投稿を編集中とする。 -->
+      @let action = deleted ? 'DELETE' : editor.filled() ? 'EDIT' : 'NONE';
+      <li class="post-card" [class.post-deleted]="deleted" [attr.data-action]="action">
+        <header class="post-card-header">
+          <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
+          <app-post-action-status role="img" tabindex="0" [action]="action"
+            [attr.aria-label]="actionLabels[action]" [matTooltip]="actionLabels[action]" />
+          <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
+          <span class="post-no">No.{{ post.internalNo }}</span>
+          <!-- 削除設定・編集中の投稿は、削除アイコンを操作の取り消しボタンに切り替える。 -->
+          @switch (action) {
+            @case ('DELETE') {
+              <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
             }
-            <span class="post-author">{{ post.authorName }}</span>
-          </td>
-          <td class="post-body" data-label="投稿内容">
-            <div class="post-message">
-              <svg [appPostAvatar]="post.authorType"></svg>
-              <div class="post-text">
-                <div class="post-title">{{ post.title }}</div>
-                <div class="post-content">{{ post.content }}</div>
+            @case ('EDIT') {
+              <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
+                [attr.aria-label]="postName + 'の編集を取り消す'" (click)="editor.reset()"></button>
+            }
+            @default {
+              <button appListDelete class="post-row-action" matTooltip="投稿を削除"
+                [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+            }
+          }
+        </header>
+        <div class="post-card-body">
+          <div class="post-message">
+            <svg [appPostAvatar]="post.authorType"></svg>
+            <!-- 掲示板の投稿らしく、投稿者名と投稿時間を添えた吹き出しにする。 -->
+            <div class="post-bubble">
+              <div class="post-byline">
+                <span class="post-author">{{ post.authorName }}</span>
+                <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
+                @if (!post.postedAt) {
+                  <span class="post-time-note">投稿日時不明のため取得日時</span>
+                }
               </div>
-              <!-- 投稿内容リストの編集と同じく、来店年月日と男性・女性・不明の人数を入力する。 -->
-              <div class="visit-controls">
-                <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
-                  <mat-label>来店年月日</mat-label>
-                  <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="deleted"
-                    [attr.aria-label]="postName + 'の来店年月日'"
-                    (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
-                  <mat-datepicker-toggle matIconSuffix [for]="visitPicker" [disabled]="deleted" aria-label="来店年月日を選択" />
-                  <mat-datepicker #visitPicker />
-                </mat-form-field>
-                <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
-              </div>
-              <!-- 削除設定・編集中の投稿は、削除アイコンを操作の取り消しボタンに切り替える。 -->
-              @switch (action) {
-                @case ('DELETE') {
-                  <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
-                    [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
-                }
-                @case ('EDIT') {
-                  <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
-                    [attr.aria-label]="postName + 'の編集を取り消す'" (click)="editor.reset()"></button>
-                }
-                @default {
-                  <button appListDelete class="post-row-action" matTooltip="投稿を削除"
-                    [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
-                }
-              }
+              <div class="post-title">{{ post.title }}</div>
+              <div class="post-content">{{ post.content }}</div>
             </div>
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+          </div>
+          <!-- 投稿内容リストの編集と同じく、来店年月日と男性・女性・不明の人数を入力する。 -->
+          <div class="visit-controls" role="group" [attr.aria-label]="postName + 'の来店情報'">
+            <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>来店年月日</mat-label>
+              <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="deleted"
+                [attr.aria-label]="postName + 'の来店年月日'"
+                (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
+              <mat-datepicker-toggle matIconSuffix [for]="visitPicker" [disabled]="deleted" aria-label="来店年月日を選択" />
+              <mat-datepicker #visitPicker />
+            </mat-form-field>
+            <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
+          </div>
+        </div>
+      </li>
+    }
+  </ol>
 </ng-template>
