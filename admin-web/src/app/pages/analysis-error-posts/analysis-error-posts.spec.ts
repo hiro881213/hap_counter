@@ -162,13 +162,27 @@ describe('AnalysisErrorPostsComponent', () => {
       );
     const actions = () => Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'));
     const labels = () => actions().map(button => button.getAttribute('aria-label'));
+    // 店舗名の左に、投稿に設定した操作のアイコンを置く。
+    const actionStatuses = () =>
+      Array.from(page.querySelectorAll('tbody td.store-name > .post-action-status:first-child'), icon => [
+        icon.getAttribute('data-action'),
+        icon.getAttribute('aria-label'),
+      ]);
     const click = (index: number) => {
       actions()[index].click();
       fixture.detectChanges();
     };
     expect(deletedCells()).toEqual([[], []]);
+    expect(actionStatuses()).toEqual([
+      ['NONE', '未設定'],
+      ['NONE', '未設定'],
+    ]);
 
     click(1);
+    expect(actionStatuses()).toEqual([
+      ['NONE', '未設定'],
+      ['DELETE', '削除設定'],
+    ]);
     // 店舗名は残し、投稿時間・投稿者名と投稿内容だけに印を付ける。
     expect(deletedCells()).toEqual([[], ['投稿時間 | 投稿者名', '投稿内容']]);
     // 押した投稿の削除アイコンは、取り消しボタンに切り替える。
@@ -185,6 +199,7 @@ describe('AnalysisErrorPostsComponent', () => {
 
     click(1);
     expect(deletedCells()).toEqual([[], []]);
+    expect(actionStatuses().map(([action]) => action)).toEqual(['NONE', 'NONE']);
     expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3を削除']);
 
     // 一覧を取得し直したら印を外す。

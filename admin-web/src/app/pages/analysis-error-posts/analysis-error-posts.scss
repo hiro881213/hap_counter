@@ -40,8 +40,13 @@ td {
   vertical-align: top;
 }
 
-// 店舗名は行の高さの上下中央に置く。
+// 店舗名は行の高さの上下中央に置き、左に操作のアイコンを並べる。
 td.store-name {
+  vertical-align: middle;
+}
+
+.post-action-status {
+  margin-inline-end: 0.5rem;
   vertical-align: middle;
 }
 

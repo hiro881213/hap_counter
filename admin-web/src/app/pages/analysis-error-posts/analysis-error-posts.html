@@ -38,8 +38,12 @@
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
         @let deleted = deletedIds().has(post.id);
+        @let action = deleted ? 'DELETE' : 'NONE';
         <tr>
           <td class="list-heading-cell store-name">
+            <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
+            <app-post-action-status role="img" tabindex="0" [action]="action"
+              [attr.aria-label]="actionLabels[action]" [matTooltip]="actionLabels[action]" />
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
           </td>
           <td class="list-timestamp" [class.post-deleted]="deleted" data-label="投稿時間 | 投稿者名">

@@ -19,6 +19,7 @@ import { PostAvatarComponent } from '../store-list/post-avatar';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
 import { loadAnalysisErrorPosts } from './analysis-error-post';
+import { PostActionStatusComponent, postActionLabels } from './post-action-status';
 
 @Component({
   selector: 'app-analysis-error-posts',
@@ -32,6 +33,7 @@ import { loadAnalysisErrorPosts } from './analysis-error-post';
     MatFormFieldModule,
     MatInputModule,
     MatTooltipModule,
+    PostActionStatusComponent,
     PostAvatarComponent,
     RegionToggleComponent,
     RouterLink,
@@ -50,6 +52,7 @@ export class AnalysisErrorPostsComponent {
   private readonly shownDate = signal(this.postDate());
   /** 削除アイコンを押して、削除の印を付けた投稿のID。一覧を取得し直すと外す。 */
   protected readonly deletedIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly actionLabels = postActionLabels;
 
   // 「表示」を押したときの投稿日付で取得する。
   protected readonly list = createAdminListState(() => {

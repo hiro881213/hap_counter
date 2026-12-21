@@ -1,0 +1,21 @@
+// 直近のBBS解析の状態アイコンと同じ配色で、アイコンだけの丸にする。
+:host {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 999px;
+  background: #ececf1;
+  color: var(--color-text-muted);
+}
+
+:host([data-action='DELETE']) {
+  background: #fee2e2;
+  color: var(--color-danger);
+}
+
+:host(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
