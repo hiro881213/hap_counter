@@ -131,11 +131,10 @@ describe('AnalysisErrorPostsComponent', () => {
       'post-title',
       'post-content',
     ]);
-    // 店舗名のセルは上下中央に置く。
-    expect(Array.from(page.querySelectorAll('tbody .store-name'), cell => getComputedStyle(cell).verticalAlign)).toEqual([
-      'middle',
-      'middle',
-    ]);
+    // 店舗名のセルは上下中央に置き、投稿者名は店舗名と同じ太字で目立たせる。
+    const styles = (selector: string) => Array.from(page.querySelectorAll(selector), cell => getComputedStyle(cell));
+    expect(styles('tbody .store-name').map(style => style.verticalAlign)).toEqual(['middle', 'middle']);
+    expect(styles('tbody .post-author').map(style => style.fontWeight)).toEqual(['600', '600']);
     expect(page.querySelector('tbody a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
 
