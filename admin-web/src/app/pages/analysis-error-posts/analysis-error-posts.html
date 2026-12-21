@@ -40,21 +40,22 @@
         @let at = post.postedAt ?? post.createdAt;
         @let deleted = deletedIds().has(post.id);
         @let action = deleted ? 'DELETE' : 'NONE';
-        <tr [class.post-deleted-row]="deleted">
+        @let postName = post.storeName + 'の投稿No.' + post.internalNo;
+        <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
             <app-post-action-status role="img" tabindex="0" [action]="action"
               [attr.aria-label]="actionLabels[action]" [matTooltip]="actionLabels[action]" />
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
           </td>
-          <td class="list-timestamp" [class.post-deleted]="deleted" data-label="投稿時間 | 投稿者名">
+          <td class="list-timestamp" data-label="投稿時間 | 投稿者名">
             <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
             @if (!post.postedAt) {
               <span class="list-subtext">投稿日時不明のため取得日時</span>
             }
             <span class="post-author">{{ post.authorName }}</span>
           </td>
-          <td class="post-body" [class.post-deleted]="deleted" data-label="投稿内容">
+          <td class="post-body" data-label="投稿内容">
             <div class="post-message">
               <svg [appPostAvatar]="post.authorType"></svg>
               <div class="post-text">
@@ -64,12 +65,10 @@
               <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
               @if (deleted) {
                 <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
-                  [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'の削除を取り消す'"
-                  (click)="toggleDeleted(post.id)"></button>
+                  [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
               } @else {
                 <button appListDelete class="post-row-action" matTooltip="投稿を削除"
-                  [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'"
-                  (click)="toggleDeleted(post.id)"></button>
+                  [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
               }
             </div>
           </td>

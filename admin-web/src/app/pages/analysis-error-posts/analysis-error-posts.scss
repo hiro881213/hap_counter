@@ -101,13 +101,13 @@ td.store-name {
   flex: none;
 }
 
-// 削除アイコンを押した投稿は、店舗名も含めて行全体をグレーの背景にする。
-tr.post-deleted-row > td {
-  background: var(--color-line);
-}
+// 削除設定した投稿は、店舗名も含めて行全体をグレーの背景にし、
+// 投稿時間・投稿者名と投稿内容には太い赤の取り消し線を引く。
+tr.post-deleted {
+  > td {
+    background: var(--color-line);
+  }
 
-// 投稿時間・投稿者名と投稿内容には、太い赤の取り消し線を引く。
-td.post-deleted {
   time,
   .list-subtext,
   .post-author,

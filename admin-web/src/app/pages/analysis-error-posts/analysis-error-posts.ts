@@ -8,7 +8,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, switchMap, tap, throwError } from 'rxjs';
+import { catchError, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
@@ -54,7 +54,7 @@ export class AnalysisErrorPostsComponent {
   protected readonly postDate = signal(currentPostDate());
   /** 一覧に表示している投稿日付。日付を選び直しても「表示」を押すまでは変わらない。 */
   private readonly shownDate = signal(this.postDate());
-  /** 削除アイコンを押して、削除の印を付けた投稿のID。一覧を取得し直すと外す。 */
+  /** 削除アイコンを押して削除設定した投稿のID。一覧を取得し直すと外す。 */
   protected readonly deletedIds = signal<ReadonlySet<string>>(new Set());
   protected readonly actionLabels = postActionLabels;
 
@@ -112,11 +112,16 @@ export class AnalysisErrorPostsComponent {
             catchError((error: HttpErrorResponse) => of(error.status === 404)),
           ),
         ),
-      ).pipe(switchMap(deleted => (deleted.every(Boolean) ? of(deleted) : throwError(() => new Error('delete failed')))));
+      ).pipe(
+        tap(deleted => {
+          if (!deleted.every(Boolean)) throw new Error('Some posts could not be deleted');
+        }),
+      );
       this.list.update(request, '削除', () => '削除できなかった投稿があります。もう一度お試しください。');
     });
   }
 
+  /** 削除設定と取り消しを切り替える。 */
   protected toggleDeleted(id: string): void {
     this.deletedIds.update(ids => {
       const next = new Set(ids);

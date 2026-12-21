@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeleteConfirmationDialogComponent } from '../../shared/dialogs/delete-confirmation-dialog';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
+import { spyOnToasts } from '../../testing/toast';
 import { storeRegionStorageKey } from '../store-list/store-region';
 import { happingBarsUrl } from '../store-list/store-record';
 import { type AnalysisErrorPost, analysisErrorPostsUrl } from './analysis-error-post';
@@ -160,10 +161,8 @@ describe('AnalysisErrorPostsComponent', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
-    const deletedCells = () =>
-      Array.from(page.querySelectorAll('tbody tr'), row =>
-        Array.from(row.querySelectorAll('td.post-deleted'), cell => cell.getAttribute('data-label')),
-      );
+    const deletedRows = () =>
+      Array.from(page.querySelectorAll('tbody tr'), row => row.classList.contains('post-deleted'));
     const actions = () => Array.from(page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action'));
     const labels = () => actions().map(button => button.getAttribute('aria-label'));
     // 店舗名の左に、投稿に設定した操作のアイコンを置く。
@@ -176,7 +175,7 @@ describe('AnalysisErrorPostsComponent', () => {
       actions()[index].click();
       fixture.detectChanges();
     };
-    expect(deletedCells()).toEqual([[], []]);
+    expect(deletedRows()).toEqual([false, false]);
     expect(actionStatuses()).toEqual([
       ['NONE', '未設定'],
       ['NONE', '未設定'],
@@ -187,36 +186,33 @@ describe('AnalysisErrorPostsComponent', () => {
       ['NONE', '未設定'],
       ['DELETE', '削除設定'],
     ]);
-    // 店舗名は残し、投稿時間・投稿者名と投稿内容だけに印を付ける。
-    expect(deletedCells()).toEqual([[], ['投稿時間 | 投稿者名', '投稿内容']]);
     // 背景のグレーは店舗名を含めた行全体に付ける。
-    expect(Array.from(page.querySelectorAll('tbody tr'), row => row.classList.contains('post-deleted-row'))).toEqual([
-      false,
-      true,
-    ]);
+    expect(deletedRows()).toEqual([false, true]);
     // 押した投稿の削除アイコンは、取り消しボタンに切り替える。
     expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3の削除を取り消す']);
     expect(actions().map(button => button.matches('[appListUndo].list-row-action'))).toEqual([false, true]);
     const row = page.querySelectorAll('tbody tr')[1];
+    // 取り消し線は投稿時間・投稿者名と投稿内容に引き、店舗名には引かない。
     for (const selector of ['time', '.list-subtext', '.post-author', '.post-title', '.post-content']) {
-      const style = getComputedStyle(row.querySelector(`td.post-deleted ${selector}`)!);
+      const style = getComputedStyle(row.querySelector(selector)!);
       expect(style.textDecorationLine).toBe('line-through');
       expect(style.textDecorationThickness).toBe('2px');
     }
+    expect(getComputedStyle(row.querySelector('.store-link')!).textDecorationLine).toBe('none');
     // 取り消しボタンは、ホバーしなくても表示して押せるようにする。
     expect(actions().map(button => getComputedStyle(button).opacity)).toEqual(['0', '1']);
 
     click(1);
-    expect(deletedCells()).toEqual([[], []]);
+    expect(deletedRows()).toEqual([false, false]);
     expect(actionStatuses().map(([action]) => action)).toEqual(['NONE', 'NONE']);
     expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3を削除']);
 
     // 一覧を取得し直したら印を外す。
     click(0);
-    expect(deletedCells()).toEqual([['投稿時間 | 投稿者名', '投稿内容'], []]);
+    expect(deletedRows()).toEqual([true, false]);
     await (await loader.getHarness(MatButtonHarness.with({ text: '表示' }))).click();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
-    expect(deletedCells()).toEqual([[], []]);
+    expect(deletedRows()).toEqual([false, false]);
   });
 
   it('enables bulk save while posts are marked and deletes the marked posts after confirmation', async () => {
@@ -261,8 +257,32 @@ describe('AnalysisErrorPostsComponent', () => {
     // 削除できたら、表示中の投稿日付で一覧を取得し直して印を外す。
     respond('2026-12-21', [kantoPost]);
     expect(rows().map(row => row[0])).toEqual(['新宿の店舗']);
-    expect(page.querySelectorAll('tbody .post-deleted')).toHaveLength(0);
+    expect(page.querySelectorAll('tbody tr.post-deleted')).toHaveLength(0);
     expect(await save.isDisabled()).toBe(true);
+  });
+
+  it('deletes marked posts that are hidden by switching the region and shows a toast', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, http, loader, respond, rows } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const toasts = spyOnToasts();
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    page.querySelector<HTMLButtonElement>('tbody .post-row-action')!.click();
+    fixture.detectChanges();
+
+    const [kansai] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
+    await kansai.check();
+    expect(rows().map(row => row[0])).toEqual(['地区未設定の店舗']);
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    expect(await save.isDisabled()).toBe(false);
+
+    await save.click();
+    expect(open.mock.calls[0][1]?.data).toEqual(expect.objectContaining({ name: '削除設定した1件の投稿' }));
+    http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-kanto/posts/post-kanto` }).flush(null);
+    expect(toasts()).toEqual([['削除に成功しました', 'success-toast']]);
+    respond('2026-12-21', [unknownRegionPost]);
   });
 
   it('keeps the marks and shows an error when some posts cannot be deleted', async () => {
@@ -283,7 +303,7 @@ describe('AnalysisErrorPostsComponent', () => {
     http.expectOne(`${happingBarsUrl}/store-unknown/posts/post-unknown`).flush(null);
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できなかった投稿があります。もう一度お試しください。');
-    expect(page.querySelectorAll('tbody tr.post-deleted-row')).toHaveLength(2);
+    expect(page.querySelectorAll('tbody tr.post-deleted')).toHaveLength(2);
 
     // やり直したときは、削除済みで見つからない投稿も削除できたものとして扱う。
     await save.click();
