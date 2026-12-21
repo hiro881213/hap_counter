@@ -15,9 +15,11 @@ div {
   }
 }
 
+// 置き場所に合わせて、性別アイコンの大きさを --visit-icon-size で変えられるようにする。
 svg {
-  width: 1.25rem;
-  height: 1.25rem;
+  flex: none;
+  width: var(--visit-icon-size, 1.25rem);
+  height: var(--visit-icon-size, 1.25rem);
 }
 
 output {
