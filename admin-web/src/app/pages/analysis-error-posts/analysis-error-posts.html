@@ -16,8 +16,9 @@
   </mat-form-field>
   <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="list.busy()"
     (click)="list.reload()">表示</button>
-  <!-- 保存する内容ができるまでは押せないようにしておく。 -->
-  <button mat-flat-button listAction type="button" class="list-action-button" disabled>一括保存</button>
+  <!-- 削除の印を付けた投稿があるときだけ押せる。 -->
+  <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="!canSave()"
+    (click)="saveAll()">一括保存</button>
 </app-admin-list>
 
 <ng-template #table>
@@ -37,8 +38,14 @@
     <tbody>
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
-        <tr>
+        @let deleted = deletedIds().has(post.id);
+        @let action = deleted ? 'DELETE' : 'NONE';
+        @let postName = post.storeName + 'の投稿No.' + post.internalNo;
+        <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
+            <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
+            <app-post-action-status role="img" tabindex="0" [action]="action"
+              [attr.aria-label]="actionLabels[action]" [matTooltip]="actionLabels[action]" />
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
           </td>
           <td class="list-timestamp" data-label="投稿時間 | 投稿者名">
@@ -55,6 +62,14 @@
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
               </div>
+              <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
+              @if (deleted) {
+                <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                  [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
+              } @else {
+                <button appListDelete class="post-row-action" matTooltip="投稿を削除"
+                  [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+              }
             </div>
           </td>
         </tr>
