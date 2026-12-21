@@ -18,6 +18,8 @@ import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { PostAvatarComponent } from '../store-list/post-avatar';
+import { VisitCountsComponent } from '../store-list/visit-counts';
+import { VisitEditor } from '../store-list/visit-editor';
 import { happingBarsUrl } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
@@ -40,6 +42,7 @@ import { PostActionStatusComponent, postActionLabels } from './post-action-statu
     PostAvatarComponent,
     RegionToggleComponent,
     RouterLink,
+    VisitCountsComponent,
   ],
   templateUrl: './analysis-error-posts.html',
   styleUrl: './analysis-error-posts.scss',
@@ -80,6 +83,10 @@ export class AnalysisErrorPostsComponent {
     const locations = this.storeLocations();
     return posts && posts.filter(post => isInRegion(locations, post.storeLocationId, this.region()));
   });
+  /** 投稿ごとの来店年月日と人数の入力。一覧を取得し直すと初期状態に戻す。 */
+  protected readonly editors = computed(
+    () => new Map((this.list.records() ?? []).map(post => [post.id, new VisitEditor()])),
+  );
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionPosts };
   protected readonly emptyMessage = computed(
     () => `${this.shownDate().toLocaleDateString('ja-JP')}の${this.region()}の解析エラー投稿はありません。`,

@@ -41,6 +41,7 @@
         @let deleted = deletedIds().has(post.id);
         @let action = deleted ? 'DELETE' : 'NONE';
         @let postName = post.storeName + 'の投稿No.' + post.internalNo;
+        @let editor = editors().get(post.id)!;
         <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
@@ -61,6 +62,18 @@
               <div class="post-text">
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
+              </div>
+              <!-- 投稿内容リストの編集と同じく、来店年月日と男性・女性・不明の人数を入力する。 -->
+              <div class="visit-controls">
+                <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>来店年月日</mat-label>
+                  <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="deleted"
+                    [attr.aria-label]="postName + 'の来店年月日'"
+                    (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
+                  <mat-datepicker-toggle matIconSuffix [for]="visitPicker" [disabled]="deleted" aria-label="来店年月日を選択" />
+                  <mat-datepicker #visitPicker />
+                </mat-form-field>
+                <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
               </div>
               <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
               @if (deleted) {

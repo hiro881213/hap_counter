@@ -119,8 +119,8 @@ describe('AnalysisErrorPostsComponent', () => {
       '投稿内容',
     ]);
     expect(rows()).toEqual([
-      ['新宿の店舗', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で'],
-      ['地区未設定の店舗', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文'],
+      ['新宿の店舗', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で来店年月日 − 0 + − 0 + − 0 +'],
+      ['地区未設定の店舗', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文来店年月日 − 0 + − 0 + − 0 +'],
     ]);
     // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
     const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
@@ -155,6 +155,48 @@ describe('AnalysisErrorPostsComponent', () => {
     await kansai.check();
     expect(rows().map(row => row[0])).toEqual(['地区未設定の店舗']);
     expect(page.querySelector('.list-count')?.textContent).toBe('1件');
+  });
+
+  it('places the visit date and male, female and unknown counts with plus and minus buttons on each row', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, loader, respond } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
+    // 投稿内容の右、削除アイコンの左に置く。
+    const message = firstRow.querySelector('.post-message')!;
+    const classes = ['post-avatar', 'post-text', 'visit-controls', 'post-row-action'];
+    expect(
+      Array.from(message.children, child => classes.find(name => child.classList.contains(name))),
+    ).toEqual(classes);
+    const groups = Array.from(firstRow.querySelectorAll('app-visit-counts [role="group"]'));
+    expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['男性', '女性', '不明']);
+    const count = (label: string) =>
+      firstRow.querySelector(`output[aria-label="${label}の人数"]`)?.textContent?.trim();
+    const button = (label: string) => firstRow.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    expect(button('男性を1人減らす').disabled).toBe(true);
+
+    button('男性を1人増やす').click();
+    button('男性を1人増やす').click();
+    button('女性を1人増やす').click();
+    button('不明を1人増やす').click();
+    fixture.detectChanges();
+    button('不明を1人減らす').click();
+    fixture.detectChanges();
+    expect([count('男性'), count('女性'), count('不明')]).toEqual(['2', '1', '0']);
+    // 他の行の人数は変わらない。
+    const secondRow = page.querySelectorAll('tbody tr')[1];
+    expect(Array.from(secondRow.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+
+    const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
+    expect(await visitDate.getValue()).toBe('');
+    await visitDate.setValue('2026/12/20');
+    expect(await visitDate.getValue()).toBe('2026/12/20');
+
+    // 削除設定した投稿は入力できない。
+    firstRow.querySelector<HTMLButtonElement>('.post-row-action')!.click();
+    fixture.detectChanges();
+    expect(await visitDate.isDisabled()).toBe(true);
+    expect(firstRow.querySelector('app-visit-counts')?.hasAttribute('inert')).toBe(true);
   });
 
   it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {
