@@ -131,6 +131,11 @@ describe('AnalysisErrorPostsComponent', () => {
       'post-title',
       'post-content',
     ]);
+    // 店舗名のセルは上下中央に置く。
+    expect(Array.from(page.querySelectorAll('tbody .store-name'), cell => getComputedStyle(cell).verticalAlign)).toEqual([
+      'middle',
+      'middle',
+    ]);
     expect(page.querySelector('tbody a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
     expect(page.querySelector('.list-count')?.textContent).toBe('2件');
 

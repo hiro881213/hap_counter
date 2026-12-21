@@ -38,7 +38,7 @@
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
         <tr>
-          <td class="list-heading-cell">
+          <td class="list-heading-cell store-name">
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
           </td>
           <td class="list-timestamp" data-label="投稿時間 | 投稿者名">

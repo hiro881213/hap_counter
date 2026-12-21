@@ -40,6 +40,11 @@ td {
   vertical-align: top;
 }
 
+// 店舗名は行の高さの上下中央に置く。
+td.store-name {
+  vertical-align: middle;
+}
+
 // 投稿時間の下に投稿者名を店舗名と同じ太さで目立たせて置く。長い名前は列幅で折り返す。
 .post-author {
   display: block;
