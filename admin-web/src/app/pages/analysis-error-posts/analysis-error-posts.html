@@ -39,7 +39,7 @@
         @let at = post.postedAt ?? post.createdAt;
         @let deleted = deletedIds().has(post.id);
         @let action = deleted ? 'DELETE' : 'NONE';
-        <tr>
+        <tr [class.post-deleted-row]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
             <app-post-action-status role="img" tabindex="0" [action]="action"

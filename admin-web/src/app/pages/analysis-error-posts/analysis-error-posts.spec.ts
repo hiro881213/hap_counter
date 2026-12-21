@@ -185,6 +185,11 @@ describe('AnalysisErrorPostsComponent', () => {
     ]);
     // 店舗名は残し、投稿時間・投稿者名と投稿内容だけに印を付ける。
     expect(deletedCells()).toEqual([[], ['投稿時間 | 投稿者名', '投稿内容']]);
+    // 背景のグレーは店舗名を含めた行全体に付ける。
+    expect(Array.from(page.querySelectorAll('tbody tr'), row => row.classList.contains('post-deleted-row'))).toEqual([
+      false,
+      true,
+    ]);
     // 押した投稿の削除アイコンは、取り消しボタンに切り替える。
     expect(labels()).toEqual(['新宿の店舗の投稿No.12を削除', '地区未設定の店舗の投稿No.3の削除を取り消す']);
     expect(actions().map(button => button.matches('[appListUndo].list-row-action'))).toEqual([false, true]);
