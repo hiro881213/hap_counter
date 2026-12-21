@@ -1,4 +1,6 @@
-import { locationLevel, type LocationInfo } from '../../shared/location-catalog';
+import type { HttpClient } from '@angular/common/http';
+import { catchError, map, of } from 'rxjs';
+import { loadLocations, locationLevel, type LocationInfo } from '../../shared/location-catalog';
 import { buildLocationHierarchy, type LocationNode } from '../../shared/location-hierarchy';
 import { compareRomajiReading } from './romaji-kana';
 
@@ -25,6 +27,14 @@ export function buildStoreLocations(locations: readonly LocationInfo[]): StoreLo
     }
   }
   return { regions, districtPaths, hasDistrict: locations.some(location => locationLevel(location) === 'district') };
+}
+
+/** 場所マスタを取得できなくても一覧は表示できるよう、失敗したときは null を返す。 */
+export function loadStoreLocations(http: HttpClient) {
+  return loadLocations(http).pipe(
+    map(buildStoreLocations),
+    catchError(() => of(null)),
+  );
 }
 
 function byReading(nodes: readonly LocationNode[]): LocationNode[] {

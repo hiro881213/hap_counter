@@ -1,0 +1,16 @@
+:host {
+  border-radius: 50%;
+  background: #eef1f4;
+}
+
+:host([data-type='MAN']) {
+  background: #edf6ff;
+}
+
+:host([data-type='WOMAN']) {
+  background: #fff0f5;
+}
+
+:host([data-type='CAPPLE']) {
+  background: #f4eeff;
+}

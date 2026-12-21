@@ -23,3 +23,16 @@ internal data class BbsVisit(
     val femaleCount: Int,
     val unknownGenderCount: Int,
 )
+
+internal data class AnalysisErrorPost(
+    val id: UUID,
+    val storeId: UUID,
+    val storeName: String,
+    val storeLocationId: UUID?,
+    val internalNo: String,
+    val authorType: String,
+    val title: String,
+    val content: String,
+    val createdAt: OffsetDateTime,
+    val postedAt: OffsetDateTime?,
+)

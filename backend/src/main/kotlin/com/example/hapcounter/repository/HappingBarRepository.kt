@@ -1,5 +1,6 @@
 package com.example.hapcounter.repository
 
+import com.example.hapcounter.model.AnalysisErrorPost
 import com.example.hapcounter.model.BbsAnalyticsStatus
 import com.example.hapcounter.model.BbsPost
 import com.example.hapcounter.model.BbsVisit
@@ -86,17 +87,41 @@ internal class HappingBarRepository {
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
-    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> {
+    /** 投稿日時が不明な投稿は、取得した日時で並べ替えと絞り込みをする。 */
+    private val postTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
+
+    private fun postedOn(date: LocalDate): Op<Boolean> {
         // 深夜の投稿は前日の営業分として扱うため、投稿日付は5:00に切り替わる。
         val start = date.atTime(5, 0).atZone(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
-        val sortTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
-        return posts(
-            id,
-            (sortTime greaterEq start) and (sortTime less start.plusDays(1)),
-            sortTime to SortOrder.DESC,
-            BbsPosts.internalNo to SortOrder.DESC,
-        )
+        return (postTime greaterEq start) and (postTime less start.plusDays(1))
     }
+
+    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
+        id,
+        postedOn(date),
+        postTime to SortOrder.DESC,
+        BbsPosts.internalNo to SortOrder.DESC,
+    )
+
+    fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> =
+        BbsPosts.join(Stores, JoinType.INNER, BbsPosts.storeId, Stores.id)
+            .select(BbsPosts.columns + listOf(Stores.name, Stores.locationId))
+            .where { (BbsPosts.analysisStatus eq "ERROR") and postedOn(date) }
+            .orderBy(postTime to SortOrder.DESC, Stores.name to SortOrder.ASC, BbsPosts.internalNo to SortOrder.DESC)
+            .map {
+                AnalysisErrorPost(
+                    id = it[BbsPosts.postId],
+                    storeId = it[BbsPosts.storeId],
+                    storeName = it[Stores.name],
+                    storeLocationId = it[Stores.locationId],
+                    internalNo = it[BbsPosts.internalNo].toPlainString(),
+                    authorType = it[BbsPosts.authorType],
+                    title = it[BbsPosts.title],
+                    content = it[BbsPosts.content],
+                    createdAt = it[BbsPosts.createdAt],
+                    postedAt = it[BbsPosts.postedAt],
+                )
+            }
 
     fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
         id,

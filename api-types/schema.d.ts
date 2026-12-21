@@ -143,6 +143,23 @@ export interface paths {
         patch: operations["setAuthorExclusion"];
         trace?: never;
     };
+    "/api/admin/analysis-error-posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the BBS posts of all stores whose analysis failed */
+        get: operations["listAnalysisErrorPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/locations": {
         parameters: {
             query?: never;
@@ -357,6 +374,27 @@ export interface components {
              * @enum {string|null}
              */
             analysisStatus?: "ERROR" | "AUTO_AI" | "MANUAL" | "AUTO_RULE" | null;
+        };
+        AnalysisErrorPostInfo: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            storeId: string;
+            storeName: string;
+            /**
+             * Format: uuid
+             * @description District of the store, null if not set
+             */
+            storeLocationId?: string | null;
+            internalNo: string;
+            /** @enum {string} */
+            authorType: "MAN" | "WOMAN" | "CAPPLE" | "OTHER";
+            title: string;
+            content: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            postedAt?: string | null;
         };
         HappingBarInfo: {
             /** Format: uuid */
@@ -745,6 +783,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listAnalysisErrorPosts: {
+        parameters: {
+            query: {
+                /** @description Posting date in Japan. Matches posts from 05:00 on the date until 05:00 the next day (by registration time if posting time is unknown). */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posts with analysis status ERROR in descending posting order (registration time for undated posts), then by store name and descending BBS number */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisErrorPostInfo"][];
+                };
             };
         };
     };

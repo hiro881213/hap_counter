@@ -31,6 +31,8 @@ internal class HappingBarService(
         posts
     }
 
+    fun analysisErrorPosts(date: LocalDate) = database.transaction { stores.analysisErrorPosts(date) }
+
     fun visitSummary(id: UUID, date: LocalDate): BbsVisit = database.transaction {
         stores.visitSummary(id, date) ?: BbsVisit(date, 0, 0, 0).also { requireStore(id) }
     }

@@ -4,7 +4,6 @@ import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal, type WritableSignal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -32,12 +31,14 @@ import {
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
+import { currentPostDate } from '../../shared/post-date';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
-import { postAvatars } from './post-avatars';
+import { PostAvatarComponent } from './post-avatar';
 import { VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
@@ -79,12 +80,6 @@ interface StoreBbsDetail extends AnalysisResult {
   loadFailed: boolean;
 }
 
-// 投稿日付は日本時間の5:00に切り替わる。
-function currentPostDate(): Date {
-  const date = formatDate(Date.now() - 5 * 60 * 60 * 1000, 'yyyy-MM-dd', 'en-US', '+0900');
-  return new Date(date + 'T00:00:00');
-}
-
 const loading: StoreBbsDetail = {
   store: undefined,
   message: '店舗情報を読み込んでいます。',
@@ -109,16 +104,16 @@ const loading: StoreBbsDetail = {
     MatRadioModule,
     MatSlideToggleModule,
     MatTooltipModule,
+    PostAvatarComponent,
     RouterLink,
     VisitCountsComponent,
     VisitSummaryComponent,
   ],
-  providers: [provideNativeDateAdapter(), { provide: MAT_DATE_LOCALE, useValue: 'ja-JP' }],
+  providers: [provideJapaneseDateAdapter()],
   styleUrl: './store-bbs-detail.scss',
   templateUrl: './store-bbs-detail.html',
 })
 export class StoreBbsDetailComponent {
-  protected readonly avatars = postAvatars;
   protected readonly postAnalysisLabels = { AUTO_AI: 'AI', AUTO_RULE: '自動', MANUAL: '手動', ERROR: 'エラー' };
   protected readonly statusLabels = analysisStatusLabels;
   /** 画面で選んだ解析範囲。未選択なら、保存済みの投稿の有無に応じた初期値を使う。 */

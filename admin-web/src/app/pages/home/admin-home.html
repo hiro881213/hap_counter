@@ -1,7 +1,7 @@
 <main>
   <section class="hero" aria-labelledby="home-title">
     <h1 id="home-title">管理ホーム</h1>
-    <p>店舗と場所マスタを管理できます。</p>
+    <p>店舗と場所マスタの管理、解析エラーになった投稿の確認ができます。</p>
   </section>
 
   <nav class="dashboard-grid" aria-label="管理メニュー">
@@ -33,6 +33,20 @@
       <mat-card-content><p>登録済みの場所と、大・中・小分類を確認できます。</p></mat-card-content>
       <mat-card-actions>
         <a mat-button class="open-page" routerLink="/locations">場所マスタを開く <span aria-hidden="true">→</span></a>
+      </mat-card-actions>
+    </mat-card>
+    <mat-card appearance="outlined" class="dashboard-card">
+      <mat-card-header>
+        <div mat-card-avatar class="card-icon">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4m0 4h.01" />
+          </svg>
+        </div>
+        <h2 mat-card-title>解析エラー投稿一覧</h2>
+      </mat-card-header>
+      <mat-card-content><p>BBS解析でエラーになった投稿を確認できます。</p></mat-card-content>
+      <mat-card-actions>
+        <a mat-button class="open-page" routerLink="/analysis-error-posts">解析エラー投稿一覧を開く <span aria-hidden="true">→</span></a>
       </mat-card-actions>
     </mat-card>
   </nav>

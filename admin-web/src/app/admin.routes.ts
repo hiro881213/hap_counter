@@ -24,4 +24,11 @@ export const adminRoutes: Routes = [
     loadComponent: () => import('./pages/locations/location-master').then(m => m.LocationMasterComponent),
     title: '場所マスタ | hap_counter 管理',
   },
+  {
+    path: 'analysis-error-posts',
+    loadComponent: () =>
+      import('./pages/analysis-error-posts/analysis-error-posts').then(m => m.AnalysisErrorPostsComponent),
+    data: { fitViewport: true },
+    title: '解析エラー投稿一覧 | hap_counter 管理',
+  },
 ];

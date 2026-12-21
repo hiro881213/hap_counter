@@ -13,10 +13,12 @@ import type { AdminListViewState } from './admin-list-state';
 })
 export class AdminListComponent implements OnInit {
   readonly title = input.required<string>();
-  readonly addLabel = input.required<string>();
+  /** 指定しない画面では追加ボタンを表示しない。 */
+  readonly addLabel = input<string>();
   readonly addDisabled = input(false);
   readonly addDisabledHint = input('');
-  readonly refreshLabel = input.required<string>();
+  /** 指定しない画面では更新ボタンを表示しない。 */
+  readonly refreshLabel = input<string>();
   readonly emptyMessage = input.required<string>();
   readonly showCount = input(false);
   readonly regionLabel = input<string>();
