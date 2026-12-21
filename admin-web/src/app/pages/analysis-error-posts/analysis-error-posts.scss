@@ -40,6 +40,15 @@ td {
   vertical-align: top;
 }
 
+// 投稿時間の下に投稿者名を置く。長い名前は列幅で折り返す。
+.post-author {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 // 店舗一覧の店舗名リンクと同じ見た目にする。
 .store-link {
   color: var(--color-text);

@@ -30,7 +30,7 @@
     <thead>
       <tr>
         <th scope="col">店舗名</th>
-        <th scope="col">投稿時間</th>
+        <th scope="col">投稿時間 | 投稿者名</th>
         <th scope="col">投稿内容</th>
       </tr>
     </thead>
@@ -42,11 +42,12 @@
             <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
             <span class="list-subtext">No.{{ post.internalNo }}</span>
           </td>
-          <td class="list-timestamp" data-label="投稿時間">
+          <td class="list-timestamp" data-label="投稿時間 | 投稿者名">
             <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
             @if (!post.postedAt) {
               <span class="list-subtext">投稿日時不明のため取得日時</span>
             }
+            <span class="post-author">{{ post.authorName }}</span>
           </td>
           <td class="post-body" data-label="投稿内容">
             <div class="post-message">

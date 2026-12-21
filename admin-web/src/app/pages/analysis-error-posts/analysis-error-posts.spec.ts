@@ -19,6 +19,7 @@ const kantoPost: AnalysisErrorPost = {
   storeName: '新宿の店舗',
   storeLocationId: district.identifierId,
   internalNo: '12',
+  authorName: 'たろう',
   authorType: 'CAPPLE',
   title: '今夜行きます',
   content: '22時ごろ\n2人で',
@@ -32,6 +33,7 @@ const unknownRegionPost: AnalysisErrorPost = {
   storeName: '地区未設定の店舗',
   storeLocationId: null,
   internalNo: '3',
+  authorName: 'はなこ',
   authorType: 'WOMAN',
   title: '日時不明',
   content: '本文',
@@ -101,19 +103,19 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(page.textContent).toContain('2026/12/21の関西の解析エラー投稿はありません。');
   });
 
-  it('lists the posts with store name, posting time, and title above the content for the selected region', async () => {
+  it('lists the posts with store name, posting time and author, and title above the content for the selected region', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, loader, respond, rows } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
 
     expect(Array.from(page.querySelectorAll('thead th'), th => th.textContent?.trim())).toEqual([
       '店舗名',
-      '投稿時間',
+      '投稿時間 | 投稿者名',
       '投稿内容',
     ]);
     expect(rows()).toEqual([
-      ['新宿の店舗No.12', '26/12/21 21:34:56', '今夜行きます22時ごろ 2人で'],
-      ['地区未設定の店舗No.3', '26/12/21 10:02:03投稿日時不明のため取得日時', '日時不明本文'],
+      ['新宿の店舗No.12', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で'],
+      ['地区未設定の店舗No.3', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文'],
     ]);
     // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
     const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
