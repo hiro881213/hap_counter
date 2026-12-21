@@ -1,14 +1,51 @@
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatButtonHarness } from '@angular/material/button/testing';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatDatepickerInputHarness } from '@angular/material/datepicker/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { locationsUrl } from '../../shared/location-catalog';
+import { district, prefecture, region } from '../../testing/location-fixtures';
 import { storeRegionStorageKey } from '../store-list/store-region';
+import { type AnalysisErrorPost, analysisErrorPostsUrl } from './analysis-error-post';
 import { AnalysisErrorPostsComponent } from './analysis-error-posts';
 
+const kantoPost: AnalysisErrorPost = {
+  id: 'post-kanto',
+  storeId: 'store-kanto',
+  storeName: '新宿の店舗',
+  storeLocationId: district.identifierId,
+  internalNo: '12',
+  title: '今夜行きます',
+  content: '22時ごろ\n2人で',
+  createdAt: '2026-12-21T13:00:00Z',
+  postedAt: '2026-12-21T12:34:56Z',
+};
+// 地区が未設定の店舗の投稿は、どちらの地方でも表示する。
+const unknownRegionPost: AnalysisErrorPost = {
+  id: 'post-unknown',
+  storeId: 'store-unknown',
+  storeName: '地区未設定の店舗',
+  storeLocationId: null,
+  internalNo: '3',
+  title: '日時不明',
+  content: '本文',
+  createdAt: '2026-12-21T01:02:03Z',
+  postedAt: null,
+};
+
 describe('AnalysisErrorPostsComponent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T04:59:59+09:00'));
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+  });
+
   afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
     localStorage.removeItem(storeRegionStorageKey);
     vi.useRealTimers();
   });
@@ -16,53 +53,112 @@ describe('AnalysisErrorPostsComponent', () => {
   function mount() {
     const fixture = TestBed.createComponent(AnalysisErrorPostsComponent);
     fixture.detectChanges();
-    return { fixture, page: fixture.nativeElement as HTMLElement };
+    const http = TestBed.inject(HttpTestingController);
+    const loader = TestbedHarnessEnvironment.loader(fixture);
+    const page = fixture.nativeElement as HTMLElement;
+    const respond = (date: string, posts: readonly AnalysisErrorPost[]) => {
+      http.expectOne(`${analysisErrorPostsUrl}?date=${date}`).flush(posts);
+      http.expectOne(locationsUrl).flush([region, prefecture, district]);
+      fixture.detectChanges();
+    };
+    const rows = () =>
+      Array.from(page.querySelectorAll('tbody tr'), row =>
+        Array.from(row.querySelectorAll('td'), cell => cell.textContent?.replace(/\s+/g, ' ').trim()),
+      );
+    return { fixture, page, http, loader, respond, rows };
   }
 
-  async function checkedRegion(fixture: ReturnType<typeof mount>['fixture']) {
-    const group = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatButtonToggleGroupHarness);
-    const [checked] = await group.getToggles({ checked: true });
+  async function checkedRegion(loader: ReturnType<typeof mount>['loader']) {
+    const [checked] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ checked: true });
     return checked.getText();
   }
 
-  it('shows the title with the Kansai and Kanto region toggle next to it, Kansai selected by default', async () => {
-    const { fixture, page } = mount();
+  it('shows the title, region toggle, post date, show and bulk save buttons in the header', async () => {
+    const { page, loader, respond } = mount();
+    respond('2026-12-21', []);
 
-    expect(page.querySelector('.list-heading > h1')?.textContent).toBe('解析エラー投稿リスト');
+    expect(page.querySelector('.list-heading > h1')?.textContent).toBe('解析エラー投稿一覧');
     expect(page.querySelector('.list-heading > .region-toggle')).not.toBeNull();
-    const group = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatButtonToggleGroupHarness);
-    const toggles = await group.getToggles();
+    const toggles = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles();
     expect(await Promise.all(toggles.map(toggle => toggle.getText()))).toEqual(['関西', '関東']);
-    expect(await checkedRegion(fixture)).toBe('関西');
+    expect(await checkedRegion(loader)).toBe('関西');
+
+    // 投稿日付は日本時間の5:00に切り替わるため、4:59:59は前日になる。
+    const input = await loader.getHarness(MatDatepickerInputHarness);
+    expect(await input.getValue()).toBe('2026/12/21');
+    expect(await input.hasCalendar()).toBe(true);
+    expect(Array.from(page.querySelector('.list-actions')!.children, child => child.textContent?.trim())).toEqual([
+      expect.stringContaining('投稿日付'),
+      '表示',
+      '一括保存',
+    ]);
+    const buttons = await loader.getAllHarnesses(MatButtonHarness.with({ selector: '.list-action-button' }));
+    expect(await Promise.all(buttons.map(button => button.isDisabled()))).toEqual([false, true]);
+    // 追加・更新のボタンは置かない。
+    expect(page.querySelectorAll('.icon-button')).toHaveLength(0);
+    expect(page.textContent).toContain('2026/12/21の関西の解析エラー投稿はありません。');
+  });
+
+  it('lists the posts with posting time, store name, and title above the content for the selected region', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, loader, respond, rows } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+
+    expect(Array.from(page.querySelectorAll('thead th'), th => th.textContent?.trim())).toEqual([
+      '投稿時間',
+      '店舗名',
+      '投稿内容',
+    ]);
+    expect(rows()).toEqual([
+      ['26/12/21 21:34:56', '新宿の店舗No.12', '今夜行きます22時ごろ 2人で'],
+      ['26/12/21 10:02:03投稿日時不明のため取得日時', '地区未設定の店舗No.3', '日時不明本文'],
+    ]);
+    const body = page.querySelector('tbody .post-body')!;
+    expect(body.firstElementChild?.className).toBe('post-title');
+    expect(body.lastElementChild?.className).toBe('post-content');
+    expect(page.querySelector('tbody a')?.getAttribute('href')).toBe('/stores/store-kanto/bbs-analysis');
+    expect(page.querySelector('.list-count')?.textContent).toBe('2件');
+
+    const [kansai] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
+    await kansai.check();
+    expect(rows().map(row => row[1])).toEqual(['地区未設定の店舗No.3']);
+    expect(page.querySelector('.list-count')?.textContent).toBe('1件');
+  });
+
+  it('loads the selected post date only when the show button is pressed and retries after a failure', async () => {
+    const { http, loader, page, fixture, respond, rows } = mount();
+    respond('2026-12-21', [unknownRegionPost]);
+
+    await (await loader.getHarness(MatDatepickerInputHarness)).setValue('2026/12/15');
+    http.expectNone(req => req.url === analysisErrorPostsUrl);
+    expect(rows()).toHaveLength(1);
+
+    const show = await loader.getHarness(MatButtonHarness.with({ text: '表示' }));
+    await show.click();
+    http.expectOne(`${analysisErrorPostsUrl}?date=2026-12-15`).flush(null, { status: 500, statusText: 'Error' });
+    // 投稿を取得できなければ、場所マスタの取得も取り消す。
+    expect(http.expectOne(locationsUrl).cancelled).toBe(true);
+    fixture.detectChanges();
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('解析エラー投稿一覧を取得できませんでした。');
+
+    await show.click();
+    respond('2026-12-15', []);
+    expect(page.textContent).toContain('2026/12/15の関西の解析エラー投稿はありません。');
   });
 
   it('shares the selected region with the store list', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const first = mount();
-    expect(await checkedRegion(first.fixture)).toBe('関東');
+    first.respond('2026-12-21', []);
+    expect(await checkedRegion(first.loader)).toBe('関東');
 
-    const group = await TestbedHarnessEnvironment.loader(first.fixture).getHarness(MatButtonToggleGroupHarness);
-    const [kansai] = await group.getToggles({ text: '関西' });
+    const [kansai] = await (await first.loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
     await kansai.check();
     expect(localStorage.getItem(storeRegionStorageKey)).toBe('関西');
     first.fixture.destroy();
 
-    expect(await checkedRegion(mount().fixture)).toBe('関西');
-  });
-
-  it('places the post date picker and the disabled bulk save button at the right end', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-21T04:59:59+09:00'));
-    const { fixture, page } = mount();
-    const loader = TestbedHarnessEnvironment.loader(fixture);
-
-    expect(page.querySelector('.page-header > .list-actions .post-date')).not.toBeNull();
-    const input = await loader.getHarness(MatDatepickerInputHarness);
-    // 投稿日付は日本時間の5:00に切り替わるため、4:59:59は前日になる。
-    expect(await input.getValue()).toBe('2026/12/20');
-    expect(await input.hasCalendar()).toBe(true);
-
-    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存', ancestor: '.list-actions' }));
-    expect(await save.isDisabled()).toBe(true);
+    const second = mount();
+    second.respond('2026-12-21', []);
+    expect(await checkedRegion(second.loader)).toBe('関西');
   });
 });

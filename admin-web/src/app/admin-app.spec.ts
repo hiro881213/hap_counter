@@ -102,13 +102,16 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await menu.open();
-    await menu.clickItem({ text: /解析エラー投稿リスト/ });
+    await menu.clickItem({ text: /解析エラー投稿一覧/ });
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne(request => request.url === '/api/admin/analysis-error-posts').flush([]);
+    http.expectOne('/api/admin/locations').flush([]);
     fixture.detectChanges();
 
     expect(router.url).toBe('/analysis-error-posts');
-    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('解析エラー投稿リスト');
+    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('解析エラー投稿一覧');
     await menu.open();
-    expect(await menu.getItems({ text: /解析エラー投稿リスト/ })).toHaveLength(0);
+    expect(await menu.getItems({ text: /解析エラー投稿一覧/ })).toHaveLength(0);
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 

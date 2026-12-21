@@ -263,6 +263,57 @@ class AdminApiTest {
     }
 
     @Test
+    fun `analysis error posts span all stores on the Japan business day starting at 5am`() {
+        val major = createLocation("関西", "Kansai").read<String>("$.majorCategoryId")
+        val osaka = createLocation("大阪府", "Osaka", "majorCategoryId" to major)
+        val district = createDistrict("梅田", "Umeda", major, osaka).read<String>("$.identifierId")
+        val first = createStore("店舗A", district).read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at, analysis_status)
+                    SELECT gen_random_uuid(), bar, n, '投稿者', 'タイトル' || n, '本文' || n,
+                           CASE WHEN n = 1 THEN ts::timestamptz ELSE '2026-12-04 00:00:00+09' END,
+                           CASE WHEN n <> 1 THEN ts::timestamptz END,
+                           status::bbs_analysis_status
+                    FROM (VALUES
+                        ('$first'::uuid, 1, '2026-12-02 05:00:00+09', 'ERROR'),
+                        ('$second'::uuid, 2, '2026-12-03 04:59:59+09', 'ERROR'),
+                        ('$first'::uuid, 3, '2026-12-03 04:59:59+09', 'ERROR'),
+                        ('$first'::uuid, 4, '2026-12-02 12:00:00+09', 'MANUAL'),
+                        ('$first'::uuid, 5, '2026-12-02 12:00:00+09', NULL),
+                        ('$second'::uuid, 6, '2026-12-02 04:59:59+09', 'ERROR'),
+                        ('$second'::uuid, 7, '2026-12-03 05:00:00+09', 'ERROR')
+                    ) AS posts(bar, n, ts, status)
+                """.trimIndent())
+            }
+        }
+        val response = mvc.perform(get("/api/admin/analysis-error-posts?date=2026-12-02"))
+            .andExpect(status().isOk).andReturn().response
+        val posts = JsonPath.parse(response.getContentAsString(Charsets.UTF_8))
+        // 同じ投稿日時なら店舗名順に並べ、日時が不明な投稿は取得した日時で扱う。
+        assertEquals(listOf("3", "2", "1"), posts.read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("店舗A", "店舗B", "店舗A"), posts.read<List<String>>("$[*].storeName"))
+        assertEquals(listOf(first, second, first), posts.read<List<String>>("$[*].storeId"))
+        assertEquals(district, posts.read<String>("$[0].storeLocationId"))
+        assertTrue(posts.read<Map<String, Any?>>("$[1]")["storeLocationId"] == null)
+        assertEquals("タイトル3", posts.read<String>("$[0].title"))
+        assertEquals("本文3", posts.read<String>("$[0].content"))
+        assertEquals(
+            OffsetDateTime.parse("2026-12-02T19:59:59Z").toInstant(),
+            OffsetDateTime.parse(posts.read<String>("$[0].postedAt")).toInstant(),
+        )
+        assertTrue(posts.read<Map<String, Any?>>("$[2]")["postedAt"] == null)
+        val empty = mvc.perform(get("/api/admin/analysis-error-posts?date=2026-12-04"))
+            .andExpect(status().isOk).andReturn().response
+        assertEquals("[]", empty.contentAsString)
+        mvc.perform(get("/api/admin/analysis-error-posts?date=invalid")).andExpect(status().isBadRequest)
+        mvc.perform(get("/api/admin/analysis-error-posts")).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `post list returns each stored analysis status and null when it is not set`() {
         val id = createStore("店舗").read<String>("$.id")
         dataSource.connection.use { connection ->

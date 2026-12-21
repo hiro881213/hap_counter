@@ -231,6 +231,30 @@ paths:
           description: Invalid author name or exclusion flag
         '404':
           description: Happing bar not found
+  /api/admin/analysis-error-posts:
+    get:
+      tags: [AdminHappingBars]
+      operationId: listAnalysisErrorPosts
+      summary: Lists the BBS posts of all stores whose analysis failed
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: >-
+            Posting date in Japan. Matches posts from 05:00 on the date until 05:00 the next day
+            (by registration time if posting time is unknown).
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: >-
+            Posts with analysis status ERROR in descending posting order
+            (registration time for undated posts), then by store name and descending BBS number
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnalysisErrorPostInfo'
   /api/admin/locations:
     get:
       tags: [AdminLocations]
@@ -569,6 +593,36 @@ components:
           nullable: true
           enum: [ERROR, AUTO_AI, MANUAL, AUTO_RULE]
           description: How the visits were determined, null if not set
+    AnalysisErrorPostInfo:
+      type: object
+      required: [id, storeId, storeName, internalNo, title, content, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        storeId:
+          type: string
+          format: uuid
+        storeName:
+          type: string
+        storeLocationId:
+          type: string
+          nullable: true
+          format: uuid
+          description: District of the store, null if not set
+        internalNo:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        postedAt:
+          type: string
+          nullable: true
+          format: date-time
     HappingBarInfo:
       type: object
       required: [id, name, bbsAnalysisEnabled, createdAt, updatedAt]

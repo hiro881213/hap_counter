@@ -1,6 +1,7 @@
 package com.example.hapcounter.controller
 
 import com.example.hapcounter.api.AdminHappingBarsApi
+import com.example.hapcounter.api.model.AnalysisErrorPostInfo
 import com.example.hapcounter.api.model.AuthorExclusionRequest
 import com.example.hapcounter.api.model.BbsAuthorOptions
 import com.example.hapcounter.api.model.BbsPostDateType
@@ -38,6 +39,13 @@ internal class AdminHappingBarController(
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
                 .analysisStatus(it.analysisStatus?.let(BbsPostInfo.AnalysisStatusEnum::valueOf))
                 .visits(it.visits.map(::visitInfo))
+        })
+
+    override fun listAnalysisErrorPosts(date: LocalDate): ResponseEntity<List<AnalysisErrorPostInfo>> =
+        ResponseEntity.ok(service.analysisErrorPosts(date).map {
+            AnalysisErrorPostInfo().id(it.id).storeId(it.storeId).storeName(it.storeName)
+                .storeLocationId(it.storeLocationId).internalNo(it.internalNo)
+                .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
         })
 
     override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =
