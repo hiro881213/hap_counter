@@ -32,6 +32,13 @@ export class VisitEditor {
     }
   }
 
+  /** 来店年月日と人数を入力前の状態に戻す。 */
+  reset(): void {
+    this.date.set(null);
+    this.counts.set({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    this.state.set('idle');
+  }
+
   change(key: keyof Counts, delta: number): void {
     this.state.set('idle');
     this.counts.update(counts => ({ ...counts, [key]: Math.max(0, counts[key] + delta) }));

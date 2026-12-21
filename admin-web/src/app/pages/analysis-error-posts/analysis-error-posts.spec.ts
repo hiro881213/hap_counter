@@ -189,8 +189,6 @@ describe('AnalysisErrorPostsComponent', () => {
 
     const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
     expect(await visitDate.getValue()).toBe('');
-    await visitDate.setValue('2026/12/20');
-    expect(await visitDate.getValue()).toBe('2026/12/20');
 
     // 削除設定した投稿は入力できない。
     firstRow.querySelector<HTMLButtonElement>('.post-row-action')!.click();
@@ -199,7 +197,7 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(firstRow.querySelector('app-visit-counts')?.hasAttribute('inert')).toBe(true);
   });
 
-  it('shows the editing icon once a visit date and any count are entered', async () => {
+  it('shows the editing icon and an undo button once a visit date and any count are entered', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
@@ -232,15 +230,22 @@ describe('AnalysisErrorPostsComponent', () => {
       ['EDIT', '編集中'],
       ['EDIT', '編集中'],
     ]);
+    // 削除と同じく、編集中の投稿は削除アイコンを取り消しボタンに切り替える。
+    const rowActions = () =>
+      Array.from(page.querySelectorAll('tbody .post-row-action'), button => button.getAttribute('aria-label'));
+    expect(rowActions()).toEqual(['新宿の店舗の投稿No.12の編集を取り消す', '地区未設定の店舗の投稿No.3の編集を取り消す']);
 
-    // 人数を0に戻すと未設定に戻し、削除設定は編集中より優先して示す。
+    // 人数を0に戻すと未設定に戻る。
     click(firstRow, '女性を1人減らす');
-    secondRow.querySelector<HTMLButtonElement>('.post-row-action')!.click();
-    fixture.detectChanges();
-    expect(statuses()).toEqual([
-      ['NONE', '未設定'],
-      ['DELETE', '削除設定'],
-    ]);
+    expect(statuses()[0]).toEqual(['NONE', '未設定']);
+    expect(rowActions()[0]).toBe('新宿の店舗の投稿No.12を削除');
+
+    // 取り消すと来店年月日と人数を入力前に戻し、削除できるようにする。
+    click(secondRow, '地区未設定の店舗の投稿No.3の編集を取り消す');
+    expect(statuses()[1]).toEqual(['NONE', '未設定']);
+    expect(await secondDate.getValue()).toBe('');
+    expect(Array.from(secondRow.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+    expect(rowActions()[1]).toBe('地区未設定の店舗の投稿No.3を削除');
   });
 
   it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {

@@ -144,7 +144,7 @@ tr.post-deleted {
   }
 }
 
-// 削除を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+// 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
 .post-row-action[appListUndo] {
   opacity: 1;
   pointer-events: auto;

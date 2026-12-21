@@ -75,13 +75,20 @@
                 </mat-form-field>
                 <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
               </div>
-              <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
-              @if (deleted) {
-                <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
-                  [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
-              } @else {
-                <button appListDelete class="post-row-action" matTooltip="投稿を削除"
-                  [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+              <!-- 削除設定・編集中の投稿は、削除アイコンを操作の取り消しボタンに切り替える。 -->
+              @switch (action) {
+                @case ('DELETE') {
+                  <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                    [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
+                }
+                @case ('EDIT') {
+                  <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
+                    [attr.aria-label]="postName + 'の編集を取り消す'" (click)="editor.reset()"></button>
+                }
+                @default {
+                  <button appListDelete class="post-row-action" matTooltip="投稿を削除"
+                    [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+                }
               }
             </div>
           </td>
