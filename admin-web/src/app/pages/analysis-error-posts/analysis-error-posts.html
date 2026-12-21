@@ -23,14 +23,14 @@
 <ng-template #table>
   <table aria-label="解析エラー投稿一覧">
     <colgroup>
-      <col class="post-time-column" />
       <col class="store-name-column" />
+      <col class="post-time-column" />
       <col />
     </colgroup>
     <thead>
       <tr>
-        <th scope="col">投稿時間</th>
         <th scope="col">店舗名</th>
+        <th scope="col">投稿時間</th>
         <th scope="col">投稿内容</th>
       </tr>
     </thead>
@@ -38,15 +38,15 @@
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
         <tr>
+          <td class="list-heading-cell">
+            <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
+            <span class="list-subtext">No.{{ post.internalNo }}</span>
+          </td>
           <td class="list-timestamp" data-label="投稿時間">
             <time [attr.datetime]="at">{{ at | date:'yy/MM/dd HH:mm:ss':'+0900' }}</time>
             @if (!post.postedAt) {
               <span class="list-subtext">投稿日時不明のため取得日時</span>
             }
-          </td>
-          <td class="list-heading-cell">
-            <a class="store-link" [routerLink]="['/stores', post.storeId, 'bbs-analysis']">{{ post.storeName }}</a>
-            <span class="list-subtext">No.{{ post.internalNo }}</span>
           </td>
           <td class="post-body" data-label="投稿内容">
             <div class="post-message">

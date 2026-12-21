@@ -101,19 +101,19 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(page.textContent).toContain('2026/12/21の関西の解析エラー投稿はありません。');
   });
 
-  it('lists the posts with posting time, store name, and title above the content for the selected region', async () => {
+  it('lists the posts with store name, posting time, and title above the content for the selected region', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, loader, respond, rows } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
 
     expect(Array.from(page.querySelectorAll('thead th'), th => th.textContent?.trim())).toEqual([
-      '投稿時間',
       '店舗名',
+      '投稿時間',
       '投稿内容',
     ]);
     expect(rows()).toEqual([
-      ['26/12/21 21:34:56', '新宿の店舗No.12', '今夜行きます22時ごろ 2人で'],
-      ['26/12/21 10:02:03投稿日時不明のため取得日時', '地区未設定の店舗No.3', '日時不明本文'],
+      ['新宿の店舗No.12', '26/12/21 21:34:56', '今夜行きます22時ごろ 2人で'],
+      ['地区未設定の店舗No.3', '26/12/21 10:02:03投稿日時不明のため取得日時', '日時不明本文'],
     ]);
     // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
     const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
@@ -134,7 +134,7 @@ describe('AnalysisErrorPostsComponent', () => {
 
     const [kansai] = await (await loader.getHarness(MatButtonToggleGroupHarness)).getToggles({ text: '関西' });
     await kansai.check();
-    expect(rows().map(row => row[1])).toEqual(['地区未設定の店舗No.3']);
+    expect(rows().map(row => row[0])).toEqual(['地区未設定の店舗No.3']);
     expect(page.querySelector('.list-count')?.textContent).toBe('1件');
   });
 
