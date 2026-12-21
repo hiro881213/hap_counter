@@ -131,6 +131,15 @@ describe('AnalysisErrorPostsComponent', () => {
       'post-title',
       'post-content',
     ]);
+    // 投稿内容の右端に削除アイコンを置く。押したときの処理はまだない。
+    expect(messages.map(message => message.lastElementChild?.getAttribute('aria-label'))).toEqual([
+      '新宿の店舗の投稿No.12を削除',
+      '地区未設定の店舗の投稿No.3を削除',
+    ]);
+    const deleteButton = messages[0].lastElementChild as HTMLButtonElement;
+    expect(deleteButton.matches('button[appListDelete].list-row-action')).toBe(true);
+    deleteButton.click();
+    expect(page.querySelector('tbody tr')).not.toBeNull();
     // 店舗名のセルは上下中央に置き、投稿者名は店舗名と同じ太字で目立たせる。
     const styles = (selector: string) => Array.from(page.querySelectorAll(selector), cell => getComputedStyle(cell));
     expect(styles('tbody .store-name').map(style => style.verticalAlign)).toEqual(['middle', 'middle']);

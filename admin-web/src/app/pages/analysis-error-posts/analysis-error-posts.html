@@ -55,6 +55,9 @@
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
               </div>
+              <!-- 削除の処理はまだないため、店舗BBS解析詳細と同じアイコンだけを置く。 -->
+              <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                [attr.aria-label]="post.storeName + 'の投稿No.' + post.internalNo + 'を削除'"></button>
             </div>
           </td>
         </tr>

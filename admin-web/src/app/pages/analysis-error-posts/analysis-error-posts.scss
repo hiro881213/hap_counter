@@ -1,5 +1,6 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
+@use '../../shared/admin-list/row-actions';
 
 :host {
   --list-table-min-width: 48rem;
@@ -87,7 +88,15 @@ td.store-name {
 }
 
 .post-text {
+  flex: 1;
   min-inline-size: 0;
+}
+
+// 店舗BBS解析詳細の投稿と同じく、行にホバーしたときに投稿内容の右端へ削除アイコンを出す。
+@include row-actions.buttons('tbody tr');
+
+.post-delete {
+  flex: none;
 }
 
 .post-title {

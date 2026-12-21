@@ -5,9 +5,11 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { currentPostDate } from '../../shared/post-date';
@@ -22,10 +24,12 @@ import { loadAnalysisErrorPosts } from './analysis-error-post';
   imports: [
     AdminListComponent,
     DatePipe,
+    ListDeleteButtonComponent,
     MatButtonModule,
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
+    MatTooltipModule,
     PostAvatarComponent,
     RegionToggleComponent,
     RouterLink,
