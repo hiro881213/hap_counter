@@ -119,8 +119,8 @@ describe('AnalysisErrorPostsComponent', () => {
       '投稿内容',
     ]);
     expect(rows()).toEqual([
-      ['新宿の店舗', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で'],
-      ['地区未設定の店舗', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文'],
+      ['新宿の店舗', '26/12/21 21:34:56たろう', '今夜行きます22時ごろ 2人で来店年月日 − 0 + − 0 + − 0 +'],
+      ['地区未設定の店舗', '26/12/21 10:02:03投稿日時不明のため取得日時はなこ', '日時不明本文来店年月日 − 0 + − 0 + − 0 +'],
     ]);
     // 投稿者タイプのアイコンをタイトルと本文の左に置き、タイトルの下に本文を表示する。
     const messages = Array.from(page.querySelectorAll('tbody .post-body > .post-message'));
@@ -155,6 +155,97 @@ describe('AnalysisErrorPostsComponent', () => {
     await kansai.check();
     expect(rows().map(row => row[0])).toEqual(['地区未設定の店舗']);
     expect(page.querySelector('.list-count')?.textContent).toBe('1件');
+  });
+
+  it('places the visit date and male, female and unknown counts with plus and minus buttons on each row', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, loader, respond } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
+    // 投稿内容の右、削除アイコンの左に置く。
+    const message = firstRow.querySelector('.post-message')!;
+    const classes = ['post-avatar', 'post-text', 'visit-controls', 'post-row-action'];
+    expect(
+      Array.from(message.children, child => classes.find(name => child.classList.contains(name))),
+    ).toEqual(classes);
+    const groups = Array.from(firstRow.querySelectorAll('app-visit-counts [role="group"]'));
+    expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['男性', '女性', '不明']);
+    const count = (label: string) =>
+      firstRow.querySelector(`output[aria-label="${label}の人数"]`)?.textContent?.trim();
+    const button = (label: string) => firstRow.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+    expect(button('男性を1人減らす').disabled).toBe(true);
+
+    button('男性を1人増やす').click();
+    button('男性を1人増やす').click();
+    button('女性を1人増やす').click();
+    button('不明を1人増やす').click();
+    fixture.detectChanges();
+    button('不明を1人減らす').click();
+    fixture.detectChanges();
+    expect([count('男性'), count('女性'), count('不明')]).toEqual(['2', '1', '0']);
+    // 他の行の人数は変わらない。
+    const secondRow = page.querySelectorAll('tbody tr')[1];
+    expect(Array.from(secondRow.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+
+    const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
+    expect(await visitDate.getValue()).toBe('');
+
+    // 削除設定した投稿は入力できない。
+    firstRow.querySelector<HTMLButtonElement>('.post-row-action')!.click();
+    fixture.detectChanges();
+    expect(await visitDate.isDisabled()).toBe(true);
+    expect(firstRow.querySelector('app-visit-counts')?.hasAttribute('inert')).toBe(true);
+  });
+
+  it('shows the editing icon and an undo button once a visit date and any count are entered', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, loader, respond } = mount();
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const [firstRow, secondRow] = Array.from(page.querySelectorAll<HTMLElement>('tbody tr'));
+    const statuses = () =>
+      Array.from(page.querySelectorAll('tbody .post-action-status'), icon => [
+        icon.getAttribute('data-action'),
+        icon.getAttribute('aria-label'),
+      ]);
+    const click = (row: HTMLElement, label: string) => {
+      row.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+      fixture.detectChanges();
+    };
+    const [firstDate, secondDate] = await loader.getAllHarnesses(
+      MatDatepickerInputHarness.with({ selector: '.visit-date input' }),
+    );
+
+    // 人数だけ、来店年月日だけでは編集中にしない。
+    click(firstRow, '女性を1人増やす');
+    await secondDate.setValue('2026/12/20');
+    expect(statuses()).toEqual([
+      ['NONE', '未設定'],
+      ['NONE', '未設定'],
+    ]);
+
+    // 来店年月日といずれかの人数がそろうと編集中にする。
+    await firstDate.setValue('2026/12/20');
+    click(secondRow, '不明を1人増やす');
+    expect(statuses()).toEqual([
+      ['EDIT', '編集中'],
+      ['EDIT', '編集中'],
+    ]);
+    // 削除と同じく、編集中の投稿は削除アイコンを取り消しボタンに切り替える。
+    const rowActions = () =>
+      Array.from(page.querySelectorAll('tbody .post-row-action'), button => button.getAttribute('aria-label'));
+    expect(rowActions()).toEqual(['新宿の店舗の投稿No.12の編集を取り消す', '地区未設定の店舗の投稿No.3の編集を取り消す']);
+
+    // 人数を0に戻すと未設定に戻る。
+    click(firstRow, '女性を1人減らす');
+    expect(statuses()[0]).toEqual(['NONE', '未設定']);
+    expect(rowActions()[0]).toBe('新宿の店舗の投稿No.12を削除');
+
+    // 取り消すと来店年月日と人数を入力前に戻し、削除できるようにする。
+    click(secondRow, '地区未設定の店舗の投稿No.3の編集を取り消す');
+    expect(statuses()[1]).toEqual(['NONE', '未設定']);
+    expect(await secondDate.getValue()).toBe('');
+    expect(Array.from(secondRow.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+    expect(rowActions()[1]).toBe('地区未設定の店舗の投稿No.3を削除');
   });
 
   it('marks a post as deleted with a strikethrough and gray background, and switches to an undo button', async () => {
@@ -259,6 +350,85 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(rows().map(row => row[0])).toEqual(['新宿の店舗']);
     expect(page.querySelectorAll('tbody tr.post-deleted')).toHaveLength(0);
     expect(await save.isDisabled()).toBe(true);
+  });
+
+  /** 1行目を2026/12/20に来店した男性2人・不明1人の編集中にする。 */
+  async function editFirstRow({ page, fixture, loader }: ReturnType<typeof mount>) {
+    const firstRow = page.querySelector<HTMLElement>('tbody tr')!;
+    for (const label of ['男性を1人増やす', '男性を1人増やす', '不明を1人増やす']) {
+      firstRow.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+    }
+    fixture.detectChanges();
+    const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
+    await visitDate.setValue('2026/12/20');
+  }
+  const editedVisit = { visitDate: '2026-12-20', maleCount: 2, femaleCount: 0, unknownGenderCount: 1 };
+
+  it('registers the visits of editing posts without confirmation when no post is marked for deletion', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const mounted = mount();
+    const { http, loader, respond } = mounted;
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const toasts = spyOnToasts();
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open');
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    expect(await save.isDisabled()).toBe(true);
+
+    await editFirstRow(mounted);
+    expect(await save.isDisabled()).toBe(false);
+
+    await save.click();
+    expect(open).not.toHaveBeenCalled();
+    const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
+    expect(put.request.body).toEqual(editedVisit);
+    put.flush(null);
+    expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
+    // 登録した投稿は手動解析になり、解析エラー投稿一覧から外れる。
+    respond('2026-12-21', [unknownRegionPost]);
+    expect(await save.isDisabled()).toBe(true);
+  });
+
+  it('registers editing posts and deletes marked posts at once after confirmation', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const mounted = mount();
+    const { page, fixture, http, loader, respond } = mounted;
+    respond('2026-12-21', [kantoPost, unknownRegionPost]);
+    const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
+      afterClosed: () => of(true),
+    } as unknown as ReturnType<MatDialog['open']>);
+    await editFirstRow(mounted);
+    page.querySelectorAll<HTMLButtonElement>('tbody .post-row-action')[1].click();
+    fixture.detectChanges();
+
+    const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
+    await save.click();
+    expect(open.mock.calls[0][1]?.data).toEqual({
+      title: '投稿を一括削除',
+      name: '削除設定した1件の投稿',
+      description:
+        '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。編集中の1件の投稿は、来店情報を登録します。',
+    });
+    http
+      .expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` })
+      .flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` }).flush(null);
+    fixture.detectChanges();
+    // 失敗した投稿があれば、入力と印を残してやり直せるようにする。
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain('保存できなかった投稿があります。もう一度お試しください。');
+    expect(Array.from(page.querySelectorAll('tbody .post-action-status'), icon => icon.getAttribute('data-action'))).toEqual([
+      'EDIT',
+      'DELETE',
+    ]);
+
+    await save.click();
+    const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
+    expect(put.request.body).toEqual(editedVisit);
+    put.flush(null);
+    http
+      .expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` })
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    respond('2026-12-21', []);
+    expect(page.querySelectorAll('tbody tr')).toHaveLength(0);
   });
 
   it('deletes marked posts that are hidden by switching the region and shows a toast', async () => {

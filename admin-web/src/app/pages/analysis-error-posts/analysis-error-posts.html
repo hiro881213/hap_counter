@@ -16,7 +16,7 @@
   </mat-form-field>
   <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="list.busy()"
     (click)="list.reload()">表示</button>
-  <!-- 削除の印を付けた投稿があるときだけ押せる。 -->
+  <!-- 編集中または削除設定した投稿があるときだけ押せる。 -->
   <button mat-flat-button listAction type="button" class="list-action-button" [disabled]="!canSave()"
     (click)="saveAll()">一括保存</button>
 </app-admin-list>
@@ -39,8 +39,10 @@
       @for (post of regionPosts(); track post.id) {
         @let at = post.postedAt ?? post.createdAt;
         @let deleted = deletedIds().has(post.id);
-        @let action = deleted ? 'DELETE' : 'NONE';
         @let postName = post.storeName + 'の投稿No.' + post.internalNo;
+        @let editor = editors().get(post.id)!;
+        <!-- 来店年月日といずれかの人数を入力した投稿を編集中とする。 -->
+        @let action = deleted ? 'DELETE' : editor.filled() ? 'EDIT' : 'NONE';
         <tr [class.post-deleted]="deleted">
           <td class="list-heading-cell store-name">
             <!-- 投稿に設定した操作を、店舗名の左にアイコンで示す。 -->
@@ -62,13 +64,32 @@
                 <div class="post-title">{{ post.title }}</div>
                 <div class="post-content">{{ post.content }}</div>
               </div>
-              <!-- 押した投稿に削除の印を付け、取り消しボタンに切り替える。 -->
-              @if (deleted) {
-                <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
-                  [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
-              } @else {
-                <button appListDelete class="post-row-action" matTooltip="投稿を削除"
-                  [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+              <!-- 投稿内容リストの編集と同じく、来店年月日と男性・女性・不明の人数を入力する。 -->
+              <div class="visit-controls">
+                <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
+                  <mat-label>来店年月日</mat-label>
+                  <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="deleted"
+                    [attr.aria-label]="postName + 'の来店年月日'"
+                    (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
+                  <mat-datepicker-toggle matIconSuffix [for]="visitPicker" [disabled]="deleted" aria-label="来店年月日を選択" />
+                  <mat-datepicker #visitPicker />
+                </mat-form-field>
+                <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
+              </div>
+              <!-- 削除設定・編集中の投稿は、削除アイコンを操作の取り消しボタンに切り替える。 -->
+              @switch (action) {
+                @case ('DELETE') {
+                  <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                    [attr.aria-label]="postName + 'の削除を取り消す'" (click)="toggleDeleted(post.id)"></button>
+                }
+                @case ('EDIT') {
+                  <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
+                    [attr.aria-label]="postName + 'の編集を取り消す'" (click)="editor.reset()"></button>
+                }
+                @default {
+                  <button appListDelete class="post-row-action" matTooltip="投稿を削除"
+                    [attr.aria-label]="postName + 'を削除'" (click)="toggleDeleted(post.id)"></button>
+                }
               }
             </div>
           </td>

@@ -18,11 +18,19 @@ import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { PostAvatarComponent } from '../store-list/post-avatar';
-import { happingBarsUrl } from '../store-list/store-record';
+import { VisitCountsComponent } from '../store-list/visit-counts';
+import { VisitEditor } from '../store-list/visit-editor';
+import { bbsPostUrl, type BbsVisit } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
-import { loadAnalysisErrorPosts } from './analysis-error-post';
+import { type AnalysisErrorPost, loadAnalysisErrorPosts } from './analysis-error-post';
 import { PostActionStatusComponent, postActionLabels } from './post-action-status';
+
+/** 一括保存で来店情報を登録する投稿と、登録する来店情報。 */
+interface Registration {
+  readonly post: AnalysisErrorPost;
+  readonly visit: BbsVisit;
+}
 
 @Component({
   selector: 'app-analysis-error-posts',
@@ -40,6 +48,7 @@ import { PostActionStatusComponent, postActionLabels } from './post-action-statu
     PostAvatarComponent,
     RegionToggleComponent,
     RouterLink,
+    VisitCountsComponent,
   ],
   templateUrl: './analysis-error-posts.html',
   styleUrl: './analysis-error-posts.scss',
@@ -80,6 +89,10 @@ export class AnalysisErrorPostsComponent {
     const locations = this.storeLocations();
     return posts && posts.filter(post => isInRegion(locations, post.storeLocationId, this.region()));
   });
+  /** 投稿ごとの来店年月日と人数の入力。一覧を取得し直すと初期状態に戻す。 */
+  protected readonly editors = computed(
+    () => new Map((this.list.records() ?? []).map(post => [post.id, new VisitEditor()])),
+  );
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionPosts };
   protected readonly emptyMessage = computed(
     () => `${this.shownDate().toLocaleDateString('ja-JP')}の${this.region()}の解析エラー投稿はありません。`,
@@ -90,35 +103,69 @@ export class AnalysisErrorPostsComponent {
     const ids = this.deletedIds();
     return (this.list.records() ?? []).filter(post => ids.has(post.id));
   });
-  protected readonly canSave = computed(() => this.postsToDelete().length > 0 && !this.list.busy());
+  /** 一括保存で来店情報を登録する投稿。削除設定した投稿は削除を優先して登録しない。 */
+  private readonly postsToRegister = computed(() => {
+    const ids = this.deletedIds();
+    const editors = this.editors();
+    return (this.list.records() ?? []).flatMap(post => {
+      const editor = editors.get(post.id);
+      const visit = editor?.filled() && !ids.has(post.id) ? editor.value() : null;
+      return visit ? [{ post, visit } satisfies Registration] : [];
+    });
+  });
+  protected readonly canSave = computed(
+    () => this.postsToDelete().length + this.postsToRegister().length > 0 && !this.list.busy(),
+  );
 
-  /** 削除の印を付けた投稿を、店舗BBS解析詳細と同じAPIでまとめて削除し、一覧を取得し直す。 */
+  /**
+   * 編集中の投稿は投稿内容リストと同じAPIで来店情報を登録し、削除設定した投稿は店舗BBS解析詳細と同じAPIで削除する。
+   * 削除する投稿があるときだけ確認し、すべて終わったら一覧を取得し直す。
+   */
   protected saveAll(): void {
-    const posts = this.postsToDelete();
     if (!this.canSave()) return;
+    const deletions = this.postsToDelete();
+    const registrations = this.postsToRegister();
+    if (!deletions.length) {
+      this.save(deletions, registrations);
+      return;
+    }
 
     confirmDelete(this.dialog, {
       title: '投稿を一括削除',
-      name: `削除設定した${posts.length}件の投稿`,
-      description: '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
+      name: `削除設定した${deletions.length}件の投稿`,
+      description: [
+        '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
+        registrations.length ? `編集中の${registrations.length}件の投稿は、来店情報を登録します。` : '',
+      ].join(''),
     }).subscribe(confirmed => {
-      if (!confirmed) return;
-
-      // 1件失敗しても残りは削除する。やり直したときに削除済みの投稿で失敗しないよう、404は削除できたものとして扱う。
-      const request = forkJoin(
-        posts.map(post =>
-          this.http.delete<void>(`${happingBarsUrl}/${post.storeId}/posts/${post.id}`).pipe(
-            map(() => true),
-            catchError((error: HttpErrorResponse) => of(error.status === 404)),
-          ),
-        ),
-      ).pipe(
-        tap(deleted => {
-          if (!deleted.every(Boolean)) throw new Error('Some posts could not be deleted');
-        }),
-      );
-      this.list.update(request, '削除', () => '削除できなかった投稿があります。もう一度お試しください。');
+      if (confirmed) this.save(deletions, registrations);
     });
+  }
+
+  private save(deletions: readonly AnalysisErrorPost[], registrations: readonly Registration[]): void {
+    // 1件失敗しても残りは処理する。やり直したときに削除済みの投稿で失敗しないよう、削除の404は削除できたものとして扱う。
+    const request = forkJoin([
+      ...registrations.map(({ post, visit }) =>
+        this.http.put<void>(`${bbsPostUrl(post.storeId, post.id)}/visits`, visit).pipe(
+          map(() => true),
+          catchError(() => of(false)),
+        ),
+      ),
+      ...deletions.map(post =>
+        this.http.delete<void>(bbsPostUrl(post.storeId, post.id)).pipe(
+          map(() => true),
+          catchError((error: HttpErrorResponse) => of(error.status === 404)),
+        ),
+      ),
+    ]).pipe(
+      tap(done => {
+        if (!done.every(Boolean)) throw new Error('Some posts could not be saved');
+      }),
+    );
+    const [action, message] = registrations.length
+      ? (['保存', '保存できなかった投稿があります。'] as const)
+      : (['削除', '削除できなかった投稿があります。'] as const);
+    this.list.update(request, action, () => `${message}もう一度お試しください。`);
   }
 
   /** 削除設定と取り消しを切り替える。 */

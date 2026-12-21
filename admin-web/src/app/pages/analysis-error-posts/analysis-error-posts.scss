@@ -2,7 +2,7 @@
 @use '../../shared/admin-list/admin-table';
 
 :host {
-  --list-table-min-width: 48rem;
+  --list-table-min-width: 76rem;
 
   // 店舗一覧と同じく画面の高さに収め、残りの高さを一覧に渡す。
   display: flex;
@@ -96,6 +96,31 @@ td.store-name {
   min-inline-size: 0;
 }
 
+// 投稿内容の右側に、来店年月日と人数の入力を横に並べる。
+.visit-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.visit-date {
+  @include admin-page.date-field;
+
+  inline-size: 10.5rem;
+}
+
+app-visit-counts {
+  // 性別アイコンの顔を、投稿内容の左に置く投稿者アイコン（2.5rem）の顔と同じ大きさにする。
+  --visit-icon-size: 2.125rem;
+
+  inline-size: 23.5rem;
+
+  &.disabled {
+    opacity: 0.5;
+  }
+}
+
 // 行にホバーしたときに、投稿内容の右端へ削除アイコンを出す。
 .post-row-action {
   flex: none;
@@ -119,7 +144,7 @@ tr.post-deleted {
   }
 }
 
-// 削除を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+// 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
 .post-row-action[appListUndo] {
   opacity: 1;
   pointer-events: auto;
