@@ -51,7 +51,7 @@ export class StoreVisitorSummaryComponent {
     );
   });
 
-  /** 店舗一覧と同じ店舗を同じ順に並べ、日付ごとの人数とその平均を付ける。来店情報がない日は0人として平均に含める。 */
+  /** 店舗一覧と同じ店舗を同じ順に並べ、日付ごとの人数とその平均を付ける。集計がない日は0人として平均に含める。 */
   protected readonly rows = computed(() => {
     const stores = this.list.records();
     if (!stores) return null;

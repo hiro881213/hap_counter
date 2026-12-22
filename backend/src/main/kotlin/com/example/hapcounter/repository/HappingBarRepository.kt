@@ -132,28 +132,28 @@ internal class HappingBarRepository {
         BbsPosts.internalNo to SortOrder.DESC,
     )
 
-    /** 対象の来店情報がなければ null を返す。 */
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? =
-        visitSummaries((BbsVisits.visitDate eq date) and (BbsPosts.storeId eq id)).singleOrNull()?.visit
-
-    /** 全店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計する。 */
-    fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> =
-        visitSummaries((BbsVisits.visitDate greaterEq from) and (BbsVisits.visitDate lessEq to))
-
-    /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
-    private fun visitSummaries(condition: Op<Boolean>): List<StoreVisitSummary> = with(BbsVisits) {
+    /** 店舗の来店人数を、投稿の来店情報から合計する。対象の来店情報がなければ null を返す。 */
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(BbsVisits) {
         val male = maleCount.sum()
         val female = femaleCount.sum()
         val unknown = unknownGenderCount.sum()
         join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
-            .select(BbsPosts.storeId, visitDate, male, female, unknown)
-            .where { condition }
-            .groupBy(BbsPosts.storeId, visitDate)
-            .orderBy(visitDate to SortOrder.ASC, BbsPosts.storeId to SortOrder.ASC)
+            .select(visitDate, male, female, unknown)
+            .where { (visitDate eq date) and (BbsPosts.storeId eq id) }
+            .groupBy(visitDate)
+            .singleOrNull()
+            ?.let { BbsVisit(it[visitDate], it[male] ?: 0, it[female] ?: 0, it[unknown] ?: 0) }
+    }
+
+    /** 来店者集計テーブルに保存された全店舗の来店人数を、開始日から終了日まで返す。集計がない店舗と日付は含めない。 */
+    fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> = with(StoreVisitorSummaries) {
+        select(storeId, visitDate, maleCount, femaleCount, unknownGenderCount)
+            .where { (visitDate greaterEq from) and (visitDate lessEq to) }
+            .orderBy(visitDate to SortOrder.ASC, storeId to SortOrder.ASC)
             .map {
                 StoreVisitSummary(
-                    it[BbsPosts.storeId],
-                    BbsVisit(it[visitDate], it[male] ?: 0, it[female] ?: 0, it[unknown] ?: 0),
+                    it[storeId],
+                    BbsVisit(it[visitDate], it[maleCount], it[femaleCount], it[unknownGenderCount]),
                 )
             }
     }

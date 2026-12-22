@@ -261,7 +261,32 @@ class AdminApiTest {
         mvc.perform(get("$stores/$id/visit-summary?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/visit-summary?date=2026-12-05")).andExpect(status().isNotFound)
 
-        // 全店舗の集計は、店舗と来店日ごとに合計し、開始日と終了日の両方を含める。
+    }
+
+    @Test
+    fun `store visit summaries return the rows saved in the visitor summary table within the date range`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
+                    VALUES ('$id', '2026-12-05', 4, 2, 4), ('$id', '2026-12-06', 9, 9, 9), ('$other', '2026-12-05', 7, 7, 7)
+                """.trimIndent())
+                // 投稿の来店情報は、集計テーブルに保存されるまで含めない。
+                val post = UUID.randomUUID()
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                    VALUES ('$post', '$other', 1, '投稿者', '', '')
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count)
+                    VALUES ('$post', '2026-12-05', 1), ('$post', '2026-12-07', 1)
+                """.trimIndent())
+            }
+        }
+
+        // 開始日と終了日の両方を含める。
         fun summaries(from: String, to: String): Set<List<Any>> {
             val json = JsonPath.parse(
                 mvc.perform(get("/api/admin/visit-summaries?from=$from&to=$to"))

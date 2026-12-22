@@ -150,7 +150,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Totals the saved visitor counts of all stores by visit date */
+        /** Lists the aggregated visitor counts of all stores by visit date */
         get: operations["listStoreVisitSummaries"];
         put?: never;
         post?: never;
@@ -816,9 +816,9 @@ export interface operations {
     listStoreVisitSummaries: {
         parameters: {
             query: {
-                /** @description First visit date to total */
+                /** @description First visit date to list */
                 from: string;
-                /** @description Last visit date to total (inclusive) */
+                /** @description Last visit date to list (inclusive) */
                 to: string;
             };
             header?: never;
@@ -827,7 +827,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Totals by store and visit date. Stores and dates without visits are omitted. */
+            /** @description Aggregated counts by store and visit date. Stores and dates that have not been aggregated are omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;

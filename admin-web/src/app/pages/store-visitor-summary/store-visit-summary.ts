@@ -23,7 +23,7 @@ export function weekday(date: string): string {
   return '日月火水木金土'[new Date(date).getUTCDay()];
 }
 
-/** 全店舗の来店人数を、店舗と来店日ごとに合計して取得する。来店情報がない店舗と日付は含まれない。 */
+/** 来店者集計テーブルに保存された全店舗の来店人数を取得する。集計がない店舗と日付は含まれない。 */
 export function loadVisitSummaries(http: HttpClient, dates: readonly string[]) {
   return http.get<readonly StoreVisitSummary[]>(visitSummariesUrl, {
     params: { from: dates[0], to: dates[dates.length - 1] },
