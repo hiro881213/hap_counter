@@ -67,7 +67,7 @@ function readResponse(json: string): EveResponse {
 /**
  * 投稿と同じ並びで投稿Noを返す。投稿Noは投稿日時のミリ秒とし、前の投稿No以下になる投稿（同じ時刻の投稿など）は、
  * id の昇順に前の投稿No+1にずらす。投稿日時の多くは秒単位で同じ秒の投稿もあるため、ずらさないと1件にまとまってしまう。
- * 番号が変わらないよう、管理人の投稿や除外投稿者の投稿も含めた全投稿で振る。
+ * 番号が変わらないよう、管理人の投稿や転載、除外投稿者の投稿も含めた全投稿で振る。
  */
 export function eveInternalNos(posts: readonly Record<string, unknown>[]): string[] {
   const timed = posts.map(({ id, createdAt }, index) => {
@@ -85,14 +85,20 @@ export function eveInternalNos(posts: readonly Record<string, unknown>[]): strin
 }
 
 /**
+ * EVE の掲示板には ROMANTIC の掲示板の投稿が自動で転載され（source は「Romantic BBS」）、両店で二重に数えてしまう。
+ * EVE に直接書かれた投稿の source は「local」で、それ以外の掲示板からの投稿を転載とみなす。
+ */
+const isReposted = (source: unknown) => typeof source === 'string' && source !== 'local';
+
+/**
  * 営業日の投稿を、取得日付または登録済みの最大の投稿Noで絞り込む。
- * 管理人の投稿（店舗のお知らせ）と、投稿に付く管理人の返信は、除外投稿者名の設定にかかわらず対象外とする。
+ * 管理人の投稿（店舗のお知らせ）と投稿に付く管理人の返信、ほかの掲示板からの転載は、除外投稿者名の設定にかかわらず対象外とする。
  */
 export function parseEve(json: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
   const { posts } = readResponse(json);
   const internalNos = eveInternalNos(posts);
   return posts.flatMap((raw, index) => {
-    if (raw.isAdmin === true) return [];
+    if (raw.isAdmin === true || isReposted(raw.source)) return [];
     const post = parseVisitPost(
       { name: raw.nickname, gender: raw.gender, comment: raw.comment, timestamp: raw.createdAt },
       excludedAuthors,
