@@ -1,4 +1,5 @@
 @use '../../shared/admin-list/admin-table';
+@use '../../shared/admin-page';
 @use '../store-list/visit-groups';
 
 // 狭い画面では列を縮めず、一覧の中を横にスクロールさせる。
@@ -11,6 +12,14 @@
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
+}
+
+.list-action-button {
+  @include admin-page.action-button;
+}
+
+.list-action-label {
+  @include admin-page.action-label;
 }
 
 table {

@@ -49,6 +49,17 @@ $content-max-width: calc(var(--list-table-width, 60.5rem) + 2px);
   white-space: nowrap;
 }
 
+// ボタンの中で、アイコンを文字の中心にそろえる。
+@mixin action-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  svg {
+    flex: none;
+  }
+}
+
 // 押すとカレンダーを開く日付の入力欄。高さをボタンとそろえる。
 @mixin date-field {
   @include mat.form-field-overrides((

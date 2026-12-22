@@ -93,7 +93,14 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 
-  it('navigates to the analysis error post list from the menu and omits it while open', async () => {
+  it.each([
+    ['解析エラー投稿一覧', '/analysis-error-posts', ['/api/admin/analysis-error-posts', '/api/admin/locations']],
+    [
+      '店舗別人数集計',
+      '/store-visitor-summary',
+      ['/api/admin/happing-bars', '/api/admin/locations', '/api/admin/visit-summaries'],
+    ],
+  ])('navigates to %s from the menu and omits it while open', async (title, url, requests) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
 
@@ -102,17 +109,16 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await menu.open();
-    await menu.clickItem({ text: /解析エラー投稿一覧/ });
+    await menu.clickItem({ text: title });
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne(request => request.url === '/api/admin/analysis-error-posts').flush([]);
-    http.expectOne('/api/admin/locations').flush([]);
+    for (const requestUrl of requests) http.expectOne(request => request.url === requestUrl).flush([]);
     fixture.detectChanges();
 
-    expect(router.url).toBe('/analysis-error-posts');
-    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('解析エラー投稿一覧');
+    expect(router.url).toBe(url);
+    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe(title);
     await menu.open();
-    expect(await menu.getItems({ text: /解析エラー投稿一覧/ })).toHaveLength(0);
-    expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
+    expect(await menu.getItems({ text: title })).toHaveLength(0);
+    expect(await menu.getItems({ text: '管理ホーム' })).toHaveLength(1);
   });
 
   it('opens the store visitor summary from the home card', async () => {

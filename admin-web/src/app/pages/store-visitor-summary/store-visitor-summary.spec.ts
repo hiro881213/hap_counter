@@ -6,6 +6,7 @@ import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/tes
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
+import { spyOnToasts } from '../../testing/toast';
 import { visitGroups } from '../store-list/post-avatars';
 import { happingBarsUrl } from '../store-list/store-record';
 import { storeRegionStorageKey } from '../store-list/store-region';
@@ -89,6 +90,74 @@ describe('StoreVisitorSummaryComponent', () => {
     const reopened = mount();
     reopened.respond([]);
     expect(await reopened.checked()).toEqual(['関東']);
+  });
+
+  describe('一括集計', () => {
+    function mountWithButton() {
+      const view = mount();
+      const button = view.page.querySelector<HTMLButtonElement>('.list-actions button')!;
+      const dialog = () => document.querySelector('[role="dialog"][aria-labelledby="bbs-analysis-progress-label"]');
+      const step = () => dialog()?.querySelector('app-analysis-step')?.textContent?.trim();
+      const run = () => {
+        button.click();
+        view.fixture.detectChanges();
+        return view.http.expectOne(request => request.method === 'POST' && request.url === visitSummariesUrl);
+      };
+      return { ...view, button, dialog, step, run };
+    }
+
+    it('前日までの7日間を1回でまとめて集計し、進行をダイアログに表示してから一覧を取得し直す', async () => {
+      localStorage.setItem(storeRegionStorageKey, '関東');
+      const toasts = spyOnToasts();
+      const { fixture, http, respond, rows, button, dialog, step, run } = mountWithButton();
+      expect(button.textContent?.trim()).toBe('一括集計');
+      expect(button.disabled).toBe(true);
+      respond([kantoStore]);
+      expect(button.disabled).toBe(false);
+
+      const request = run();
+      expect(request.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
+      expect(button.disabled).toBe(true);
+      expect(dialog()?.querySelector('#bbs-analysis-progress-label')?.textContent).toBe('一括集計');
+      expect(step()).toBe('来店者集計中');
+
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(toasts()).toEqual([['一括集計に成功しました', 'success-toast']]);
+      http.expectOne(happingBarsUrl).flush([kantoStore]);
+      http.expectOne(locationsUrl).flush([region, prefecture, district]);
+      http
+        .expectOne(item => item.method === 'GET' && item.url === visitSummariesUrl)
+        .flush([summary('store-kanto', '2026-12-21', [7, 7, 0])]);
+      fixture.detectChanges();
+      expect(rows()[1].at(-2)).toBe(cell(14, 7, 7, 0));
+      expect(button.disabled).toBe(false);
+      await expect.poll(dialog, { timeout: 3000 }).toBeNull();
+    });
+
+    it.each([
+      ['2026-12-23T04:59:59+09:00', 'from=2026-12-15&to=2026-12-21'],
+      ['2026-12-23T05:00:00+09:00', 'from=2026-12-16&to=2026-12-22'],
+    ])('画面を開いたままでも、押した時点の前日までを集計する（%s）', (now, params) => {
+      const { respond, run } = mountWithButton();
+      respond([]);
+      vi.setSystemTime(new Date(now));
+      expect(run().request.params.toString()).toBe(params);
+    });
+
+    it('集計に失敗したときは、表示中の一覧を残して知らせる', async () => {
+      localStorage.setItem(storeRegionStorageKey, '関東');
+      const toasts = spyOnToasts();
+      const { fixture, respond, storeNames, button, dialog, run } = mountWithButton();
+      respond([kantoStore]);
+
+      run().flush(null, { status: 500, statusText: 'Internal Server Error' });
+      fixture.detectChanges();
+      expect(toasts()).toEqual([['一括集計に失敗しました', 'error-toast']]);
+      expect(storeNames()).toEqual(['新宿の店舗']);
+      expect(button.disabled).toBe(false);
+      await expect.poll(dialog, { timeout: 3000 }).toBeNull();
+    });
   });
 
   it('1列目に店舗名、2列目以降に前日までの7日間の日付と曜日、合計・男性・女性・不明の人数を並べ、最後の列に7日間の平均を表示する', () => {

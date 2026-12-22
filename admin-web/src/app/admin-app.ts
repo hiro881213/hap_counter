@@ -29,4 +29,5 @@ export class AdminAppComponent {
   protected readonly storesActive = isActive('/stores', this.router, matchPage);
   protected readonly locationsActive = isActive('/locations', this.router, matchPage);
   protected readonly analysisErrorPostsActive = isActive('/analysis-error-posts', this.router, matchPage);
+  protected readonly storeVisitorSummaryActive = isActive('/store-visitor-summary', this.router, matchPage);
 }

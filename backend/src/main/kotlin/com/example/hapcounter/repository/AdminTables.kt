@@ -70,6 +70,14 @@ internal object BbsPosts : Table("single_bbs_info") {
     val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
 }
 
+internal object StoreVisitorSummaries : Table("store_visitor_summary") {
+    val storeId = javaUUID("bar_id")
+    val visitDate = date("visit_date")
+    val maleCount = integer("male_count")
+    val femaleCount = integer("female_count")
+    val unknownGenderCount = integer("unknown_gender_count")
+}
+
 internal object BbsVisits : Table("bbs_visit_info") {
     val postId = javaUUID("bbs_id")
     val visitDate = date("visit_date")

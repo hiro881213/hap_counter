@@ -150,10 +150,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Totals the saved visitor counts of all stores by visit date */
+        /** Lists the aggregated visitor counts of all stores by visit date */
         get: operations["listStoreVisitSummaries"];
         put?: never;
-        post?: never;
+        /** Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range */
+        post: operations["aggregateStoreVisits"];
         delete?: never;
         options?: never;
         head?: never;
@@ -816,9 +817,9 @@ export interface operations {
     listStoreVisitSummaries: {
         parameters: {
             query: {
-                /** @description First visit date to total */
+                /** @description First visit date to list */
                 from: string;
-                /** @description Last visit date to total (inclusive) */
+                /** @description Last visit date to list (inclusive) */
                 to: string;
             };
             header?: never;
@@ -827,7 +828,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Totals by store and visit date. Stores and dates without visits are omitted. */
+            /** @description Aggregated counts by store and visit date. Stores and dates that have not been aggregated are omitted. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -835,6 +836,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreVisitSummaryInfo"][];
                 };
+            };
+        };
+    };
+    aggregateStoreVisits: {
+        parameters: {
+            query: {
+                /** @description First visit date to aggregate */
+                from: string;
+                /** @description Last visit date to aggregate (inclusive) */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aggregates saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid visit date */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
