@@ -5,6 +5,12 @@
 :host {
   --list-table-width: 70rem;
   --list-table-min-width: 68rem;
+
+  // 画面の高さに収め、残りの高さを一覧に渡す。
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
 }
 
 table {
@@ -89,6 +95,11 @@ dd {
 
 thead .summary-store {
   z-index: 2;
+}
+
+// 店舗名は横だけに固定し、縦にスクロールしたときは行と一緒に動かす。
+tbody .summary-store {
+  inset-block-start: auto;
 }
 
 tbody tr {

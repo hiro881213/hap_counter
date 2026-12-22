@@ -35,6 +35,7 @@ export const adminRoutes: Routes = [
     path: 'store-visitor-summary',
     loadComponent: () =>
       import('./pages/store-visitor-summary/store-visitor-summary').then(m => m.StoreVisitorSummaryComponent),
+    data: { fitViewport: true },
     title: '店舗別人数集計 | hap_counter 管理',
   },
 ];

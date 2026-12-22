@@ -132,6 +132,9 @@ describe('AdminAppComponent', () => {
     http.expectOne('/api/admin/locations').flush([]);
     http.expectOne(request => request.url === '/api/admin/visit-summaries').flush([]);
     expect(page.querySelector('main h1')?.textContent).toBe('店舗別人数集計');
+    // 日付の見出しを残せるよう、画面の高さに収めて一覧だけをスクロールさせる。
+    expect(page.classList).toContain('fit-viewport');
+    expect(page.querySelector('app-admin-list')?.classList).toContain('scroll-body');
   });
 
   it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {
