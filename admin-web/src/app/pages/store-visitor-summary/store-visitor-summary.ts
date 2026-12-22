@@ -5,9 +5,9 @@ import { forkJoin, map, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
-import { loadStoreLocations, sortStores, type StoreLocations } from '../store-list/store-locations';
+import { loadStoreLocations, storesInRegion, type StoreLocations } from '../store-list/store-locations';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
-import { isInRegion, loadStoreRegion } from '../store-list/store-region';
+import { loadStoreRegion } from '../store-list/store-region';
 import { loadVisitSummaries, summaryDates } from './store-visit-summary';
 
 @Component({
@@ -46,27 +46,16 @@ export class StoreVisitorSummaryComponent {
     );
   });
 
-  // 店舗一覧と同じ店舗を、同じ順に並べる。
-  protected readonly regionStores = computed(() => {
+  /** 店舗一覧と同じ店舗を同じ順に並べ、日付ごとの人数とその平均を付ける。来店情報がない日は0人として平均に含める。 */
+  protected readonly rows = computed(() => {
     const stores = this.list.records();
-    const locations = this.storeLocations();
-    return (
-      stores &&
-      sortStores(
-        stores.filter(store => isInRegion(locations, store.locationId, this.region())),
-        locations,
-      )
-    );
-  });
-  protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionStores };
-
-  protected total(storeId: string, date: string): number {
-    return this.totals().get(storeId)?.get(date) ?? 0;
-  }
-
-  /** 表示中の全日付の平均。来店情報がない日も0人として数える。 */
-  protected average(storeId: string): number {
+    if (!stores) return null;
     const dates = this.dates();
-    return dates.reduce((sum, date) => sum + this.total(storeId, date), 0) / dates.length;
-  }
+    return storesInRegion(stores, this.storeLocations(), this.region()).map(({ id, name }) => {
+      const totals = this.totals().get(id);
+      const counts = dates.map(date => ({ date, total: totals?.get(date) ?? 0 }));
+      return { id, name, counts, average: counts.reduce((sum, { total }) => sum + total, 0) / dates.length };
+    });
+  });
+  protected readonly regionList: AdminListViewState = { ...this.list, records: this.rows };
 }

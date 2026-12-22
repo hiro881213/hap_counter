@@ -133,25 +133,21 @@ internal class HappingBarRepository {
     )
 
     /** 対象の来店情報がなければ null を返す。 */
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(BbsVisits) {
-        val male = maleCount.sum()
-        val female = femaleCount.sum()
-        val unknown = unknownGenderCount.sum()
-        val storePosts = BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq id }
-        val total = select(male, female, unknown)
-            .where { (visitDate eq date) and (postId inSubQuery storePosts) }
-            .single()
-        total[male]?.let { BbsVisit(date, it, total[female] ?: 0, total[unknown] ?: 0) }
-    }
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? =
+        visitSummaries((BbsVisits.visitDate eq date) and (BbsPosts.storeId eq id)).singleOrNull()?.visit
 
-    /** 全店舗の来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
-    fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> = with(BbsVisits) {
+    /** 全店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計する。 */
+    fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> =
+        visitSummaries((BbsVisits.visitDate greaterEq from) and (BbsVisits.visitDate lessEq to))
+
+    /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
+    private fun visitSummaries(condition: Op<Boolean>): List<StoreVisitSummary> = with(BbsVisits) {
         val male = maleCount.sum()
         val female = femaleCount.sum()
         val unknown = unknownGenderCount.sum()
         join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
             .select(BbsPosts.storeId, visitDate, male, female, unknown)
-            .where { (visitDate greaterEq from) and (visitDate lessEq to) }
+            .where { condition }
             .groupBy(BbsPosts.storeId, visitDate)
             .orderBy(visitDate to SortOrder.ASC, BbsPosts.storeId to SortOrder.ASC)
             .map {

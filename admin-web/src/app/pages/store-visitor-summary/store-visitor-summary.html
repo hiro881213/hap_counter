@@ -26,13 +26,13 @@
       </tr>
     </thead>
     <tbody>
-      @for (store of regionStores(); track store.id) {
+      @for (row of rows(); track row.id) {
         <tr>
-          <th scope="row" class="summary-store">{{ store.name }}</th>
-          @for (date of dates(); track date) {
-            <td>{{ total(store.id, date) }}人</td>
+          <th scope="row" class="summary-store">{{ row.name }}</th>
+          @for (count of row.counts; track count.date) {
+            <td>{{ count.total }}人</td>
           }
-          <td class="summary-average">{{ average(store.id) | number: '1.1-1' }}人</td>
+          <td class="summary-average">{{ row.average | number: '1.1-1' }}人</td>
         </tr>
       }
     </tbody>

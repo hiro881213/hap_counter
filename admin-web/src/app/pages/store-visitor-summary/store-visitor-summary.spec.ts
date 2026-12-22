@@ -62,7 +62,8 @@ describe('StoreVisitorSummaryComponent', () => {
     const select = async (name: string) => (await (await toggle()).getToggles({ text: name }))[0].check();
     const rows = () =>
       Array.from(page.querySelectorAll('table tr'), row => Array.from(row.children, cell => cell.textContent?.trim()));
-    return { fixture, page, http, summaries, respond, toggle, checked, select, rows };
+    const storeNames = () => Array.from(page.querySelectorAll('tbody th'), cell => cell.textContent?.trim());
+    return { fixture, page, http, summaries, respond, toggle, checked, select, rows, storeNames };
   }
 
   it('見出しの隣に関西・関東の切り替えを表示し、選んだ地方を次に開いたときの初期選択にする', async () => {
@@ -100,17 +101,31 @@ describe('StoreVisitorSummaryComponent', () => {
   });
 
   it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {
-    const { fixture, respond, select, rows } = mount();
-    const storeNames = () =>
-      rows()
-        .slice(1)
-        .map(([name]) => name);
+    const { fixture, respond, select, storeNames } = mount();
     respond([kantoStore, unknownRegionStore]);
     expect(storeNames()).toEqual(['地区未設定の店舗']);
 
     await select('関東');
     fixture.detectChanges();
     expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
+  });
+
+  it('店舗一覧と同じく、BBS解析が無効な店舗も最後に並べる', () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { respond, storeNames } = mount();
+    respond([{ ...kantoStore, id: 'store-disabled', name: '無効な店舗', bbsAnalysisEnabled: false }, kantoStore]);
+    expect(storeNames()).toEqual(['新宿の店舗', '無効な店舗']);
+  });
+
+  it('場所マスタを取得できなくても、全店舗の集計を表示する', () => {
+    const { fixture, http, summaries, rows, storeNames } = mount();
+    http.expectOne(happingBarsUrl).flush([kantoStore, unknownRegionStore]);
+    http.expectOne(locationsUrl).flush(null, { status: 500, statusText: 'Internal Server Error' });
+    summaries.flush([summary('store-kanto', '2026-12-21', [7, 7, 0])]);
+    fixture.detectChanges();
+
+    expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
+    expect(rows()[1].slice(-2)).toEqual(['14人', '2.0人']);
   });
 
   it('店舗がないときと取得に失敗したときは、一覧を出さずに知らせる', () => {

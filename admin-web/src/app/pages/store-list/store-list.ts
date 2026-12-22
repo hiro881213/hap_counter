@@ -21,9 +21,9 @@ import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
 import { assignAvatarTones, storeInitial } from './store-avatar';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
-import { loadStoreLocations, sortStores, type StoreLocations } from './store-locations';
+import { loadStoreLocations, storesInRegion, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
-import { isInRegion, loadStoreRegion } from './store-region';
+import { loadStoreRegion } from './store-region';
 
 @Component({
   selector: 'app-store-list',
@@ -71,10 +71,7 @@ export class StoreListComponent {
   protected readonly region = signal(loadStoreRegion());
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
-    if (!records) return records;
-    const locations = this.storeLocations();
-    const filtered = records.filter(bar => isInRegion(locations, bar.locationId, this.region()));
-    return sortStores(filtered, locations);
+    return records && storesInRegion(records, this.storeLocations(), this.region());
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
