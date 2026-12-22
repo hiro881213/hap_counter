@@ -12,6 +12,7 @@ import jakarta.servlet.ServletException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
+import java.sql.Statement
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Schema
@@ -230,23 +231,10 @@ class AdminApiTest {
         val other = createStore("別店舗").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun insert(store: String, number: Int, vararg visits: String) {
-                    val post = UUID.randomUUID()
-                    sql.executeUpdate("""
-                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
-                        VALUES ('$post', '$store', $number, '投稿者', '', '')
-                    """.trimIndent())
-                    visits.forEach {
-                        sql.executeUpdate("""
-                            INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
-                            VALUES ('$post', $it)
-                        """.trimIndent())
-                    }
-                }
-                insert(id, 1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 9, 9")
-                insert(id, 2, "'2026-12-05', 3, 0, 4")
-                insert(id, 3)
-                insert(other, 4, "'2026-12-05', 7, 7, 7")
+                sql.insertPost(id, 1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 9, 9")
+                sql.insertPost(id, 2, "'2026-12-05', 3, 0, 4")
+                sql.insertPost(id, 3)
+                sql.insertPost(other, 4, "'2026-12-05', 7, 7, 7")
             }
         }
         fun counts(date: String): List<Any> {
@@ -274,15 +262,7 @@ class AdminApiTest {
                     VALUES ('$id', '2026-12-05', 4, 2, 4), ('$id', '2026-12-06', 9, 9, 9), ('$other', '2026-12-05', 7, 7, 7)
                 """.trimIndent())
                 // 投稿の来店情報は、集計テーブルに保存されるまで含めない。
-                val post = UUID.randomUUID()
-                sql.executeUpdate("""
-                    INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
-                    VALUES ('$post', '$other', 1, '投稿者', '', '')
-                """.trimIndent())
-                sql.executeUpdate("""
-                    INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count)
-                    VALUES ('$post', '2026-12-05', 1), ('$post', '2026-12-07', 1)
-                """.trimIndent())
+                sql.insertPost(other, 1, "'2026-12-05', 1, 0, 0", "'2026-12-07', 1, 0, 0")
             }
         }
 
@@ -314,28 +294,14 @@ class AdminApiTest {
             .andExpect(status().isNoContent)
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun insertPost(store: String, number: Int, vararg visits: String): UUID {
-                    val post = UUID.randomUUID()
-                    sql.executeUpdate("""
-                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
-                        VALUES ('$post', '$store', $number, '投稿者', '', '')
-                    """.trimIndent())
-                    visits.forEach {
-                        sql.executeUpdate("""
-                            INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
-                            VALUES ('$post', $it)
-                        """.trimIndent())
-                    }
-                    return post
-                }
                 fun saved() = sql.executeQuery("""
                     SELECT bar_id, visit_date, male_count, female_count, unknown_gender_count FROM store_visitor_summary
                 """.trimIndent()).use { rows ->
                     generateSequence { if (rows.next()) (1..5).map { rows.getString(it) } else null }.toSet()
                 }
-                insertPost(first, 1, "'2026-12-04', 8, 8, 8", "'2026-12-05', 1, 2, 0", "'2026-12-07', 9, 9, 9")
-                insertPost(first, 2, "'2026-12-05', 3, 0, 4")
-                val removed = insertPost(second, 3, "'2026-12-06', 7, 7, 7")
+                sql.insertPost(first, 1, "'2026-12-04', 8, 8, 8", "'2026-12-05', 1, 2, 0", "'2026-12-07', 9, 9, 9")
+                sql.insertPost(first, 2, "'2026-12-05', 3, 0, 4")
+                val removed = sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
                 // 期間外の集計は変更しない。
                 sql.executeUpdate("INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$first', '2026-12-04')")
 
@@ -347,7 +313,7 @@ class AdminApiTest {
                 )
 
                 // 集計し直すと、増えた来店人数を反映し、来店情報がなくなった日の集計を消す。
-                insertPost(first, 4, "'2026-12-05', 1, 0, 0")
+                sql.insertPost(first, 4, "'2026-12-05', 1, 0, 0")
                 sql.executeUpdate("DELETE FROM single_bbs_info WHERE bbs_id = '$removed'")
                 aggregate()
                 assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4")), saved())
@@ -1171,6 +1137,22 @@ class AdminApiTest {
         mvc.perform(delete("$locations/$districtId")).andExpect(status().isNotFound)
         assertEquals(setOf("Kanto", "Tokyo"), listedLocations().map { it["identifier"] }.toSet())
         assertTrue(listedLocations().all { it["storeCount"] == 0 })
+    }
+
+    /** 投稿と、「来店日, 男性, 女性, 不明」の順に並べた来店情報を登録する。 */
+    private fun Statement.insertPost(store: String, number: Int, vararg visits: String): UUID {
+        val post = UUID.randomUUID()
+        executeUpdate("""
+            INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+            VALUES ('$post', '$store', $number, '投稿者', '', '')
+        """.trimIndent())
+        visits.forEach {
+            executeUpdate("""
+                INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+                VALUES ('$post', $it)
+            """.trimIndent())
+        }
+        return post
     }
 
     private fun authorOptions(id: String): DocumentContext {

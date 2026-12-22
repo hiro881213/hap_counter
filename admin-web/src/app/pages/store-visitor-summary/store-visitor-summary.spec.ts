@@ -135,6 +135,16 @@ describe('StoreVisitorSummaryComponent', () => {
       await expect.poll(dialog, { timeout: 3000 }).toBeNull();
     });
 
+    it.each([
+      ['2026-12-23T04:59:59+09:00', 'from=2026-12-15&to=2026-12-21'],
+      ['2026-12-23T05:00:00+09:00', 'from=2026-12-16&to=2026-12-22'],
+    ])('画面を開いたままでも、押した時点の前日までを集計する（%s）', (now, params) => {
+      const { respond, run } = mountWithButton();
+      respond([]);
+      vi.setSystemTime(new Date(now));
+      expect(run().request.params.toString()).toBe(params);
+    });
+
     it('集計に失敗したときは、表示中の一覧を残して知らせる', async () => {
       localStorage.setItem(storeRegionStorageKey, '関東');
       const toasts = spyOnToasts();

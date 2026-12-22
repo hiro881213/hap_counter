@@ -18,13 +18,13 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.between
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
-import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -33,6 +33,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
@@ -133,23 +134,27 @@ internal class HappingBarRepository {
         BbsPosts.internalNo to SortOrder.DESC,
     )
 
-    /** 店舗の来店人数を、投稿の来店情報から合計する。対象の来店情報がなければ null を返す。 */
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(BbsVisits) {
-        val male = maleCount.sum()
-        val female = femaleCount.sum()
-        val unknown = unknownGenderCount.sum()
-        join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
-            .select(visitDate, male, female, unknown)
-            .where { (visitDate eq date) and (BbsPosts.storeId eq id) }
-            .groupBy(visitDate)
-            .singleOrNull()
-            ?.let { BbsVisit(it[visitDate], it[male] ?: 0, it[female] ?: 0, it[unknown] ?: 0) }
-    }
+    private val maleTotal = BbsVisits.maleCount.sum()
+    private val femaleTotal = BbsVisits.femaleCount.sum()
+    private val unknownGenderTotal = BbsVisits.unknownGenderCount.sum()
+
+    /** 条件に合う投稿の来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
+    private fun visitTotals(condition: Op<Boolean>) =
+        BbsVisits.join(BbsPosts, JoinType.INNER, BbsVisits.postId, BbsPosts.postId)
+            .select(BbsPosts.storeId, BbsVisits.visitDate, maleTotal, femaleTotal, unknownGenderTotal)
+            .where { condition }
+            .groupBy(BbsPosts.storeId, BbsVisits.visitDate)
+
+    /** 対象の来店情報がなければ null を返す。 */
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? =
+        visitTotals((BbsVisits.visitDate eq date) and (BbsPosts.storeId eq id)).singleOrNull()?.let {
+            BbsVisit(date, it[maleTotal] ?: 0, it[femaleTotal] ?: 0, it[unknownGenderTotal] ?: 0)
+        }
 
     /** 来店者集計テーブルに保存された全店舗の来店人数を、開始日から終了日まで返す。集計がない店舗と日付は含めない。 */
     fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> = with(StoreVisitorSummaries) {
-        select(storeId, visitDate, maleCount, femaleCount, unknownGenderCount)
-            .where { (visitDate greaterEq from) and (visitDate lessEq to) }
+        selectAll()
+            .where { visitDate.between(from, to) }
             .orderBy(visitDate to SortOrder.ASC, storeId to SortOrder.ASC)
             .map {
                 StoreVisitSummary(
@@ -165,17 +170,12 @@ internal class HappingBarRepository {
      */
     fun aggregateVisits(from: LocalDate, to: LocalDate) {
         with(StoreVisitorSummaries) {
-            deleteWhere { (visitDate greaterEq from) and (visitDate lessEq to) }
-        }
-        val totals = with(BbsVisits) {
-            join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
-                .select(BbsPosts.storeId, visitDate, maleCount.sum(), femaleCount.sum(), unknownGenderCount.sum())
-                .where { (visitDate greaterEq from) and (visitDate lessEq to) }
-                .groupBy(BbsPosts.storeId, visitDate)
-        }
-        // 同時に実行された場合は、先に登録された集計を残す。
-        with(StoreVisitorSummaries) {
-            insertIgnore(totals, listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount))
+            deleteWhere { visitDate.between(from, to) }
+            // 同時に実行された場合は、先に登録された集計を残す。
+            insertIgnore(
+                visitTotals(BbsVisits.visitDate.between(from, to)),
+                listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount),
+            )
         }
     }
 
