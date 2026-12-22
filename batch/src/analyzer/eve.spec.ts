@@ -12,7 +12,7 @@ const post = (nickname: string, gender = '男性', createdAt = '2026-12-20T10:59
   comment: '初見です。\n初めて行きます',
   createdAt,
   isAdmin,
-  source: 'Romantic BBS',
+  source: 'local',
   replies: [],
 });
 const response = (posts: unknown[], reqDateKey = '2026-12-20', businessResetTime = '04:00') =>
@@ -145,6 +145,24 @@ test('投稿者タイプを変換し、管理人の投稿と除外投稿者を�
       ['女性', 'WOMAN'],
       ['カップル', 'CAPPLE'],
       ['無記名', 'OTHER'],
+    ],
+  );
+});
+
+test('ほかの掲示板からの転載を対象外とし、直接書かれた投稿の投稿Noは転載の有無で変えない', () => {
+  const second = Date.parse('2026-12-20T10:59:18.000Z');
+  const json = response([
+    { ...post('1転載'), source: 'Romantic BBS' },
+    post('2直接'),
+    { ...post('3別の転載'), source: 'Other BBS' },
+    { ...post('投稿元なし', '男性', '2026-12-20T11:00:00.000Z'), source: undefined },
+  ]);
+  assert.deepEqual(
+    parseEve(json, []).map(({ authorName, internalNo }) => [authorName, internalNo]),
+    [
+      // 同じ時刻の転載（id-1転載）の後ろにずらした番号のままにする。
+      ['2直接', String(second + 1)],
+      ['投稿元なし', String(Date.parse('2026-12-20T11:00:00.000Z'))],
     ],
   );
 });

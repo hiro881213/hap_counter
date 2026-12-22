@@ -83,7 +83,7 @@ describe('StoreVisitorSummaryComponent', () => {
     expect(await reopened.checked()).toEqual(['関東']);
   });
 
-  it('1列目に店舗名、2列目以降に前日までの7日間の日付と、男性・女性・不明を合計した人数を並べ、最後の列に7日間の平均を表示する', () => {
+  it('1列目に店舗名、2列目以降に前日までの7日間の日付と曜日、男性・女性・不明を合計した人数を並べ、最後の列に7日間の平均を表示する', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { summaries, respond, rows } = mount();
     expect(summaries.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
@@ -92,7 +92,15 @@ describe('StoreVisitorSummaryComponent', () => {
       [summary('store-kanto', '2026-12-15', [1, 2, 3]), summary('store-unknown', '2026-12-21', [4, 0, 0])],
     );
 
-    const dates = ['2026/12/15', '2026/12/16', '2026/12/17', '2026/12/18', '2026/12/19', '2026/12/20', '2026/12/21'];
+    const dates = [
+      '2026/12/15(火)',
+      '2026/12/16(水)',
+      '2026/12/17(木)',
+      '2026/12/18(金)',
+      '2026/12/19(土)',
+      '2026/12/20(日)',
+      '2026/12/21(月)',
+    ];
     expect(rows()).toEqual([
       ['店舗名', ...dates, '平均'],
       ['新宿の店舗', '6人', '0人', '0人', '0人', '0人', '0人', '0人', '0.9人'],

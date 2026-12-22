@@ -8,7 +8,7 @@ import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle'
 import { loadStoreLocations, storesInRegion, type StoreLocations } from '../store-list/store-locations';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { loadStoreRegion } from '../store-list/store-region';
-import { loadVisitSummaries, summaryDates } from './store-visit-summary';
+import { loadVisitSummaries, summaryDates, weekday } from './store-visit-summary';
 
 @Component({
   selector: 'app-store-visitor-summary',
@@ -22,6 +22,7 @@ export class StoreVisitorSummaryComponent {
   /** 店舗ID→来店日→来店人数の合計 */
   private readonly totals = signal<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
   protected readonly dates = signal<readonly string[]>([]);
+  protected readonly weekday = weekday;
   /** 店舗一覧と同じく、直前に選んだ地方を初期選択にする。 */
   protected readonly region = signal(loadStoreRegion());
 
