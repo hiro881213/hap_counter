@@ -598,6 +598,45 @@ class AdminApiTest {
     }
 
     @Test
+    fun `visitor summary allows one row per store and date with nonnegative counts and is removed with the store`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, date: String) = sql.executeUpdate(
+                    "INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$store', '$date')",
+                )
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                insert(first, "2026-12-22")
+                insert(first, "2026-12-23")
+                insert(second, "2026-12-22")
+                expectError("23505") { insert(first, "2026-12-22") }
+                expectError("23503") { insert(UUID.randomUUID().toString(), "2026-12-22") }
+                for (column in listOf("male_count", "female_count", "unknown_gender_count")) {
+                    expectError("23514") { sql.executeUpdate("UPDATE store_visitor_summary SET $column = -1") }
+                }
+                sql.executeQuery("SELECT * FROM store_visitor_summary WHERE bar_id = '$second'").use { rows ->
+                    assertTrue(rows.next())
+                    assertNotNull(rows.getObject("id"))
+                    assertNotNull(rows.getObject("created_at"))
+                    for (column in listOf("male_count", "female_count", "unknown_gender_count")) {
+                        assertEquals(0, rows.getInt(column))
+                    }
+                }
+
+                mvc.perform(delete("$stores/$first")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT bar_id FROM store_visitor_summary").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(UUID.fromString(second), rows.getObject(1))
+                    assertFalse(rows.next())
+                }
+            }
+        }
+    }
+
+    @Test
     fun `store author exclusions persist independently of other stores`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
