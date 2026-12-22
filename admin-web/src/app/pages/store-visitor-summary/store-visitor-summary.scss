@@ -1,36 +1,35 @@
 @use '../../shared/admin-list/admin-table';
 
+// 狭い画面では列を縮めず、一覧の中を横にスクロールさせる。
 :host {
-  --summary-date-width: 8rem;
+  --list-table-min-width: 56rem;
 }
 
-// 店舗が多いときは列を縮めず、一覧の中を横にスクロールさせる。
 table {
-  min-inline-size: calc(var(--summary-date-width) + var(--store-count) * 7.5rem);
   font-variant-numeric: tabular-nums;
 }
 
-.summary-date-column {
-  inline-size: var(--summary-date-width);
+.summary-store-column {
+  inline-size: 11rem;
 }
 
+// 日付が列の幅に収まり、人数と右端がそろうように左の余白を詰める。
 th,
 td {
+  padding-inline-start: 0.5rem;
   text-align: end;
 }
 
-thead th {
+// 横にスクロールしても、どの店舗の行か分かるように店舗名の列を残す。
+.summary-store {
+  inset-inline-start: 0;
+  padding-inline-start: 1rem;
   overflow-wrap: anywhere;
+  text-align: start;
   white-space: normal;
 }
 
-// 横にスクロールしても、どの日付の行か分かるように日付の列を残す。
-.summary-date {
-  inset-inline-start: 0;
-  text-align: start;
-}
-
-thead .summary-date {
+thead .summary-store {
   z-index: 2;
 }
 

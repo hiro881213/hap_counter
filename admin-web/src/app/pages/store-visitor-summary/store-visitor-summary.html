@@ -9,25 +9,25 @@
 </app-admin-list>
 
 <ng-template #table>
-  <!-- 1行目に店舗名、2行目以降に日付ごとの来店人数の合計を並べる。 -->
-  <table aria-label="店舗集計一覧" [style.--store-count]="regionStores()?.length">
+  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計を並べる。 -->
+  <table aria-label="店舗集計一覧">
     <colgroup>
-      <col class="summary-date-column" />
-      <col [attr.span]="regionStores()?.length" />
+      <col class="summary-store-column" />
+      <col [attr.span]="dates().length" />
     </colgroup>
     <thead>
       <tr>
-        <th scope="col" class="summary-date">日付</th>
-        @for (store of regionStores(); track store.id) {
-          <th scope="col">{{ store.name }}</th>
+        <th scope="col" class="summary-store">店舗名</th>
+        @for (date of dates(); track date) {
+          <th scope="col"><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></th>
         }
       </tr>
     </thead>
     <tbody>
-      @for (date of dates(); track date) {
+      @for (store of regionStores(); track store.id) {
         <tr>
-          <th scope="row" class="summary-date"><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></th>
-          @for (store of regionStores(); track store.id) {
+          <th scope="row" class="summary-store">{{ store.name }}</th>
+          @for (date of dates(); track date) {
             <td>{{ total(store.id, date) }}人</td>
           }
         </tr>

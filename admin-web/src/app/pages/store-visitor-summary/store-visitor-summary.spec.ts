@@ -82,7 +82,7 @@ describe('StoreVisitorSummaryComponent', () => {
     expect(await reopened.checked()).toEqual(['関東']);
   });
 
-  it('1行目に店舗名、2行目以降に前日までの7日間の日付と、男性・女性・不明を合計した人数を並べる', () => {
+  it('1列目に店舗名、2列目以降に前日までの7日間の日付と、男性・女性・不明を合計した人数を並べる', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { summaries, respond, rows } = mount();
     expect(summaries.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
@@ -91,26 +91,26 @@ describe('StoreVisitorSummaryComponent', () => {
       [summary('store-kanto', '2026-12-15', [1, 2, 3]), summary('store-unknown', '2026-12-21', [4, 0, 0])],
     );
 
+    const dates = ['2026/12/15', '2026/12/16', '2026/12/17', '2026/12/18', '2026/12/19', '2026/12/20', '2026/12/21'];
     expect(rows()).toEqual([
-      ['日付', '新宿の店舗', '地区未設定の店舗'],
-      ['2026/12/15', '6人', '0人'],
-      ['2026/12/16', '0人', '0人'],
-      ['2026/12/17', '0人', '0人'],
-      ['2026/12/18', '0人', '0人'],
-      ['2026/12/19', '0人', '0人'],
-      ['2026/12/20', '0人', '0人'],
-      ['2026/12/21', '0人', '4人'],
+      ['店舗名', ...dates],
+      ['新宿の店舗', '6人', '0人', '0人', '0人', '0人', '0人', '0人'],
+      ['地区未設定の店舗', '0人', '0人', '0人', '0人', '0人', '0人', '4人'],
     ]);
   });
 
   it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {
     const { fixture, respond, select, rows } = mount();
+    const storeNames = () =>
+      rows()
+        .slice(1)
+        .map(([name]) => name);
     respond([kantoStore, unknownRegionStore]);
-    expect(rows()[0]).toEqual(['日付', '地区未設定の店舗']);
+    expect(storeNames()).toEqual(['地区未設定の店舗']);
 
     await select('関東');
     fixture.detectChanges();
-    expect(rows()[0]).toEqual(['日付', '新宿の店舗', '地区未設定の店舗']);
+    expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
   });
 
   it('店舗がないときと取得に失敗したときは、一覧を出さずに知らせる', () => {
