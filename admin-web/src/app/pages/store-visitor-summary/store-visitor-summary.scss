@@ -17,11 +17,15 @@ table {
   inline-size: 5.5rem;
 }
 
-// 日付が列の幅に収まり、人数と右端がそろうように左右の余白を詰める。
+// 日付が列の幅に収まるように左右の余白を詰める。
 th,
 td {
   padding-inline: 0.5rem;
   text-align: end;
+}
+
+.summary-date {
+  text-align: center;
 }
 
 // 列の幅を広げずに済むよう、曜日は日付の下に置く。

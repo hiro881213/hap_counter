@@ -20,7 +20,7 @@
       <tr>
         <th scope="col" class="summary-store">店舗名</th>
         @for (date of dates(); track date) {
-          <th scope="col">
+          <th scope="col" class="summary-date">
             <time [attr.datetime]="date"
               >{{ date | date: 'yyyy/MM/dd' }}<span class="summary-weekday">({{ weekday(date) }})</span></time
             >
