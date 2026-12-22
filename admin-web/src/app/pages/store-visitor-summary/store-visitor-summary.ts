@@ -21,8 +21,8 @@ export class StoreVisitorSummaryComponent {
   private readonly storeLocations = signal<StoreLocations | null>(null);
   /** 店舗ID→来店日→来店人数の合計 */
   private readonly totals = signal<ReadonlyMap<string, ReadonlyMap<string, number>>>(new Map());
-  protected readonly weekday = weekday;
   protected readonly dates = signal<readonly string[]>([]);
+  protected readonly weekday = weekday;
   /** 店舗一覧と同じく、直前に選んだ地方を初期選択にする。 */
   protected readonly region = signal(loadStoreRegion());
 

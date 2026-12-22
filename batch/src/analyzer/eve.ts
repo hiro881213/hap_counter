@@ -86,7 +86,7 @@ export function eveInternalNos(posts: readonly Record<string, unknown>[]): strin
 
 /**
  * EVE の掲示板には ROMANTIC の掲示板の投稿が自動で転載され（source は「Romantic BBS」）、両店で二重に数えてしまう。
- * EVE に直接書かれた投稿の source は「local」で、それ以外の掲示板からの投稿を転載とみなす。
+ * EVE に直接書かれた投稿の source は「local」のため、それ以外の値の投稿を転載とみなす。source がない投稿は、取りこぼさないよう転載とみなさない。
  */
 const isReposted = (source: unknown) => typeof source === 'string' && source !== 'local';
 

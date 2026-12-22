@@ -151,12 +151,11 @@ test('投稿者タイプを変換し、管理人の投稿と除外投稿者を�
 
 test('ほかの掲示板からの転載を対象外とし、直接書かれた投稿の投稿Noは転載の有無で変えない', () => {
   const second = Date.parse('2026-12-20T10:59:18.000Z');
-  const { source: _, ...withoutSource } = post('投稿元なし', '男性', '2026-12-20T11:00:00.000Z');
   const json = response([
     { ...post('1転載'), source: 'Romantic BBS' },
     post('2直接'),
     { ...post('3別の転載'), source: 'Other BBS' },
-    withoutSource,
+    { ...post('投稿元なし', '男性', '2026-12-20T11:00:00.000Z'), source: undefined },
   ]);
   assert.deepEqual(
     parseEve(json, []).map(({ authorName, internalNo }) => [authorName, internalNo]),

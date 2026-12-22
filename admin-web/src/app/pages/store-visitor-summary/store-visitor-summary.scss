@@ -28,11 +28,6 @@ td {
   text-align: center;
 }
 
-// 列の幅を広げずに済むよう、曜日は日付の下に置く。
-.summary-weekday {
-  display: block;
-}
-
 // 横にスクロールしても、どの店舗の行か分かるように店舗名の列を残す。
 .summary-store {
   inset-inline-start: 0;

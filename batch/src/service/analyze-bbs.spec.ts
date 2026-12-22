@@ -301,15 +301,16 @@ test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿
   );
 });
 
-test('EVE は取得日付を含む掲示板の2つの営業日から、管理人の投稿を除いたその日の投稿を保存する', async t => {
+test('EVE は取得日付を含む掲示板の2つの営業日から、管理人の投稿と転載を除いたその日の投稿を保存し、転載だけの日は何も保存せず成功とする', async t => {
   const identifier = 'EVE';
-  const post = (nickname: string, createdAt: string, isAdmin = false) => ({
+  const post = (nickname: string, createdAt: string, { isAdmin = false, source = 'local' } = {}) => ({
     id: nickname,
     nickname,
     gender: isAdmin ? '管理人' : '女性',
     comment: '行きます',
     createdAt,
     isAdmin,
+    source,
     replies: [],
   });
   const response = (dateKey: string, posts: unknown[]) =>
@@ -319,11 +320,13 @@ test('EVE は取得日付を含む掲示板の2つの営業日から、管理人
       currentBusinessDate: '2026-12-20',
       reqDateKey: dateKey,
     });
+  const reposted = { source: 'Romantic BBS' };
   const days: Record<string, string> = {
-    today: response('2026-12-20', []),
+    today: response('2026-12-20', [post('今日の転載', '2026-12-20T12:00:00.000Z', reposted)]),
     '2026-12-18': response('2026-12-18', [
       post('当日', '2026-12-18T12:00:00.000Z'),
-      post('管理人', '2026-12-18T01:00:00.000Z', true),
+      post('転載', '2026-12-18T11:00:00.000Z', reposted),
+      post('管理人', '2026-12-18T01:00:00.000Z', { isAdmin: true }),
       post('前日4:30', '2026-12-17T19:30:00.000Z'),
     ]),
     '2026-12-19': response('2026-12-19', [
@@ -341,9 +344,15 @@ test('EVE は取得日付を含む掲示板の2つの営業日から、管理人
     savePosts.mock.calls.map(c => c.arguments[1].map(({ authorName }) => authorName)),
     [['当日', '翌日4:30']],
   );
+
+  await analyzeBbs(id, { findStore, accessBbs, savePosts, saveResult, targetDate: '2026-12-20' });
+  assert.equal(savePosts.mock.callCount(), 1);
   assert.deepEqual(
     saveResult.mock.calls.map(c => c.arguments),
-    [[id, 'SUCCESS', identifier]],
+    [
+      [id, 'SUCCESS', identifier],
+      [id, 'SUCCESS', identifier],
+    ],
   );
 });
 
