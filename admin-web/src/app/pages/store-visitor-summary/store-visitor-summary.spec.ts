@@ -30,6 +30,11 @@ function summary(storeId: string, visitDate: string, counts: [number, number, nu
   return { storeId, visitDate, maleCount, femaleCount, unknownGenderCount };
 }
 
+/** 1つのマスに表示する合計と内訳 */
+function cell(...counts: [number | string, number | string, number | string, number | string]): string {
+  return ['合計', '男性', '女性', '不明'].map((label, index) => `${label}${counts[index]}人`).join('');
+}
+
 describe('StoreVisitorSummaryComponent', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -61,7 +66,7 @@ describe('StoreVisitorSummaryComponent', () => {
       Promise.all((await (await toggle()).getToggles({ checked: true })).map(button => button.getText()));
     const select = async (name: string) => (await (await toggle()).getToggles({ text: name }))[0].check();
     const rows = () =>
-      Array.from(page.querySelectorAll('table tr'), row => Array.from(row.children, cell => cell.textContent?.trim()));
+      Array.from(page.querySelectorAll('table tr'), row => Array.from(row.children, cell => cell.textContent?.replace(/\s+/g, '')));
     const storeNames = () => Array.from(page.querySelectorAll('tbody th'), cell => cell.textContent?.trim());
     return { fixture, page, http, summaries, respond, toggle, checked, select, rows, storeNames };
   }
@@ -83,9 +88,9 @@ describe('StoreVisitorSummaryComponent', () => {
     expect(await reopened.checked()).toEqual(['関東']);
   });
 
-  it('1列目に店舗名、2列目以降に前日までの7日間の日付と曜日、男性・女性・不明を合計した人数を並べ、最後の列に7日間の平均を表示する', () => {
+  it('1列目に店舗名、2列目以降に前日までの7日間の日付と曜日、合計・男性・女性・不明の人数を並べ、最後の列に7日間の平均を表示する', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
-    const { summaries, respond, rows } = mount();
+    const { page, summaries, respond, rows } = mount();
     expect(summaries.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
     respond(
       [unknownRegionStore, kantoStore],
@@ -103,9 +108,19 @@ describe('StoreVisitorSummaryComponent', () => {
     ];
     expect(rows()).toEqual([
       ['店舗名', ...dates, '平均'],
-      ['新宿の店舗', '6人', '0人', '0人', '0人', '0人', '0人', '0人', '0.9人'],
-      ['地区未設定の店舗', '0人', '0人', '0人', '0人', '0人', '0人', '4人', '0.6人'],
+      ['新宿の店舗', cell(6, 1, 2, 3), ...Array(6).fill(cell(0, 0, 0, 0)), cell('0.9', '0.1', '0.3', '0.4')],
+      ['地区未設定の店舗', ...Array(6).fill(cell(0, 0, 0, 0)), cell(4, 4, 0, 0), cell('0.6', '0.6', '0.0', '0.0')],
     ]);
+
+    // 背景色とアイコンで見分けられるよう、項目ごとに区別する。
+    const items = Array.from(page.querySelectorAll('tbody tr:first-child td:nth-child(2) dl > div'));
+    expect(items.map(item => item.getAttribute('data-group'))).toEqual([
+      'total',
+      'maleCount',
+      'femaleCount',
+      'unknownGenderCount',
+    ]);
+    expect(items.map(item => item.querySelector('svg') !== null)).toEqual([false, true, true, true]);
   });
 
   it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {
@@ -133,7 +148,7 @@ describe('StoreVisitorSummaryComponent', () => {
     fixture.detectChanges();
 
     expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
-    expect(rows()[1].slice(-2)).toEqual(['14人', '2.0人']);
+    expect(rows()[1].slice(-2)).toEqual([cell(14, 7, 7, 0), cell('2.0', '1.0', '1.0', '0.0')]);
   });
 
   it('店舗がないときと取得に失敗したときは、一覧を出さずに知らせる', () => {
