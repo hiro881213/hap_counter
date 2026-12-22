@@ -1,0 +1,157 @@
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { locationsUrl } from '../../shared/location-catalog';
+import { district, prefecture, region } from '../../testing/location-fixtures';
+import { happingBarsUrl } from '../store-list/store-record';
+import { storeRegionStorageKey } from '../store-list/store-region';
+import { summaryDates, visitSummariesUrl, type StoreVisitSummary } from './store-visit-summary';
+import { StoreVisitorSummaryComponent } from './store-visitor-summary';
+
+const kantoStore = {
+  id: 'store-kanto',
+  name: '新宿の店舗',
+  locationId: district.identifierId,
+  bbsAnalysisEnabled: true,
+};
+// 地区が未設定の店舗は、どちらの地方でも表示する。
+const unknownRegionStore = {
+  id: 'store-unknown',
+  name: '地区未設定の店舗',
+  locationId: null,
+  bbsAnalysisEnabled: true,
+};
+
+function summary(storeId: string, visitDate: string, counts: [number, number, number]): StoreVisitSummary {
+  const [maleCount, femaleCount, unknownGenderCount] = counts;
+  return { storeId, visitDate, maleCount, femaleCount, unknownGenderCount };
+}
+
+describe('StoreVisitorSummaryComponent', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T12:00:00+09:00'));
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController).verify();
+    localStorage.clear();
+    vi.useRealTimers();
+  });
+
+  function mount() {
+    const fixture = TestBed.createComponent(StoreVisitorSummaryComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const http = TestBed.inject(HttpTestingController);
+    const summaries = http.expectOne(request => request.url === visitSummariesUrl);
+    const respond = (stores: readonly object[], rows: readonly StoreVisitSummary[] = []) => {
+      http.expectOne(happingBarsUrl).flush(stores);
+      http.expectOne(locationsUrl).flush([region, prefecture, district]);
+      summaries.flush(rows);
+      fixture.detectChanges();
+    };
+    const toggle = () => TestbedHarnessEnvironment.loader(fixture).getHarness(MatButtonToggleGroupHarness);
+    const checked = async () =>
+      Promise.all((await (await toggle()).getToggles({ checked: true })).map(button => button.getText()));
+    const select = async (name: string) => (await (await toggle()).getToggles({ text: name }))[0].check();
+    const rows = () =>
+      Array.from(page.querySelectorAll('table tr'), row => Array.from(row.children, cell => cell.textContent?.trim()));
+    const storeNames = () => Array.from(page.querySelectorAll('tbody th'), cell => cell.textContent?.trim());
+    return { fixture, page, http, summaries, respond, toggle, checked, select, rows, storeNames };
+  }
+
+  it('見出しの隣に関西・関東の切り替えを表示し、選んだ地方を次に開いたときの初期選択にする', async () => {
+    const { page, respond, toggle, checked, select } = mount();
+    respond([]);
+
+    expect(page.querySelector('.list-heading > h1')?.textContent).toBe('店舗別人数集計');
+    expect(page.querySelector('.list-heading > .region-toggle')).not.toBeNull();
+    const toggles = await (await toggle()).getToggles();
+    expect(await Promise.all(toggles.map(button => button.getText()))).toEqual(['関西', '関東']);
+    expect(await checked()).toEqual(['関西']);
+
+    await select('関東');
+    expect(localStorage.getItem(storeRegionStorageKey)).toBe('関東');
+    const reopened = mount();
+    reopened.respond([]);
+    expect(await reopened.checked()).toEqual(['関東']);
+  });
+
+  it('1列目に店舗名、2列目以降に前日までの7日間の日付と、男性・女性・不明を合計した人数を並べ、最後の列に7日間の平均を表示する', () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { summaries, respond, rows } = mount();
+    expect(summaries.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
+    respond(
+      [unknownRegionStore, kantoStore],
+      [summary('store-kanto', '2026-12-15', [1, 2, 3]), summary('store-unknown', '2026-12-21', [4, 0, 0])],
+    );
+
+    const dates = ['2026/12/15', '2026/12/16', '2026/12/17', '2026/12/18', '2026/12/19', '2026/12/20', '2026/12/21'];
+    expect(rows()).toEqual([
+      ['店舗名', ...dates, '平均'],
+      ['新宿の店舗', '6人', '0人', '0人', '0人', '0人', '0人', '0人', '0.9人'],
+      ['地区未設定の店舗', '0人', '0人', '0人', '0人', '0人', '0人', '4人', '0.6人'],
+    ]);
+  });
+
+  it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {
+    const { fixture, respond, select, storeNames } = mount();
+    respond([kantoStore, unknownRegionStore]);
+    expect(storeNames()).toEqual(['地区未設定の店舗']);
+
+    await select('関東');
+    fixture.detectChanges();
+    expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
+  });
+
+  it('店舗一覧と同じく、BBS解析が無効な店舗も最後に並べる', () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { respond, storeNames } = mount();
+    respond([{ ...kantoStore, id: 'store-disabled', name: '無効な店舗', bbsAnalysisEnabled: false }, kantoStore]);
+    expect(storeNames()).toEqual(['新宿の店舗', '無効な店舗']);
+  });
+
+  it('場所マスタを取得できなくても、全店舗の集計を表示する', () => {
+    const { fixture, http, summaries, rows, storeNames } = mount();
+    http.expectOne(happingBarsUrl).flush([kantoStore, unknownRegionStore]);
+    http.expectOne(locationsUrl).flush(null, { status: 500, statusText: 'Internal Server Error' });
+    summaries.flush([summary('store-kanto', '2026-12-21', [7, 7, 0])]);
+    fixture.detectChanges();
+
+    expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
+    expect(rows()[1].slice(-2)).toEqual(['14人', '2.0人']);
+  });
+
+  it('店舗がないときと取得に失敗したときは、一覧を出さずに知らせる', () => {
+    const empty = mount();
+    empty.respond([kantoStore]);
+    expect(empty.page.querySelector('table')).toBeNull();
+    expect(empty.page.textContent).toContain('登録済みの関西の店舗はありません。');
+
+    const failed = mount();
+    failed.http.expectOne(happingBarsUrl).flush([]);
+    failed.http.expectOne(locationsUrl).flush([]);
+    failed.summaries.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    failed.fixture.detectChanges();
+    expect(failed.page.querySelector('[role="alert"]')?.textContent).toContain(
+      '店舗別人数集計を取得できませんでした。',
+    );
+  });
+
+  it.each([
+    ['2026-12-22T04:59:59+09:00', '2026-12-14', '2026-12-20'],
+    ['2026-12-22T05:00:00+09:00', '2026-12-15', '2026-12-21'],
+    ['2027-01-03T12:00:00+09:00', '2026-12-27', '2027-01-02'],
+  ])('日本時間の5:00に切り替わる日付の、前日までの7日間を集計する（%s）', (now, first, last) => {
+    vi.setSystemTime(new Date(now));
+    const dates = summaryDates();
+    expect(dates).toHaveLength(7);
+    expect([dates[0], dates[6]]).toEqual([first, last]);
+  });
+});

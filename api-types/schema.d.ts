@@ -143,6 +143,23 @@ export interface paths {
         patch: operations["setAuthorExclusion"];
         trace?: never;
     };
+    "/api/admin/visit-summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Totals the saved visitor counts of all stores by visit date */
+        get: operations["listStoreVisitSummaries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/analysis-error-posts": {
         parameters: {
             query?: never;
@@ -343,6 +360,15 @@ export interface components {
             bbsAnalysisEnabled?: boolean;
         };
         BbsVisitInfo: {
+            /** Format: date */
+            visitDate: string;
+            maleCount: number;
+            femaleCount: number;
+            unknownGenderCount: number;
+        };
+        StoreVisitSummaryInfo: {
+            /** Format: uuid */
+            storeId: string;
             /** Format: date */
             visitDate: string;
             maleCount: number;
@@ -784,6 +810,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listStoreVisitSummaries: {
+        parameters: {
+            query: {
+                /** @description First visit date to total */
+                from: string;
+                /** @description Last visit date to total (inclusive) */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Totals by store and visit date. Stores and dates without visits are omitted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreVisitSummaryInfo"][];
+                };
             };
         };
     };

@@ -1,0 +1,40 @@
+<app-admin-list
+  title="店舗別人数集計"
+  [emptyMessage]="'登録済みの' + region() + 'の店舗はありません。'"
+  regionLabel="店舗集計一覧"
+  [state]="regionList"
+  [table]="table"
+>
+  <app-region-toggle listHeadingAction [(region)]="region" />
+</app-admin-list>
+
+<ng-template #table>
+  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計、最後の列にその平均を並べる。 -->
+  <table aria-label="店舗集計一覧">
+    <colgroup>
+      <col class="summary-store-column" />
+      <col [attr.span]="dates().length" />
+      <col class="summary-average-column" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col" class="summary-store">店舗名</th>
+        @for (date of dates(); track date) {
+          <th scope="col"><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></th>
+        }
+        <th scope="col" class="summary-average">平均</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (row of rows(); track row.id) {
+        <tr>
+          <th scope="row" class="summary-store">{{ row.name }}</th>
+          @for (count of row.counts; track count.date) {
+            <td>{{ count.total }}人</td>
+          }
+          <td class="summary-average">{{ row.average | number: '1.1-1' }}人</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</ng-template>
