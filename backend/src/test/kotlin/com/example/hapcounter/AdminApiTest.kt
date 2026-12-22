@@ -307,6 +307,57 @@ class AdminApiTest {
     }
 
     @Test
+    fun `aggregating visits replaces the summaries of all stores within the date range`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        fun aggregate() = mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06"))
+            .andExpect(status().isNoContent)
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insertPost(store: String, number: Int, vararg visits: String): UUID {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                        VALUES ('$post', '$store', $number, '投稿者', '', '')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+                            VALUES ('$post', $it)
+                        """.trimIndent())
+                    }
+                    return post
+                }
+                fun saved() = sql.executeQuery("""
+                    SELECT bar_id, visit_date, male_count, female_count, unknown_gender_count FROM store_visitor_summary
+                """.trimIndent()).use { rows ->
+                    generateSequence { if (rows.next()) (1..5).map { rows.getString(it) } else null }.toSet()
+                }
+                insertPost(first, 1, "'2026-12-04', 8, 8, 8", "'2026-12-05', 1, 2, 0", "'2026-12-07', 9, 9, 9")
+                insertPost(first, 2, "'2026-12-05', 3, 0, 4")
+                val removed = insertPost(second, 3, "'2026-12-06', 7, 7, 7")
+                // 期間外の集計は変更しない。
+                sql.executeUpdate("INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$first', '2026-12-04')")
+
+                val outside = listOf(first, "2026-12-04", "0", "0", "0")
+                aggregate()
+                assertEquals(
+                    setOf(outside, listOf(first, "2026-12-05", "4", "2", "4"), listOf(second, "2026-12-06", "7", "7", "7")),
+                    saved(),
+                )
+
+                // 集計し直すと、増えた来店人数を反映し、来店情報がなくなった日の集計を消す。
+                insertPost(first, 4, "'2026-12-05', 1, 0, 0")
+                sql.executeUpdate("DELETE FROM single_bbs_info WHERE bbs_id = '$removed'")
+                aggregate()
+                assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4")), saved())
+            }
+        }
+        mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05")).andExpect(status().isBadRequest)
+        mvc.perform(post("/api/admin/visit-summaries?from=invalid&to=2026-12-06")).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `analysis error posts span all stores on the Japan business day starting at 5am`() {
         val major = createLocation("関西", "Kansai").read<String>("$.majorCategoryId")
         val osaka = createLocation("大阪府", "Osaka", "majorCategoryId" to major)

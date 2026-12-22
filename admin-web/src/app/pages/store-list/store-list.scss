@@ -15,15 +15,8 @@
   @include admin-page.action-button;
 }
 
-// アイコンを文字の中心にそろえる。
 .bulk-analysis-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-
-  svg {
-    flex: none;
-  }
+  @include admin-page.action-label;
 }
 
 .list-select-column {

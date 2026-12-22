@@ -18,6 +18,10 @@
   @include admin-page.action-button;
 }
 
+.list-action-label {
+  @include admin-page.action-label;
+}
+
 table {
   font-variant-numeric: tabular-nums;
 }

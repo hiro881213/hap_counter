@@ -23,9 +23,16 @@ export function weekday(date: string): string {
   return '日月火水木金土'[new Date(date).getUTCDay()];
 }
 
+/** 全店舗の来店人数を店舗と来店日ごとに合計し、来店者集計テーブルの同じ期間の集計を置き換える。 */
+export function aggregateVisits(http: HttpClient, dates: readonly string[]) {
+  return http.post<void>(visitSummariesUrl, null, { params: dateRange(dates) });
+}
+
 /** 来店者集計テーブルに保存された全店舗の来店人数を取得する。集計がない店舗と日付は含まれない。 */
 export function loadVisitSummaries(http: HttpClient, dates: readonly string[]) {
-  return http.get<readonly StoreVisitSummary[]>(visitSummariesUrl, {
-    params: { from: dates[0], to: dates[dates.length - 1] },
-  });
+  return http.get<readonly StoreVisitSummary[]>(visitSummariesUrl, { params: dateRange(dates) });
+}
+
+function dateRange(dates: readonly string[]) {
+  return { from: dates[0], to: dates[dates.length - 1] };
 }

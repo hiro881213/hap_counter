@@ -256,6 +256,26 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/StoreVisitSummaryInfo'
+    post:
+      tags: [AdminHappingBars]
+      operationId: aggregateStoreVisits
+      summary: Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First visit date to aggregate
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          description: Last visit date to aggregate (inclusive)
+          schema: { type: string, format: date }
+      responses:
+        '204':
+          description: Aggregates saved
+        '400':
+          description: Missing or invalid visit date
   /api/admin/analysis-error-posts:
     get:
       tags: [AdminHappingBars]

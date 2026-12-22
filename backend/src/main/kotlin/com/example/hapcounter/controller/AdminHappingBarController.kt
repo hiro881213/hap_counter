@@ -59,6 +59,11 @@ internal class AdminHappingBarController(
                 .maleCount(visit.maleCount).femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
         })
 
+    override fun aggregateStoreVisits(from: LocalDate, to: LocalDate): ResponseEntity<Void> {
+        service.aggregateVisits(from, to)
+        return ResponseEntity.noContent().build()
+    }
+
     override fun saveBbsVisit(id: UUID, postId: UUID, request: BbsVisitInfo): ResponseEntity<Void> {
         fun count(value: Int?) = value?.takeIf { it >= 0 } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         val visit = BbsVisit(

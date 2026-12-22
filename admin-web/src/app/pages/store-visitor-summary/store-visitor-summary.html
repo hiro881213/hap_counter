@@ -7,8 +7,15 @@
   [scrollBody]="true"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
-  <!-- 集計の処理はまだないため、押せない状態で置く。 -->
-  <button mat-flat-button listAction type="button" class="list-action-button" disabled>一括集計</button>
+  <button mat-flat-button listAction type="button" class="list-action-button"
+    [disabled]="regionList.busy() || aggregating()" (click)="aggregate()">
+    <span class="list-action-label">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+        <path d="M8 5.8a.8.8 0 0 1 1.23-.68l9.7 6.2a.8.8 0 0 1 0 1.36l-9.7 6.2A.8.8 0 0 1 8 18.2z" />
+      </svg>
+      一括集計
+    </span>
+  </button>
 </app-admin-list>
 
 <ng-template #table>

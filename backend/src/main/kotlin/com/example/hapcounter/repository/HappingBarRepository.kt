@@ -30,6 +30,7 @@ import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.update
@@ -156,6 +157,26 @@ internal class HappingBarRepository {
                     BbsVisit(it[visitDate], it[maleCount], it[femaleCount], it[unknownGenderCount]),
                 )
             }
+    }
+
+    /**
+     * 全店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計し、来店者集計テーブルに登録し直す。
+     * 投稿の削除や来店日の変更で来店情報がなくなった日を残さないよう、期間内の集計を消してから登録する。
+     */
+    fun aggregateVisits(from: LocalDate, to: LocalDate) {
+        with(StoreVisitorSummaries) {
+            deleteWhere { (visitDate greaterEq from) and (visitDate lessEq to) }
+        }
+        val totals = with(BbsVisits) {
+            join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
+                .select(BbsPosts.storeId, visitDate, maleCount.sum(), femaleCount.sum(), unknownGenderCount.sum())
+                .where { (visitDate greaterEq from) and (visitDate lessEq to) }
+                .groupBy(BbsPosts.storeId, visitDate)
+        }
+        // 同時に実行された場合は、先に登録された集計を残す。
+        with(StoreVisitorSummaries) {
+            insertIgnore(totals, listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount))
+        }
     }
 
     private fun posts(

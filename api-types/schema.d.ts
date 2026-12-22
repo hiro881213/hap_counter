@@ -153,7 +153,8 @@ export interface paths {
         /** Lists the aggregated visitor counts of all stores by visit date */
         get: operations["listStoreVisitSummaries"];
         put?: never;
-        post?: never;
+        /** Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range */
+        post: operations["aggregateStoreVisits"];
         delete?: never;
         options?: never;
         head?: never;
@@ -835,6 +836,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StoreVisitSummaryInfo"][];
                 };
+            };
+        };
+    };
+    aggregateStoreVisits: {
+        parameters: {
+            query: {
+                /** @description First visit date to aggregate */
+                from: string;
+                /** @description Last visit date to aggregate (inclusive) */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aggregates saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing or invalid visit date */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
