@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { forkJoin, map, tap } from 'rxjs';
@@ -12,7 +12,7 @@ import { loadVisitSummaries, summaryDates } from './store-visit-summary';
 
 @Component({
   selector: 'app-store-visitor-summary',
-  imports: [AdminListComponent, DatePipe, RegionToggleComponent],
+  imports: [AdminListComponent, DatePipe, DecimalPipe, RegionToggleComponent],
   templateUrl: './store-visitor-summary.html',
   styleUrl: './store-visitor-summary.scss',
 })
@@ -62,5 +62,11 @@ export class StoreVisitorSummaryComponent {
 
   protected total(storeId: string, date: string): number {
     return this.totals().get(storeId)?.get(date) ?? 0;
+  }
+
+  /** 表示中の全日付の平均。来店情報がない日も0人として数える。 */
+  protected average(storeId: string): number {
+    const dates = this.dates();
+    return dates.reduce((sum, date) => sum + this.total(storeId, date), 0) / dates.length;
   }
 }

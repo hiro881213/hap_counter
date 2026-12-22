@@ -2,7 +2,7 @@
 
 // 狭い画面では列を縮めず、一覧の中を横にスクロールさせる。
 :host {
-  --list-table-min-width: 56rem;
+  --list-table-min-width: 57rem;
 }
 
 table {
@@ -10,13 +10,17 @@ table {
 }
 
 .summary-store-column {
-  inline-size: 11rem;
+  inline-size: 9.5rem;
 }
 
-// 日付が列の幅に収まり、人数と右端がそろうように左の余白を詰める。
+.summary-average-column {
+  inline-size: 5.5rem;
+}
+
+// 日付が列の幅に収まり、人数と右端がそろうように左右の余白を詰める。
 th,
 td {
-  padding-inline-start: 0.5rem;
+  padding-inline: 0.5rem;
   text-align: end;
 }
 
@@ -27,6 +31,12 @@ td {
   overflow-wrap: anywhere;
   text-align: start;
   white-space: normal;
+}
+
+.summary-average {
+  padding-inline-end: 1rem;
+  background: var(--color-surface-muted);
+  font-weight: 600;
 }
 
 thead .summary-store {
