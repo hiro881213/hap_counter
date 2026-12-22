@@ -21,22 +21,9 @@ import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
 import { assignAvatarTones, storeInitial } from './store-avatar';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
-import { loadStoreLocations, type StoreLocations } from './store-locations';
+import { loadStoreLocations, sortStores, type StoreLocations } from './store-locations';
 import { happingBarsUrl, type HappingBar } from './store-record';
 import { isInRegion, loadStoreRegion } from './store-region';
-
-/**
- * BBS解析が有効な店舗を先に、無効な店舗を後に並べ、それぞれを都道府県→地区の読みの順（districtPaths の順）にする。
- * 地区が分からない店舗は同じ解析有無の中で最後にし、同じ地区の中は一覧APIの順（店舗名順）を保つ。
- */
-function sortStores(records: readonly HappingBar[], locations: StoreLocations | null): readonly HappingBar[] {
-  const districtOrder = new Map([...(locations?.districtPaths.keys() ?? [])].map((id, index) => [id, index]));
-  const placeOrder = (bar: HappingBar) =>
-    (bar.locationId ? districtOrder.get(bar.locationId) : undefined) ?? Number.MAX_SAFE_INTEGER;
-  return [...records].sort(
-    (a, b) => Number(!!b.bbsAnalysisEnabled) - Number(!!a.bbsAnalysisEnabled) || placeOrder(a) - placeOrder(b),
-  );
-}
 
 @Component({
   selector: 'app-store-list',

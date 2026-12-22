@@ -6,6 +6,7 @@ import com.example.hapcounter.model.BbsPost
 import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
+import com.example.hapcounter.model.StoreVisitSummary
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -23,6 +24,7 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -140,6 +142,24 @@ internal class HappingBarRepository {
             .where { (visitDate eq date) and (postId inSubQuery storePosts) }
             .single()
         total[male]?.let { BbsVisit(date, it, total[female] ?: 0, total[unknown] ?: 0) }
+    }
+
+    /** 全店舗の来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
+    fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> = with(BbsVisits) {
+        val male = maleCount.sum()
+        val female = femaleCount.sum()
+        val unknown = unknownGenderCount.sum()
+        join(BbsPosts, JoinType.INNER, postId, BbsPosts.postId)
+            .select(BbsPosts.storeId, visitDate, male, female, unknown)
+            .where { (visitDate greaterEq from) and (visitDate lessEq to) }
+            .groupBy(BbsPosts.storeId, visitDate)
+            .orderBy(visitDate to SortOrder.ASC, BbsPosts.storeId to SortOrder.ASC)
+            .map {
+                StoreVisitSummary(
+                    it[BbsPosts.storeId],
+                    BbsVisit(it[visitDate], it[male] ?: 0, it[female] ?: 0, it[unknown] ?: 0),
+                )
+            }
     }
 
     private fun posts(

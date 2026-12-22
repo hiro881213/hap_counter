@@ -127,6 +127,10 @@ describe('AdminAppComponent', () => {
 
     await expect.poll(() => router.url).toBe('/store-visitor-summary');
     fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/admin/happing-bars').flush([]);
+    http.expectOne('/api/admin/locations').flush([]);
+    http.expectOne(request => request.url === '/api/admin/visit-summaries').flush([]);
     expect(page.querySelector('main h1')?.textContent).toBe('店舗別人数集計');
   });
 

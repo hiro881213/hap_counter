@@ -10,6 +10,7 @@ import com.example.hapcounter.api.model.BbsVisitInfo
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
+import com.example.hapcounter.api.model.StoreVisitSummaryInfo
 import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
@@ -51,6 +52,12 @@ internal class AdminHappingBarController(
 
     override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =
         ResponseEntity.ok(visitInfo(service.visitSummary(id, date)))
+
+    override fun listStoreVisitSummaries(from: LocalDate, to: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
+        ResponseEntity.ok(service.visitSummaries(from, to).map { (storeId, visit) ->
+            StoreVisitSummaryInfo().storeId(storeId).visitDate(visit.visitDate)
+                .maleCount(visit.maleCount).femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
+        })
 
     override fun saveBbsVisit(id: UUID, postId: UUID, request: BbsVisitInfo): ResponseEntity<Void> {
         fun count(value: Int?) = value?.takeIf { it >= 0 } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)

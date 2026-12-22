@@ -260,6 +260,25 @@ class AdminApiTest {
         assertEquals(listOf<Any>("2026-12-07", 0, 0, 0), counts("2026-12-07"))
         mvc.perform(get("$stores/$id/visit-summary?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/visit-summary?date=2026-12-05")).andExpect(status().isNotFound)
+
+        // 全店舗の集計は、店舗と来店日ごとに合計し、開始日と終了日の両方を含める。
+        fun summaries(from: String, to: String): Set<List<Any>> {
+            val json = JsonPath.parse(
+                mvc.perform(get("/api/admin/visit-summaries?from=$from&to=$to"))
+                    .andExpect(status().isOk).andReturn().response.contentAsString,
+            )
+            return json.read<List<Map<String, Any>>>("$").map { row ->
+                listOf("storeId", "visitDate", "maleCount", "femaleCount", "unknownGenderCount").map(row::getValue)
+            }.toSet()
+        }
+        val onFifth = setOf(listOf<Any>(id, "2026-12-05", 4, 2, 4), listOf<Any>(other, "2026-12-05", 7, 7, 7))
+        val onSixth = setOf(listOf<Any>(id, "2026-12-06", 9, 9, 9))
+        assertEquals(onFifth + onSixth, summaries("2026-12-05", "2026-12-06"))
+        assertEquals(onFifth, summaries("2026-11-29", "2026-12-05"))
+        assertEquals(onSixth, summaries("2026-12-06", "2026-12-12"))
+        assertEquals(emptySet<List<Any>>(), summaries("2026-12-07", "2026-12-13"))
+        mvc.perform(get("/api/admin/visit-summaries?from=2026-12-05")).andExpect(status().isBadRequest)
+        mvc.perform(get("/api/admin/visit-summaries?from=invalid&to=2026-12-05")).andExpect(status().isBadRequest)
     }
 
     @Test

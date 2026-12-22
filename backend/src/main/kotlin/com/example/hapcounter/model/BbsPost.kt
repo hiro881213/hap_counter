@@ -24,6 +24,11 @@ internal data class BbsVisit(
     val unknownGenderCount: Int,
 )
 
+internal data class StoreVisitSummary(
+    val storeId: UUID,
+    val visit: BbsVisit,
+)
+
 internal data class AnalysisErrorPost(
     val id: UUID,
     val storeId: UUID,

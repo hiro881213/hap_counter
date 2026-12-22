@@ -1,3 +1,43 @@
-@use '../../shared/admin-page';
+@use '../../shared/admin-list/admin-table';
 
-@include admin-page.layout;
+:host {
+  --summary-date-width: 8rem;
+}
+
+// 店舗が多いときは列を縮めず、一覧の中を横にスクロールさせる。
+table {
+  min-inline-size: calc(var(--summary-date-width) + var(--store-count) * 7.5rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-date-column {
+  inline-size: var(--summary-date-width);
+}
+
+th,
+td {
+  text-align: end;
+}
+
+thead th {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+// 横にスクロールしても、どの日付の行か分かるように日付の列を残す。
+.summary-date {
+  inset-inline-start: 0;
+  text-align: start;
+}
+
+thead .summary-date {
+  z-index: 2;
+}
+
+tbody tr {
+  cursor: default;
+
+  &:last-child th {
+    border-block-end: 0;
+  }
+}

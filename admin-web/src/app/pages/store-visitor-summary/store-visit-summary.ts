@@ -1,0 +1,26 @@
+import { formatDate } from '@angular/common';
+import type { HttpClient } from '@angular/common/http';
+import type { components } from '../../../../../api-types/schema';
+import { currentPostDate } from '../../shared/post-date';
+
+export type StoreVisitSummary = Readonly<components['schemas']['StoreVisitSummaryInfo']>;
+
+export const visitSummariesUrl = '/api/admin/visit-summaries';
+
+const summaryDays = 7;
+
+/** 集計する来店日（yyyy-MM-dd）。日本時間5:00に切り替わる現在の日付の、前日までの7日間を古い順に返す。 */
+export function summaryDates(): readonly string[] {
+  const today = currentPostDate();
+  return Array.from({ length: summaryDays }, (_, index) => {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - summaryDays + index);
+    return formatDate(date, 'yyyy-MM-dd', 'en-US');
+  });
+}
+
+/** 全店舗の来店人数を、店舗と来店日ごとに合計して取得する。来店情報がない店舗と日付は含まれない。 */
+export function loadVisitSummaries(http: HttpClient, dates: readonly string[]) {
+  return http.get<readonly StoreVisitSummary[]>(visitSummariesUrl, {
+    params: { from: dates[0], to: dates[dates.length - 1] },
+  });
+}
