@@ -6,6 +6,7 @@ import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/tes
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
+import { visitGroups } from '../store-list/post-avatars';
 import { happingBarsUrl } from '../store-list/store-record';
 import { storeRegionStorageKey } from '../store-list/store-region';
 import { summaryDates, visitSummariesUrl, type StoreVisitSummary } from './store-visit-summary';
@@ -66,7 +67,9 @@ describe('StoreVisitorSummaryComponent', () => {
       Promise.all((await (await toggle()).getToggles({ checked: true })).map(button => button.getText()));
     const select = async (name: string) => (await (await toggle()).getToggles({ text: name }))[0].check();
     const rows = () =>
-      Array.from(page.querySelectorAll('table tr'), row => Array.from(row.children, cell => cell.textContent?.replace(/\s+/g, '')));
+      Array.from(page.querySelectorAll('table tr'), row =>
+        Array.from(row.children, element => element.textContent?.replace(/\s+/g, '')),
+      );
     const storeNames = () => Array.from(page.querySelectorAll('tbody th'), cell => cell.textContent?.trim());
     return { fixture, page, http, summaries, respond, toggle, checked, select, rows, storeNames };
   }
@@ -113,14 +116,13 @@ describe('StoreVisitorSummaryComponent', () => {
     ]);
 
     // 背景色とアイコンで見分けられるよう、項目ごとに区別する。
-    const items = Array.from(page.querySelectorAll('tbody tr:first-child td:nth-child(2) dl > div'));
-    expect(items.map(item => item.getAttribute('data-group'))).toEqual([
-      'total',
-      'maleCount',
-      'femaleCount',
-      'unknownGenderCount',
-    ]);
-    expect(items.map(item => item.querySelector('svg') !== null)).toEqual([false, true, true, true]);
+    for (const column of ['td:nth-child(2)', 'td.summary-average']) {
+      const items = Array.from(page.querySelectorAll(`tbody tr:first-child ${column} dl > div`), item => [
+        item.getAttribute('data-group'),
+        item.querySelector('path')?.getAttribute('d'),
+      ]);
+      expect(items).toEqual([['total', undefined], ...visitGroups.map(({ key, path }) => [key, path])]);
+    }
   });
 
   it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {

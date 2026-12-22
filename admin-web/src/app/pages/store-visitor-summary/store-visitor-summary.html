@@ -33,31 +33,26 @@
       @for (row of rows(); track row.id) {
         <tr>
           <th scope="row" class="summary-store">{{ row.name }}</th>
-          @for (day of row.days; track day.date) {
-            <td><ng-container [ngTemplateOutlet]="counts" [ngTemplateOutletContext]="{ items: day.items, digits: '1.0-0' }" /></td>
+          @for (cell of row.cells; track cell.key) {
+            <td [class.summary-average]="cell.key === 'average'">
+              <dl>
+                @for (item of cell.items; track item.key) {
+                  <div [attr.data-group]="item.key">
+                    <dt>
+                      @if (item.path) {
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"
+                          [style.color]="item.color"><path [attr.d]="item.path" /></svg>
+                      }
+                      {{ item.label }}
+                    </dt>
+                    <dd>{{ item.count | number: cell.digits }}人</dd>
+                  </div>
+                }
+              </dl>
+            </td>
           }
-          <td class="summary-average">
-            <ng-container [ngTemplateOutlet]="counts" [ngTemplateOutletContext]="{ items: row.average, digits: '1.1-1' }" />
-          </td>
         </tr>
       }
     </tbody>
   </table>
-</ng-template>
-
-<ng-template #counts let-items="items" let-digits="digits">
-  <dl>
-    @for (item of items; track item.key) {
-      <div [attr.data-group]="item.key">
-        <dt>
-          @if (item.path) {
-            <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"
-              [style.color]="item.color"><path [attr.d]="item.path" /></svg>
-          }
-          {{ item.label }}
-        </dt>
-        <dd>{{ item.count | number: digits }}人</dd>
-      </div>
-    }
-  </dl>
 </ng-template>

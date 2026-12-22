@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { forkJoin, map, tap } from 'rxjs';
@@ -15,7 +15,7 @@ const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGend
 
 @Component({
   selector: 'app-store-visitor-summary',
-  imports: [AdminListComponent, DatePipe, DecimalPipe, NgTemplateOutlet, RegionToggleComponent],
+  imports: [AdminListComponent, DatePipe, DecimalPipe, RegionToggleComponent],
   templateUrl: './store-visitor-summary.html',
   styleUrl: './store-visitor-summary.scss',
 })
@@ -63,12 +63,18 @@ export class StoreVisitorSummaryComponent {
       return {
         id,
         name,
-        days: dates.map((date, index) => ({ date, items: visitItems(counts[index]) })),
-        average: visitItems({
-          maleCount: average('maleCount'),
-          femaleCount: average('femaleCount'),
-          unknownGenderCount: average('unknownGenderCount'),
-        }),
+        cells: [
+          ...dates.map((date, index) => ({ key: date, items: visitItems(counts[index]), digits: '1.0-0' })),
+          {
+            key: 'average',
+            items: visitItems({
+              maleCount: average('maleCount'),
+              femaleCount: average('femaleCount'),
+              unknownGenderCount: average('unknownGenderCount'),
+            }),
+            digits: '1.1-1',
+          },
+        ],
       };
     });
   });
