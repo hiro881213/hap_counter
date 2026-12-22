@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { forkJoin, map, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
@@ -15,7 +16,7 @@ const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGend
 
 @Component({
   selector: 'app-store-visitor-summary',
-  imports: [AdminListComponent, DatePipe, DecimalPipe, RegionToggleComponent],
+  imports: [AdminListComponent, DatePipe, DecimalPipe, MatButtonModule, RegionToggleComponent],
   templateUrl: './store-visitor-summary.html',
   styleUrl: './store-visitor-summary.scss',
 })

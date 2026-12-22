@@ -40,6 +40,14 @@
           解析エラー投稿一覧
         </a>
       }
+      @if (!storeVisitorSummaryActive()) {
+        <a mat-menu-item routerLink="/store-visitor-summary">
+          <svg class="navigation-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6" />
+          </svg>
+          店舗別人数集計
+        </a>
+      }
     </mat-menu>
   </header>
 }

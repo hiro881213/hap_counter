@@ -7,6 +7,8 @@
   [scrollBody]="true"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
+  <!-- 集計の処理はまだないため、押せない状態で置く。 -->
+  <button mat-flat-button listAction type="button" class="list-action-button" disabled>一括集計</button>
 </app-admin-list>
 
 <ng-template #table>

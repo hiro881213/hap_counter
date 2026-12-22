@@ -115,6 +115,29 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 
+  it('navigates to the store visitor summary from the menu and omits it while open', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
+    await menu.open();
+    await menu.clickItem({ text: /店舗別人数集計/ });
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/admin/happing-bars').flush([]);
+    http.expectOne('/api/admin/locations').flush([]);
+    http.expectOne(request => request.url === '/api/admin/visit-summaries').flush([]);
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/store-visitor-summary');
+    expect(fixture.nativeElement.querySelector('main h1').textContent.trim()).toBe('店舗別人数集計');
+    await menu.open();
+    expect(await menu.getItems({ text: /店舗別人数集計/ })).toHaveLength(0);
+    expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
+  });
+
   it('opens the store visitor summary from the home card', async () => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();

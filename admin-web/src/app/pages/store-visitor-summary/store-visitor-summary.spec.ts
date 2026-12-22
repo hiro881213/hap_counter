@@ -91,6 +91,15 @@ describe('StoreVisitorSummaryComponent', () => {
     expect(await reopened.checked()).toEqual(['関東']);
   });
 
+  it('見出しの右端に、まだ押せない一括集計ボタンを表示する', () => {
+    const { page, respond } = mount();
+    respond([]);
+
+    const buttons = page.querySelectorAll<HTMLButtonElement>('.list-actions button');
+    expect(Array.from(buttons, button => button.textContent?.trim())).toEqual(['一括集計']);
+    expect(buttons[0].disabled).toBe(true);
+  });
+
   it('1列目に店舗名、2列目以降に前日までの7日間の日付と曜日、合計・男性・女性・不明の人数を並べ、最後の列に7日間の平均を表示する', () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, summaries, respond, rows } = mount();
