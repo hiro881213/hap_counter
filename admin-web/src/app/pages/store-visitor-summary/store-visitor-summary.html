@@ -4,12 +4,13 @@
   regionLabel="店舗集計一覧"
   [state]="regionList"
   [table]="table"
+  [scrollBody]="true"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
 </app-admin-list>
 
 <ng-template #table>
-  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計、最後の列にその平均を並べる。 -->
+  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。 -->
   <table aria-label="店舗集計一覧">
     <colgroup>
       <col class="summary-store-column" />
@@ -32,10 +33,24 @@
       @for (row of rows(); track row.id) {
         <tr>
           <th scope="row" class="summary-store">{{ row.name }}</th>
-          @for (count of row.counts; track count.date) {
-            <td>{{ count.total }}人</td>
+          @for (cell of row.cells; track cell.key) {
+            <td [class.summary-average]="cell.key === 'average'">
+              <dl>
+                @for (item of cell.items; track item.key) {
+                  <div [attr.data-group]="item.key">
+                    <dt>
+                      @if (item.path) {
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"
+                          [style.color]="item.color"><path [attr.d]="item.path" /></svg>
+                      }
+                      {{ item.label }}
+                    </dt>
+                    <dd>{{ item.count | number: cell.digits }}人</dd>
+                  </div>
+                }
+              </dl>
+            </td>
           }
-          <td class="summary-average">{{ row.average | number: '1.1-1' }}人</td>
         </tr>
       }
     </tbody>

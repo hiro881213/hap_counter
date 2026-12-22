@@ -1,3 +1,5 @@
+@use './visit-groups';
+
 :host {
   display: block;
   margin-block-start: 1rem;
@@ -44,22 +46,11 @@ dl {
 }
 
 div {
+  @include visit-groups.background;
+
   padding: 0.5rem;
   border-radius: 0.625rem;
-  background: #eef1f4;
   text-align: center;
-
-  &[data-group='total'] {
-    background: #e3f4e8;
-  }
-
-  &[data-group='maleCount'] {
-    background: #e3f0ff;
-  }
-
-  &[data-group='femaleCount'] {
-    background: #ffe8f0;
-  }
 }
 
 dt {

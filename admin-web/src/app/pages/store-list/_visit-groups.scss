@@ -1,0 +1,16 @@
+// 合計・男性・女性・不明を見分けるための背景色。data-group を付けた要素で使う。
+@mixin background {
+  background: #eef1f4;
+
+  &[data-group='total'] {
+    background: #e3f4e8;
+  }
+
+  &[data-group='maleCount'] {
+    background: #e3f0ff;
+  }
+
+  &[data-group='femaleCount'] {
+    background: #ffe8f0;
+  }
+}
