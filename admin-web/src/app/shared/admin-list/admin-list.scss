@@ -146,7 +146,7 @@ h1 {
 
   .table-scroll {
     flex: 0 1 auto;
-    min-block-size: 12rem;
+    min-block-size: var(--list-min-height, 12rem);
     overflow: auto;
     overscroll-behavior: contain;
   }

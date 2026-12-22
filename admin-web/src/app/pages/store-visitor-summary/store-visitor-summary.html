@@ -16,10 +16,60 @@
       一括集計
     </span>
   </button>
+
+  @if (overview(); as overview) {
+    <section listSummary class="overview" aria-label="7日間の概要">
+      <dl class="overview-tiles">
+        <div class="overview-tile overview-total">
+          <dt>7日間の合計</dt>
+          <dd class="overview-value">{{ overview.total | number }}<small>人</small></dd>
+          <dd class="overview-note">{{ overview.from | date: 'yyyy/MM/dd' }}〜{{ overview.to | date: 'MM/dd' }}</dd>
+        </div>
+        <div class="overview-tile">
+          <dt>1日の平均</dt>
+          <dd class="overview-value">{{ overview.average | number: '1.1-1' }}<small>人</small></dd>
+          <dd class="overview-note">{{ region() }}の{{ overview.storeCount }}店舗の合計</dd>
+        </div>
+        <div class="overview-tile">
+          <dt>最も多かった日</dt>
+          @if (overview.busiest; as busiest) {
+            <dd class="overview-value">{{ busiest.date | date: 'M/d' }}<small>({{ weekday(busiest.date) }})</small></dd>
+            <dd class="overview-note">{{ busiest.total | number }}人</dd>
+          } @else {
+            <dd class="overview-value">—</dd>
+          }
+        </div>
+        <div class="overview-tile">
+          <dt>男女比</dt>
+          @if (overview.maleRatio !== null) {
+            <dd class="overview-ratio">
+              <span>男性 <b>{{ overview.maleRatio | percent }}</b></span>
+              <span>女性 <b>{{ 1 - overview.maleRatio | percent }}</b></span>
+            </dd>
+            <dd class="visit-bar" aria-hidden="true">
+              <span data-group="maleCount" [style.flex-grow]="overview.maleRatio"></span>
+              <span data-group="femaleCount" [style.flex-grow]="1 - overview.maleRatio"></span>
+            </dd>
+            @if (overview.unknownCount) {
+              <dd class="overview-note">不明の{{ overview.unknownCount | number }}人を除く</dd>
+            }
+          } @else {
+            <dd class="overview-value">—</dd>
+          }
+        </div>
+      </dl>
+      <div class="legend">
+        @for (group of visitGroups; track group.key) {
+          <span class="legend-item"><i class="legend-dot" [attr.data-group]="group.key"></i>{{ group.label }}</span>
+        }
+        <span class="legend-item legend-heat">少ない<i class="legend-scale"></i>多い</span>
+      </div>
+    </section>
+  }
 </app-admin-list>
 
 <ng-template #table>
-  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。 -->
+  <!-- 1列目に店舗名、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。人数が多い日ほど背景を濃くする。 -->
   <table aria-label="店舗集計一覧">
     <colgroup>
       <col class="summary-store-column" />
@@ -30,9 +80,8 @@
       <tr>
         <th scope="col" class="summary-store">店舗名</th>
         @for (date of dates(); track date) {
-          <th scope="col" class="summary-date">
-            <!-- 列の幅を広げずに済むよう、曜日は日付の下に置く。 -->
-            <time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}<br />({{ weekday(date) }})</time>
+          <th scope="col" class="summary-date" [attr.data-weekday]="weekday(date)">
+            <time [attr.datetime]="date">{{ date | date: 'M/d' }}<span class="summary-weekday">({{ weekday(date) }})</span></time>
           </th>
         }
         <th scope="col" class="summary-average">平均</th>
@@ -44,20 +93,32 @@
           <th scope="row" class="summary-store">{{ row.name }}</th>
           @for (cell of row.cells; track cell.key) {
             <td [class.summary-average]="cell.key === 'average'">
-              <dl>
-                @for (item of cell.items; track item.key) {
-                  <div [attr.data-group]="item.key">
-                    <dt>
-                      @if (item.path) {
-                        <svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"
-                          [style.color]="item.color"><path [attr.d]="item.path" /></svg>
+              <div class="visit-cell" [class.visit-cell-empty]="!cell.total" [style.--visit-heat]="cell.heat">
+                <dl>
+                  <div class="visit-total">
+                    <dt class="visually-hidden">合計</dt>
+                    <dd>{{ cell.total | number: cell.digits }}<small>人</small></dd>
+                  </div>
+                  @for (group of cell.groups; track group.key) {
+                    <div class="visit-group" [attr.data-group]="group.key">
+                      <dt>
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path [attr.d]="group.path" /></svg>
+                        <span class="visually-hidden">{{ group.label }}</span>
+                      </dt>
+                      <dd>{{ group.count | number: cell.digits }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (cell.groups.length) {
+                  <div class="visit-bar" aria-hidden="true">
+                    @for (group of cell.groups; track group.key) {
+                      @if (group.count) {
+                        <span [attr.data-group]="group.key" [style.flex-grow]="group.count"></span>
                       }
-                      {{ item.label }}
-                    </dt>
-                    <dd>{{ item.count | number: cell.digits }}人</dd>
+                    }
                   </div>
                 }
-              </dl>
+              </div>
             </td>
           }
         </tr>

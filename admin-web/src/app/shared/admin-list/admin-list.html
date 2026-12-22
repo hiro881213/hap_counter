@@ -32,6 +32,8 @@
     </div>
   </header>
 
+  <ng-content select="[listSummary]" />
+
   @if (list.updateError(); as message) {
     <p class="list-status list-status-error list-update-error" role="alert">{{ message }}</p>
   }

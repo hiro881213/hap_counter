@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,17 +11,18 @@ import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle'
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from '../store-list/analysis-progress-dialog';
 import type { AnalysisStepState } from '../store-list/analysis-step';
-import { visitItems, type VisitGroupCounts } from '../store-list/post-avatars';
+import { visitGroups, type VisitGroupCounts } from '../store-list/post-avatars';
 import { loadStoreLocations, storesInRegion, type StoreLocations } from '../store-list/store-locations';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { loadStoreRegion } from '../store-list/store-region';
 import { aggregateVisits, loadVisitSummaries, summaryDates, weekday } from './store-visit-summary';
+import { averageVisits, sumVisits, visitCell, visitTotal } from './visit-totals';
 
 const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
 
 @Component({
   selector: 'app-store-visitor-summary',
-  imports: [AdminListComponent, DatePipe, DecimalPipe, MatButtonModule, RegionToggleComponent],
+  imports: [AdminListComponent, DatePipe, DecimalPipe, MatButtonModule, PercentPipe, RegionToggleComponent],
   templateUrl: './store-visitor-summary.html',
   styleUrl: './store-visitor-summary.scss',
 })
@@ -36,6 +37,7 @@ export class StoreVisitorSummaryComponent {
   private readonly visits = signal<ReadonlyMap<string, ReadonlyMap<string, VisitGroupCounts>>>(new Map());
   protected readonly dates = signal<readonly string[]>([]);
   protected readonly weekday = weekday;
+  protected readonly visitGroups = visitGroups;
   /** 店舗一覧と同じく、直前に選んだ地方を初期選択にする。 */
   protected readonly region = signal(loadStoreRegion());
 
@@ -60,33 +62,59 @@ export class StoreVisitorSummaryComponent {
     );
   });
 
-  /** 店舗一覧と同じ店舗を同じ順に並べ、日付ごとの人数とその平均を付ける。集計がない日は0人として平均に含める。 */
-  protected readonly rows = computed(() => {
+  /** 選んだ地方の店舗を店舗一覧と同じ順に並べ、日付ごとの人数を付ける。集計がない日は0人とする。 */
+  private readonly storeCounts = computed(() => {
     const stores = this.list.records();
     if (!stores) return null;
-    const dates = this.dates();
     return storesInRegion(stores, this.storeLocations(), this.region()).map(({ id, name }) => {
       const visits = this.visits().get(id);
-      const counts = dates.map(date => visits?.get(date) ?? noVisitors);
-      const average = (key: keyof VisitGroupCounts) =>
-        counts.reduce((sum, count) => sum + count[key], 0) / dates.length;
-      return {
-        id,
-        name,
-        cells: [
-          ...dates.map((date, index) => ({ key: date, items: visitItems(counts[index]), digits: '1.0-0' })),
-          {
-            key: 'average',
-            items: visitItems({
-              maleCount: average('maleCount'),
-              femaleCount: average('femaleCount'),
-              unknownGenderCount: average('unknownGenderCount'),
-            }),
-            digits: '1.1-1',
-          },
-        ],
-      };
+      return { id, name, counts: this.dates().map(date => visits?.get(date) ?? noVisitors) };
     });
+  });
+
+  /** 日付ごとの人数と、その平均を並べる。表示中の店舗と日付の中で最も多い人数を、背景の濃さの基準にする。 */
+  protected readonly rows = computed(() => {
+    const stores = this.storeCounts();
+    if (!stores) return null;
+    const dates = this.dates();
+    const busiest = Math.max(...stores.flatMap(({ counts }) => counts.map(visitTotal)));
+    return stores.map(({ id, name, counts }) => ({
+      id,
+      name,
+      cells: [
+        ...dates.map((date, index) => ({
+          key: date,
+          ...visitCell(counts[index]),
+          digits: '1.0-0',
+          heat: busiest ? visitTotal(counts[index]) / busiest : 0,
+        })),
+        { key: 'average', ...visitCell(averageVisits(counts)), digits: '1.1-1', heat: null },
+      ],
+    }));
+  });
+
+  /** 一覧の上に表示する、選んだ地方の全店舗を合わせた7日間の概要。一覧を表示しない間は null にする。 */
+  protected readonly overview = computed(() => {
+    const stores = this.storeCounts();
+    if (!stores?.length || this.list.busy() || this.list.loadFailed()) return null;
+    const dates = this.dates();
+    const days = dates.map((date, index) => ({
+      date,
+      total: visitTotal(sumVisits(stores.map(({ counts }) => counts[index]))),
+    }));
+    const counts = sumVisits(stores.flatMap(store => store.counts));
+    const total = visitTotal(counts);
+    const known = counts.maleCount + counts.femaleCount;
+    return {
+      from: dates[0],
+      to: dates[dates.length - 1],
+      storeCount: stores.length,
+      total,
+      average: total / dates.length,
+      busiest: total ? days.reduce((max, day) => (day.total > max.total ? day : max)) : null,
+      maleRatio: known ? counts.maleCount / known : null,
+      unknownCount: counts.unknownGenderCount,
+    };
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.rows };
 
