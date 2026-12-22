@@ -32,10 +32,12 @@ function summary(storeId: string, visitDate: string, counts: [number, number, nu
   return { storeId, visitDate, maleCount, femaleCount, unknownGenderCount };
 }
 
-/** 1つのマスに表示する合計と内訳 */
-function cell(...counts: [number | string, number | string, number | string, number | string]): string {
-  return ['合計', '男性', '女性', '不明'].map((label, index) => `${label}${counts[index]}人`).join('');
+/** 1つのマスに表示する合計と内訳。不明は人数があるときだけ表示する。 */
+function cell(total: number | string, male: number | string, female: number | string, unknown?: number | string): string {
+  return `合計${total}人男性${male}女性${female}${unknown === undefined ? '' : `不明${unknown}`}`;
 }
+
+const emptyCell = '合計0人';
 
 describe('StoreVisitorSummaryComponent', () => {
   beforeEach(() => {
@@ -130,7 +132,7 @@ describe('StoreVisitorSummaryComponent', () => {
         .expectOne(item => item.method === 'GET' && item.url === visitSummariesUrl)
         .flush([summary('store-kanto', '2026-12-21', [7, 7, 0])]);
       fixture.detectChanges();
-      expect(rows()[1].at(-2)).toBe(cell(14, 7, 7, 0));
+      expect(rows()[1].at(-2)).toBe(cell(14, 7, 7));
       expect(button.disabled).toBe(false);
       await expect.poll(dialog, { timeout: 3000 }).toBeNull();
     });
@@ -170,28 +172,88 @@ describe('StoreVisitorSummaryComponent', () => {
     );
 
     const dates = [
-      '2026/12/15(火)',
-      '2026/12/16(水)',
-      '2026/12/17(木)',
-      '2026/12/18(金)',
-      '2026/12/19(土)',
-      '2026/12/20(日)',
-      '2026/12/21(月)',
+      '12/15(火)',
+      '12/16(水)',
+      '12/17(木)',
+      '12/18(金)',
+      '12/19(土)',
+      '12/20(日)',
+      '12/21(月)',
     ];
     expect(rows()).toEqual([
       ['店舗名', ...dates, '平均'],
-      ['新宿の店舗', cell(6, 1, 2, 3), ...Array(6).fill(cell(0, 0, 0, 0)), cell('0.9', '0.1', '0.3', '0.4')],
-      ['地区未設定の店舗', ...Array(6).fill(cell(0, 0, 0, 0)), cell(4, 4, 0, 0), cell('0.6', '0.6', '0.0', '0.0')],
+      ['新宿の店舗', cell(6, 1, 2, 3), ...Array(6).fill(emptyCell), cell('0.9', '0.1', '0.3', '0.4')],
+      ['地区未設定の店舗', ...Array(6).fill(emptyCell), cell(4, 4, 0), cell('0.6', '0.6', '0.0')],
     ]);
 
-    // 背景色とアイコンで見分けられるよう、項目ごとに区別する。
+    // アイコンと棒の色で見分けられるよう、内訳ごとに区別する。
     for (const column of ['td:nth-child(2)', 'td.summary-average']) {
-      const items = Array.from(page.querySelectorAll(`tbody tr:first-child ${column} dl > div`), item => [
+      const firstRow = page.querySelector(`tbody tr:first-child ${column}`)!;
+      const icons = Array.from(firstRow.querySelectorAll('.visit-group'), item => [
         item.getAttribute('data-group'),
         item.querySelector('path')?.getAttribute('d'),
       ]);
-      expect(items).toEqual([['total', undefined], ...visitGroups.map(({ key, path }) => [key, path])]);
+      expect(icons).toEqual(visitGroups.map(({ key, path }) => [key, path]));
+      const bars = Array.from(firstRow.querySelectorAll('.visit-bar > span'), bar => bar.getAttribute('data-group'));
+      expect(bars).toEqual(visitGroups.map(({ key }) => key));
     }
+  });
+
+  it('表示中の店舗と日付の中で最も多い人数を基準に、背景の濃さを決める', () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, respond } = mount();
+    respond(
+      [kantoStore, unknownRegionStore],
+      [summary('store-kanto', '2026-12-15', [5, 5, 0]), summary('store-unknown', '2026-12-15', [10, 10, 0])],
+    );
+    const heat = Array.from(page.querySelectorAll<HTMLElement>('tbody td:nth-child(2) .visit-cell'), item =>
+      item.style.getPropertyValue('--visit-heat'),
+    );
+    expect(heat).toEqual(['0.5', '1']);
+  });
+
+  describe('7日間の概要', () => {
+    const tiles = (page: HTMLElement) =>
+      Array.from(page.querySelectorAll('.overview-tile'), tile => tile.textContent?.replace(/\s+/g, ''));
+
+    it('選んだ地方の全店舗を合わせた合計・平均・最も多かった日・男女比を表示し、地方の切り替えに合わせる', async () => {
+      const { fixture, page, respond, select } = mount();
+      respond(
+        [kantoStore, unknownRegionStore],
+        [
+          summary('store-kanto', '2026-12-19', [6, 2, 1]),
+          summary('store-unknown', '2026-12-19', [0, 1, 0]),
+          summary('store-unknown', '2026-12-20', [3, 1, 0]),
+        ],
+      );
+      expect(tiles(page)).toEqual([
+        '7日間の合計5人2026/12/15〜12/21',
+        '1日の平均0.7人関西の1店舗の合計',
+        '最も多かった日12/20(日)4人',
+        '男女比男性60%女性40%',
+      ]);
+
+      await select('関東');
+      fixture.detectChanges();
+      expect(tiles(page)).toEqual([
+        '7日間の合計14人2026/12/15〜12/21',
+        '1日の平均2.0人関東の2店舗の合計',
+        '最も多かった日12/19(土)10人',
+        '男女比男性69%女性31%不明の1人を除く',
+      ]);
+    });
+
+    it('全店舗が0人のときは、最も多かった日と男女比を出さない', () => {
+      const { page, respond } = mount();
+      respond([unknownRegionStore]);
+      expect(tiles(page).slice(2)).toEqual(['最も多かった日—', '男女比—']);
+    });
+
+    it('店舗がないときは表示しない', () => {
+      const { page, respond } = mount();
+      respond([kantoStore]);
+      expect(page.querySelector('.overview')).toBeNull();
+    });
   });
 
   it('選んだ地方の店舗だけを並べ、切り替えても取得し直さない', async () => {
@@ -219,7 +281,7 @@ describe('StoreVisitorSummaryComponent', () => {
     fixture.detectChanges();
 
     expect(storeNames()).toEqual(['新宿の店舗', '地区未設定の店舗']);
-    expect(rows()[1].slice(-2)).toEqual([cell(14, 7, 7, 0), cell('2.0', '1.0', '1.0', '0.0')]);
+    expect(rows()[1].slice(-2)).toEqual([cell(14, 7, 7), cell('2.0', '1.0', '1.0')]);
   });
 
   it('店舗がないときと取得に失敗したときは、一覧を出さずに知らせる', () => {
