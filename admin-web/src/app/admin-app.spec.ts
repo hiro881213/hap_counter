@@ -115,6 +115,21 @@ describe('AdminAppComponent', () => {
     expect(await menu.getItems({ text: /管理ホーム/ })).toHaveLength(1);
   });
 
+  it('opens the store visitor summary from the home card', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLAnchorElement>('nav a[href="/store-visitor-summary"]')!.click();
+
+    await expect.poll(() => router.url).toBe('/store-visitor-summary');
+    fixture.detectChanges();
+    expect(page.querySelector('main h1')?.textContent).toBe('店舗別人数集計');
+  });
+
   it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
