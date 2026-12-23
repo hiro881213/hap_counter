@@ -90,6 +90,16 @@ describe('StoreVisitorDetailComponent', () => {
     expect(page.querySelector<HTMLInputElement>('.visitor-search input')?.value).toBe('');
   });
 
+  it('一覧だけをスクロールさせ、絞り込みを変えると先頭に戻す', () => {
+    const { page, press } = setup();
+    const scroller = page.querySelector<HTMLElement>('.visitor-scroll')!;
+    expect(scroller.querySelector('table')).not.toBeNull();
+    expect(scroller.querySelector('.visitor-filter')).toBeNull();
+    scroller.scrollTop = 100;
+    press('男性 3');
+    expect(scroller.scrollTop).toBe(0);
+  });
+
   it('来店日数順では日数が同じ来店者を新しい順のまま並べ、新しい順に戻せる', () => {
     const { names, press } = setup();
     press('来店日数順');

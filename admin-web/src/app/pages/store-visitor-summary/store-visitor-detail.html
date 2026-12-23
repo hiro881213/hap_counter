@@ -93,42 +93,44 @@
             <button mat-button type="button" (click)="clearFilter()">条件をクリア</button>
           </div>
         } @else {
-          <table aria-labelledby="visitor-list-title">
-            <colgroup>
-              <col class="visitor-name-column" />
-              <col class="visitor-days-column" />
-              <col />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">来店者名</th>
-                <th scope="col" class="visitor-days">来店日数</th>
-                <th scope="col">来店年月日</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
+          <div #scroller class="visitor-scroll" tabindex="0" role="region" aria-labelledby="visitor-list-title">
+            <table aria-labelledby="visitor-list-title">
+              <colgroup>
+                <col class="visitor-name-column" />
+                <col class="visitor-days-column" />
+                <col />
+              </colgroup>
+              <thead>
                 <tr>
-                  <th scope="row">
-                    <div class="visitor-name">
-                      <svg [appPostAvatar]="visitor.authorType"></svg>
-                      <span>{{ visitor.authorName }}</span>
-                    </div>
-                  </th>
-                  <td class="visitor-days" [class.visitor-repeater]="visitor.dates.length > 1">
-                    <b>{{ visitor.dates.length | number }}</b>日
-                  </td>
-                  <td>
-                    <ul class="visit-dates">
-                      @for (visit of visitor.dates; track visit.date) {
-                        <li><time [attr.datetime]="visit.date">{{ visit.date | date: visit.format }}<span [attr.data-weekday]="weekday(visit.date)">({{ weekday(visit.date) }})</span></time></li>
-                      }
-                    </ul>
-                  </td>
+                  <th scope="col">来店者名</th>
+                  <th scope="col" class="visitor-days">来店日数</th>
+                  <th scope="col">来店年月日</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
+                  <tr>
+                    <th scope="row">
+                      <div class="visitor-name">
+                        <svg [appPostAvatar]="visitor.authorType"></svg>
+                        <span>{{ visitor.authorName }}</span>
+                      </div>
+                    </th>
+                    <td class="visitor-days" [class.visitor-repeater]="visitor.dates.length > 1">
+                      <b>{{ visitor.dates.length | number }}</b>日
+                    </td>
+                    <td>
+                      <ul class="visit-dates">
+                        @for (visit of visitor.dates; track visit.date) {
+                          <li><time [attr.datetime]="visit.date">{{ visit.date | date: visit.format }}<span [attr.data-weekday]="weekday(visit.date)">({{ weekday(visit.date) }})</span></time></li>
+                        }
+                      </ul>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
       }
     </section>

@@ -42,7 +42,7 @@ export const adminRoutes: Routes = [
     path: 'store-visitor-summary/:id',
     loadComponent: () =>
       import('./pages/store-visitor-summary/store-visitor-detail').then(m => m.StoreVisitorDetailComponent),
-    data: { hideHeader: true },
+    data: { hideHeader: true, fitViewport: true },
     title: '店舗来店人数詳細 | hap_counter 管理',
   },
 ];

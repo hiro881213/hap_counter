@@ -1,6 +1,6 @@
 import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, type ElementRef, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -73,6 +73,17 @@ export class StoreVisitorDetailComponent {
       dates: visitDateLabels(visitor.visitDates),
     })),
   );
+
+  private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
+
+  constructor() {
+    // 絞り込みや並び順を変えたら、一覧の先頭から表示し直す。
+    effect(() => {
+      this.rows();
+      const scroller = this.scroller();
+      if (scroller) scroller.nativeElement.scrollTop = 0;
+    });
+  }
 
   protected clearFilter(): void {
     this.keyword.set('');

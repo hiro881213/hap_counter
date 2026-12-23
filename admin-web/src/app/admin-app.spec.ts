@@ -166,6 +166,8 @@ describe('AdminAppComponent', () => {
     expect(router.url).toBe('/store-visitor-summary/store-a');
     expect(document.title).toBe('店舗来店人数詳細 | hap_counter 管理');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗来店人数詳細');
+    // 見出しと概要を残せるよう、画面の高さに収めて来店者一覧だけをスクロールさせる。
+    expect(page.classList).toContain('fit-viewport');
     expect(page.querySelector('.navigation-trigger')).toBeNull();
     expect(page.querySelector('main [role="status"]')?.textContent).toBe('店舗情報を読み込んでいます。');
     http.expectOne('/api/admin/happing-bars').flush([
