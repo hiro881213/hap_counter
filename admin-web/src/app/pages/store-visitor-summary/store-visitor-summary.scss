@@ -39,12 +39,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-// 狭い画面や低い画面では補足も隠して、一覧の高さを残す。
 @media (max-width: 48rem), (max-height: 42rem) {
-  .overview-tile .overview-note {
-    display: none;
-  }
-
   .legend {
     padding-block: 0.5rem 0.375rem;
   }

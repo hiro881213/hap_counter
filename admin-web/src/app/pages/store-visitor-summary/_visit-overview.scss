@@ -70,7 +70,7 @@
     }
   }
 
-  // 狭い画面や低い画面では概要を小さくする。
+  // 狭い画面や低い画面では概要を小さくし、補足を隠して、一覧の高さを残す。
   @media (max-width: 48rem), (max-height: 42rem) {
     .overview-tile {
       padding: 0.5rem 0.875rem;
@@ -79,6 +79,10 @@
 
     .overview-value {
       font-size: 1.375rem;
+    }
+
+    .overview-tile .overview-note {
+      display: none;
     }
   }
 

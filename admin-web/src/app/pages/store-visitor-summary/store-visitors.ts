@@ -1,5 +1,6 @@
 import type { components } from '../../../../../api-types/schema';
 import { postAvatars } from '../store-list/post-avatars';
+import { maleRatio } from './visit-totals';
 
 export type StoreVisitor = Readonly<components['schemas']['StoreVisitorInfo']>;
 export type VisitorType = StoreVisitor['authorType'];
@@ -11,30 +12,25 @@ const visitorTypes = Object.keys(postAvatars) as VisitorType[];
 /** 来店者がいる種類だけを、男性・女性・カップル・謎の人の順に返す。 */
 export function visitorTypeCounts(visitors: readonly StoreVisitor[]) {
   return visitorTypes
-    .map(type => ({
-      type,
-      label: postAvatars[type].label,
-      count: visitors.filter(visitor => visitor.authorType === type).length,
-    }))
+    .map(type => ({ type, label: postAvatars[type].label, count: countType(visitors, type) }))
     .filter(({ count }) => count > 0);
 }
 
 /** 来店者全員の概要。来店者がいないときは null にする。 */
 export function visitorOverview(visitors: readonly StoreVisitor[]) {
   if (!visitors.length) return null;
-  const count = (type: VisitorType) => visitors.filter(visitor => visitor.authorType === type).length;
   const dates = visitors.flatMap(visitor => visitor.visitDates).sort();
   const repeaters = visitors.filter(visitor => visitor.visitDates.length > 1).length;
-  const male = count('MAN');
-  const known = male + count('WOMAN');
+  const male = countType(visitors, 'MAN');
+  const female = countType(visitors, 'WOMAN');
   return {
     total: visitors.length,
     repeaters,
     repeaterRatio: repeaters / visitors.length,
     firstDate: dates.at(0),
     lastDate: dates.at(-1),
-    maleRatio: known ? male / known : null,
-    otherCount: visitors.length - known,
+    maleRatio: maleRatio(male, female),
+    otherCount: visitors.length - male - female,
   };
 }
 
@@ -56,6 +52,10 @@ export function visitDateLabels(dates: readonly string[]) {
     date,
     format: date.slice(0, 4) === dates[index - 1]?.slice(0, 4) ? 'MM/dd' : 'yyyy/MM/dd',
   }));
+}
+
+function countType(visitors: readonly StoreVisitor[], type: VisitorType): number {
+  return visitors.filter(visitor => visitor.authorType === type).length;
 }
 
 /** 全角と半角、大文字と小文字、ひらがなとカタカナを区別せずに探す。 */

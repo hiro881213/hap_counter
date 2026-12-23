@@ -13,6 +13,11 @@ export function sumVisits(counts: readonly VisitGroupCounts[]): VisitGroupCounts
   };
 }
 
+/** 男性と女性の合計に占める男性の割合。どちらもいないときは null にする。 */
+export function maleRatio(male: number, female: number): number | null {
+  return male + female ? male / (male + female) : null;
+}
+
 /** 0人の日も含めて割る。 */
 export function averageVisits(counts: readonly VisitGroupCounts[]): VisitGroupCounts {
   const { maleCount, femaleCount, unknownGenderCount } = sumVisits(counts);

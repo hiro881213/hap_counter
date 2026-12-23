@@ -63,6 +63,21 @@ describe('StoreVisitorDetailComponent', () => {
     ]);
   });
 
+  it('来店者がいる種類だけを人数付きで選べるようにし、絞り込んでも概要は全員のままにする', () => {
+    const { page, press } = setup();
+    const total = () => page.querySelector('.overview-total .overview-value')?.textContent;
+    const types = Array.from(page.querySelectorAll('.visitor-types button'), button => button.textContent?.trim());
+    expect(types).toEqual(['すべて', '男性 3', '女性 1', 'カップル 1']);
+    press('女性 1');
+    expect(total()).toBe('5人');
+  });
+
+  it('2日以上来店した人の来店日数だけを目立たせる', () => {
+    const { page } = setup();
+    const repeaters = Array.from(page.querySelectorAll('.visitor-repeater'), cell => cell.textContent?.trim());
+    expect(repeaters).toEqual(['2日', '3日']);
+  });
+
   it('文字の種類を区別せずに名前で探し、種類での絞り込みと組み合わせる', () => {
     const { names, count, search, press } = setup();
     search('あいり');
