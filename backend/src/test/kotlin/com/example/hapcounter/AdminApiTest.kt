@@ -679,6 +679,57 @@ class AdminApiTest {
     }
 
     @Test
+    fun `author visit history allows one row per store author and page with up to 10 dates and is removed with the store`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        fun dates(count: Int) = (1..count).joinToString(",", "{", "}") { "2026/12/%02d".format(it) }
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, author: String, page: Int, visits: String = "{}") = sql.executeUpdate(
+                    "INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) " +
+                        "VALUES ('$store', '$author', $page, '$visits')",
+                )
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                insert(first, "常連", 1, dates(10))
+                insert(first, "常連", 9999)
+                insert(first, "🌱".repeat(32), 1)
+                insert(second, "常連", 1)
+                expectError("23505") { insert(first, "常連", 1) }
+                expectError("23503") { insert(UUID.randomUUID().toString(), "常連", 1) }
+                expectError("22001") { insert(first, "あ".repeat(33), 1) }
+                expectError("22003") { insert(first, "常連", 10000) }
+                expectError("23514") { insert(first, "常連", -1) }
+                expectError("23514") { insert(first, "常連", 2, dates(11)) }
+                expectError("23514") { insert(first, "常連", 2, "{2026/12/01,NULL}") }
+
+                sql.executeQuery("""
+                    SELECT to_char(visit_dates[10], 'YYYY/MM/DD'), cardinality(visit_dates)
+                    FROM bbs_author_visit_history WHERE bar_id = '$first' AND author_name = '常連' AND page = 1
+                """.trimIndent()).use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals("2026/12/10", rows.getString(1))
+                    assertEquals(10, rows.getInt(2))
+                }
+                sql.executeUpdate("UPDATE bbs_author_visit_history SET visit_dates = '{2026/12/23}' WHERE bar_id = '$second'")
+                sql.executeQuery("SELECT id, updated_at > created_at FROM bbs_author_visit_history WHERE bar_id = '$second'").use { rows ->
+                    assertTrue(rows.next())
+                    assertNotNull(rows.getObject(1))
+                    assertTrue(rows.getBoolean(2))
+                }
+
+                mvc.perform(delete("$stores/$first")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT bar_id FROM bbs_author_visit_history").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(UUID.fromString(second), rows.getObject(1))
+                    assertFalse(rows.next())
+                }
+            }
+        }
+    }
+
+    @Test
     fun `store author exclusions persist independently of other stores`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
