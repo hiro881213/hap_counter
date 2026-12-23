@@ -38,6 +38,14 @@ describe('VisitSummaryComponent', () => {
     expect(pending.page.querySelector('time')).toBeNull();
   });
 
+  it('来店者がいるときだけ、男女の割合のグラフを表示する', () => {
+    const chart = (counts: { maleCount: number; femaleCount: number; unknownGenderCount: number }) =>
+      render({ visitDate, counts: { visitDate, ...counts } }).page.querySelector('app-chart');
+    expect(chart({ maleCount: 0, femaleCount: 0, unknownGenderCount: 1 })).not.toBeNull();
+    expect(chart({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 })).toBeNull();
+    expect(render(null).page.querySelector('app-chart')).toBeNull();
+  });
+
   it('集計できなかった場合は人数を出さずに知らせる', () => {
     const { page, texts } = render({ visitDate, counts: null });
     expect(texts('[role="alert"]')[0]).toContain('来店者を集計できませんでした');

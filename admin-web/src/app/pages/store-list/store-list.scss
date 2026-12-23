@@ -1,8 +1,8 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
-@use '../store-visitor-summary/visit-overview';
+@use '../../shared/overview-tiles';
 
-@include visit-overview.tiles;
+@include overview-tiles.tiles;
 
 :host {
   --list-table-min-width: 72rem;
@@ -18,7 +18,6 @@
 .overview {
   flex: none;
   margin-block-end: 1rem;
-  font-variant-numeric: tabular-nums;
 
   @media (max-width: 48rem), (max-height: 42rem) {
     display: none;

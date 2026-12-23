@@ -9,10 +9,10 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
-import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
@@ -30,8 +30,8 @@ import { loadStoreRegion } from './store-region';
   selector: 'app-store-list',
   imports: [
     AdminListComponent,
-    AutoAnimateDirective,
     AnalysisStatusComponent,
+    AutoAnimateDirective,
     DatePipe,
     ListDeleteButtonComponent,
     ListEditButtonComponent,

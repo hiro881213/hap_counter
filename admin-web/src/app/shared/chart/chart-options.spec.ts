@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stackedBarOptions } from './chart-options';
+import { donutOptions, stackedBarOptions } from './chart-options';
 
 /** 確認する設定だけの型 */
 interface BarOptions {
@@ -48,5 +48,22 @@ describe('stackedBarOptions', () => {
     const html = tooltip.formatter([{ dataIndex: 0 }]);
     expect(html).not.toContain('<img');
     expect(html).toContain('3人');
+  });
+
+  it('名前を間引いて表示しても、指定した名前に色を付ける', () => {
+    const { xAxis } = stackedBarOptions({
+      categories: [{ name: '金' }, { name: '土', color: '#00f' }],
+      series: [{ name: '人数', color: '#000', values: [1, 2] }],
+      unit: '人',
+    }) as unknown as { xAxis: { axisLabel: { color: (name: string, index: number) => string } } };
+    expect(xAxis.axisLabel.color('土', 0)).toBe('#00f');
+    expect(xAxis.axisLabel.color('金', 1)).not.toBe('#00f');
+  });
+});
+
+describe('donutOptions', () => {
+  it('吹き出しに人数と割合を表示する', () => {
+    const { tooltip } = donutOptions([{ name: '男性', color: '#000', value: 1200 }], '人');
+    expect(tooltip.formatter({ dataIndex: 0, percent: 66.67 })).toBe('<b>男性 1,200人（67%）</b>');
   });
 });

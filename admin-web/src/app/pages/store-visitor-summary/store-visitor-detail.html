@@ -61,93 +61,93 @@
       </section>
     }
     <div class="visitor-layout" [attr.data-view]="chart() ? view() : 'LIST'">
-    <section class="visitor-list" aria-labelledby="visitor-list-title">
-      <div class="visitor-list-header">
-        <h3 id="visitor-list-title">来店者一覧</h3>
-        @if (visitors()?.items; as items) {
-          <span class="visitor-count" aria-live="polite">
-            @if (rows().length !== items.length) {{{ rows().length | number }} / }{{ items.length | number }}人</span>
-        }
-      </div>
-      @if (!visitors()) {
-        <p role="status">来店者を読み込んでいます。</p>
-      } @else if (!visitors()?.items) {
-        <p role="alert">来店者一覧を取得できませんでした。</p>
-      } @else if (!visitors()?.items?.length) {
-        <p role="status">表示できる来店者がいません。</p>
-      } @else {
-        <div class="visitor-filter">
-          <mat-form-field class="visitor-search" appearance="outline" subscriptSizing="dynamic">
-            <mat-label>来店者名で検索</mat-label>
-            <input matInput type="search" autocomplete="off" [value]="keyword()" #search
-              (input)="keyword.set(search.value)" />
-          </mat-form-field>
-          <mat-button-toggle-group class="visitor-types" aria-label="来店者の種類" hideSingleSelectionIndicator
-            [value]="type()" (change)="type.set($event.value)">
-            <mat-button-toggle value="ALL">すべて</mat-button-toggle>
-            @for (item of typeCounts(); track item.type) {
-              <mat-button-toggle [value]="item.type">{{ item.label }} <span class="type-count">{{ item.count | number }}</span></mat-button-toggle>
-            }
-          </mat-button-toggle-group>
-          <mat-button-toggle-group class="visitor-order" aria-label="並び順" hideSingleSelectionIndicator
-            [value]="order()" (change)="order.set($event.value)">
-            <mat-button-toggle value="LATEST">新しい順</mat-button-toggle>
-            <mat-button-toggle value="FREQUENT">来店日数順</mat-button-toggle>
-          </mat-button-toggle-group>
+      <section class="visitor-list" aria-labelledby="visitor-list-title">
+        <div class="visitor-list-header">
+          <h3 id="visitor-list-title">来店者一覧</h3>
+          @if (visitors()?.items; as items) {
+            <span class="visitor-count" aria-live="polite">
+              @if (rows().length !== items.length) {{{ rows().length | number }} / }{{ items.length | number }}人</span>
+          }
         </div>
-        @if (!rows().length) {
-          <div class="visitor-empty">
-            <p role="status">条件に合う来店者がいません。</p>
-            <button mat-button type="button" (click)="clearFilter()">条件をクリア</button>
-          </div>
+        @if (!visitors()) {
+          <p role="status">来店者を読み込んでいます。</p>
+        } @else if (!visitors()?.items) {
+          <p role="alert">来店者一覧を取得できませんでした。</p>
+        } @else if (!visitors()?.items?.length) {
+          <p role="status">表示できる来店者がいません。</p>
         } @else {
-          <div #scroller class="visitor-scroll" tabindex="0" role="region" aria-labelledby="visitor-list-title">
-            <table aria-labelledby="visitor-list-title">
-              <colgroup>
-                <col class="visitor-name-column" />
-                <col class="visitor-days-column" />
-                <col />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">来店者名</th>
-                  <th scope="col" class="visitor-days">来店日数</th>
-                  <th scope="col">来店年月日</th>
-                </tr>
-              </thead>
-              <tbody appAutoAnimate>
-                @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
-                  <tr>
-                    <th scope="row">
-                      <div class="visitor-name">
-                        <svg [appPostAvatar]="visitor.authorType"></svg>
-                        <span>{{ visitor.authorName }}</span>
-                      </div>
-                    </th>
-                    <td class="visitor-days" [class.visitor-repeater]="visitor.dates.length > 1">
-                      <b>{{ visitor.dates.length | number }}</b>日
-                    </td>
-                    <td>
-                      <ul class="visit-dates">
-                        @for (visit of visitor.dates; track visit.date) {
-                          <li><time [attr.datetime]="visit.date">{{ visit.date | date: visit.format }}<span [attr.data-weekday]="weekday(visit.date)">({{ weekday(visit.date) }})</span></time></li>
-                        }
-                      </ul>
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+          <div class="visitor-filter">
+            <mat-form-field class="visitor-search" appearance="outline" subscriptSizing="dynamic">
+              <mat-label>来店者名で検索</mat-label>
+              <input matInput type="search" autocomplete="off" [value]="keyword()" #search
+                (input)="keyword.set(search.value)" />
+            </mat-form-field>
+            <mat-button-toggle-group class="visitor-types" aria-label="来店者の種類" hideSingleSelectionIndicator
+              [value]="type()" (change)="type.set($event.value)">
+              <mat-button-toggle value="ALL">すべて</mat-button-toggle>
+              @for (item of typeCounts(); track item.type) {
+                <mat-button-toggle [value]="item.type">{{ item.label }} <span class="type-count">{{ item.count | number }}</span></mat-button-toggle>
+              }
+            </mat-button-toggle-group>
+            <mat-button-toggle-group class="visitor-order" aria-label="並び順" hideSingleSelectionIndicator
+              [value]="order()" (change)="order.set($event.value)">
+              <mat-button-toggle value="LATEST">新しい順</mat-button-toggle>
+              <mat-button-toggle value="FREQUENT">来店日数順</mat-button-toggle>
+            </mat-button-toggle-group>
           </div>
+          @if (!rows().length) {
+            <div class="visitor-empty">
+              <p role="status">条件に合う来店者がいません。</p>
+              <button mat-button type="button" (click)="clearFilter()">条件をクリア</button>
+            </div>
+          } @else {
+            <div #scroller class="visitor-scroll" tabindex="0" role="region" aria-labelledby="visitor-list-title">
+              <table aria-labelledby="visitor-list-title">
+                <colgroup>
+                  <col class="visitor-name-column" />
+                  <col class="visitor-days-column" />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">来店者名</th>
+                    <th scope="col" class="visitor-days">来店日数</th>
+                    <th scope="col">来店年月日</th>
+                  </tr>
+                </thead>
+                <tbody appAutoAnimate>
+                  @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
+                    <tr>
+                      <th scope="row">
+                        <div class="visitor-name">
+                          <svg [appPostAvatar]="visitor.authorType"></svg>
+                          <span>{{ visitor.authorName }}</span>
+                        </div>
+                      </th>
+                      <td class="visitor-days" [class.visitor-repeater]="visitor.dates.length > 1">
+                        <b>{{ visitor.dates.length | number }}</b>日
+                      </td>
+                      <td>
+                        <ul class="visit-dates">
+                          @for (visit of visitor.dates; track visit.date) {
+                            <li><time [attr.datetime]="visit.date">{{ visit.date | date: visit.format }}<span [attr.data-weekday]="weekday(visit.date)">({{ weekday(visit.date) }})</span></time></li>
+                          }
+                        </ul>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         }
-      }
-    </section>
-    @if (chart(); as chart) {
-      <section class="visitor-chart" aria-labelledby="visitor-chart-title">
-        <h3 id="visitor-chart-title">日ごとの来店者数</h3>
-        <app-chart label="日ごとの来店者数の棒グラフ。来店年月日は来店者一覧でも確認できます。" [options]="chart" />
       </section>
-    }
+      @if (chart(); as chart) {
+        <section class="visitor-chart" aria-labelledby="visitor-chart-title">
+          <h3 id="visitor-chart-title">日ごとの来店者数</h3>
+          <app-chart label="日ごとの来店者数の棒グラフ。来店年月日は来店者一覧でも確認できます。" [options]="chart" />
+        </section>
+      }
     </div>
   } @else {
     <p role="status">{{ detail()?.message }}</p>

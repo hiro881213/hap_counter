@@ -5,11 +5,11 @@ import { MatDialog } from '@angular/material/dialog';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { ChartComponent } from '../../shared/chart/chart';
 import { accentColor, stackedBarOptions } from '../../shared/chart/chart-options';
-import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
-import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
 import {

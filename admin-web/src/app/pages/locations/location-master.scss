@@ -1,8 +1,8 @@
 @use '../../shared/admin-list/admin-table';
 @use '../../shared/admin-page';
-@use '../store-visitor-summary/visit-overview';
+@use '../../shared/overview-tiles';
 
-@include visit-overview.tiles;
+@include overview-tiles.tiles;
 
 :host {
   --list-table-min-width: 60rem;
@@ -16,7 +16,6 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
   gap: 0.875rem;
   margin-block-end: 1.25rem;
-  font-variant-numeric: tabular-nums;
 
   @media (max-width: 56rem) {
     grid-template-columns: minmax(0, 1fr);
