@@ -11,7 +11,7 @@
     "eslint": "^10.17.0",
     "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
-    "typescript-eslint": "^8.76.0"
+    "typescript-eslint": "^8.77.0"
   },
   "scripts": {
     "api:generate": "openapi-typescript backend/src/main/resources/static/openapi.yaml -o api-types/schema.d.ts",
