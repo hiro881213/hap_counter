@@ -21,6 +21,35 @@
       一括BBS解析
     </span>
   </button>
+
+  @if (analysisOverview(); as overview) {
+    <section listSummary class="overview" aria-label="BBS解析の概要">
+      <dl class="overview-tiles">
+        <div class="overview-tile overview-total">
+          <dt>BBS解析が有効</dt>
+          <dd class="overview-value">{{ overview.enabled }}<small>店舗</small></dd>
+          <dd class="overview-note">{{ region() }}の{{ overview.total }}店舗のうち</dd>
+        </div>
+        <div class="overview-tile">
+          <dt>直近の解析に成功</dt>
+          <dd class="overview-value">{{ overview.succeeded }}<small>店舗</small></dd>
+        </div>
+        <div class="overview-tile" [class.overview-alert]="overview.failed">
+          <dt>直近の解析に失敗</dt>
+          <dd class="overview-value">{{ overview.failed }}<small>店舗</small></dd>
+        </div>
+        <div class="overview-tile">
+          <dt>最後の解析</dt>
+          @if (overview.lastExecutedAt; as at) {
+            <dd class="overview-value">{{ at | date: 'HH:mm' : '+0900' }}</dd>
+            <dd class="overview-note">{{ at | date: 'yyyy/MM/dd' : '+0900' }}</dd>
+          } @else {
+            <dd class="overview-value">—</dd>
+          }
+        </div>
+      </dl>
+    </section>
+  }
 </app-admin-list>
 
 <ng-template #table>
@@ -49,7 +78,7 @@
         <th scope="col" aria-label="操作"></th>
       </tr>
     </thead>
-    <tbody>
+    <tbody appAutoAnimate>
       @for (bar of regionRecords(); track bar.id) {
         @let detailRoute = ['/stores', bar.id, 'bbs-analysis'];
         @let status = bar.bbsAnalyticsStatus ?? 'PENDING';

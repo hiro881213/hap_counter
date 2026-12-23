@@ -13,6 +13,7 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
@@ -36,6 +37,7 @@ interface Registration {
   selector: 'app-analysis-error-posts',
   imports: [
     AdminListComponent,
+    AutoAnimateDirective,
     DatePipe,
     ListDeleteButtonComponent,
     ListUndoButtonComponent,

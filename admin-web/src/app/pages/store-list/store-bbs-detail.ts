@@ -30,6 +30,7 @@ import {
   tap,
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { currentPostDate } from '../../shared/post-date';
@@ -92,6 +93,7 @@ const loading: StoreBbsDetail = {
   imports: [
     AnalysisStatusComponent,
     AsyncPipe,
+    AutoAnimateDirective,
     BbsHtmlViewerComponent,
     DatePipe,
     ExcludedAuthorsComponent,

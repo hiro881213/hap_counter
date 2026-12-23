@@ -126,53 +126,57 @@
               <mat-spinner [diameter]="48" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'"
                 [class.post-progress]="!!list" [style.top.px]="list ? visibleCenter(thread, viewportHeight | async) : null" />
             }
-            @for (post of list?.items; track post.id) {
-              <article class="post">
-                <div class="post-author-actions">
-                  <svg [appPostAvatar]="post.authorType"></svg>
-                  <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                    [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list!.items.length === 1 ? detail : null)"></button>
-                </div>
-                <div class="post-body">
-                  <div class="post-meta">
-                    <strong>{{ post.authorName }}</strong>
-                    @if (post.postedAt) {
-                      <time [attr.datetime]="post.postedAt">{{ post.postedAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
-                    } @else {
-                      <span>投稿日時不明</span>
-                    }
-                    @let analysis = post.analysisStatus();
-                    <span class="post-analysis" [attr.data-status]="analysis">解析：{{ analysis ? postAnalysisLabels[analysis] : '未設定' }}</span>
-                    <span>No.{{ post.internalNo }}</span>
-                  </div>
-                  <div class="post-message">
-                    <div class="post-bubble">
-                      <h4>{{ post.title }}</h4>
-                      <div class="post-content">{{ post.content }}</div>
+            @if (list) {
+              <div appAutoAnimate>
+                @for (post of list.items; track post.id) {
+                  <article class="post">
+                    <div class="post-author-actions">
+                      <svg [appPostAvatar]="post.authorType"></svg>
+                      <button appListDelete class="post-delete" matTooltip="投稿を削除"
+                        [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                        [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
                     </div>
-                    @let editor = post.editor;
-                    @let saving = editor.saving();
-                    <div class="visit-controls">
-                      <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
-                        <mat-label>来店年月日</mat-label>
-                        <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="saving"
-                          (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
-                        <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
-                        <mat-datepicker #visitPicker />
-                      </mat-form-field>
-                      <app-visit-counts [editor]="editor" />
-                      <button mat-flat-button type="button" [disabled]="!editor.date() || saving || running() || deleteState() === 'deleting'"
-                        (click)="saveVisit(store.id, post)">
-                        {{ saving ? '保存中…' : '保存' }}
-                      </button>
-                      @if (editor.state() === 'failed') {
-                        <span role="alert">保存できませんでした。もう一度お試しください。</span>
-                      }
+                    <div class="post-body">
+                      <div class="post-meta">
+                        <strong>{{ post.authorName }}</strong>
+                        @if (post.postedAt) {
+                          <time [attr.datetime]="post.postedAt">{{ post.postedAt | date:'yyyy/MM/dd HH:mm:ss':'+0900' }}</time>
+                        } @else {
+                          <span>投稿日時不明</span>
+                        }
+                        @let analysis = post.analysisStatus();
+                        <span class="post-analysis" [attr.data-status]="analysis">解析：{{ analysis ? postAnalysisLabels[analysis] : '未設定' }}</span>
+                        <span>No.{{ post.internalNo }}</span>
+                      </div>
+                      <div class="post-message">
+                        <div class="post-bubble">
+                          <h4>{{ post.title }}</h4>
+                          <div class="post-content">{{ post.content }}</div>
+                        </div>
+                        @let editor = post.editor;
+                        @let saving = editor.saving();
+                        <div class="visit-controls">
+                          <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
+                            <mat-label>来店年月日</mat-label>
+                            <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="saving"
+                              (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
+                            <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
+                            <mat-datepicker #visitPicker />
+                          </mat-form-field>
+                          <app-visit-counts [editor]="editor" />
+                          <button mat-flat-button type="button" [disabled]="!editor.date() || saving || running() || deleteState() === 'deleting'"
+                            (click)="saveVisit(store.id, post)">
+                            {{ saving ? '保存中…' : '保存' }}
+                          </button>
+                          @if (editor.state() === 'failed') {
+                            <span role="alert">保存できませんでした。もう一度お試しください。</span>
+                          }
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </article>
+                  </article>
+                }
+              </div>
             }
           </div>
         }

@@ -13,7 +13,7 @@
             <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6" />
           </svg>
         </span>
-        <h2><a class="card-link" routerLink="/store-visitor-summary">店舗別人数集計</a></h2>
+        <h2><a #summaryLink class="card-link" routerLink="/store-visitor-summary">店舗別人数集計</a></h2>
         <ng-container [ngTemplateOutlet]="arrow" />
       </div>
       <p class="visits-label">
@@ -22,15 +22,12 @@
       </p>
       @if (visits(); as visits) {
         <p class="visits-total">{{ visits.total | number }}<small>人</small></p>
-        <ol class="visits-chart" aria-label="日付ごとの来店人数">
+        <app-chart class="visits-chart" label="日付ごとの来店人数の棒グラフ" [options]="visits.chart"
+          (click)="summaryLink.click()" />
+        <!-- グラフと同じ人数を、読み上げ用に並べる。 -->
+        <ol class="visually-hidden visits-days" aria-label="日付ごとの来店人数">
           @for (day of visits.days; track day.date) {
-            <li>
-              <span class="visits-plot">
-                <span class="visits-count">{{ day.total | number }}<span class="visually-hidden">人</span></span>
-                <span class="visits-bar" [style.--visits-height]="day.height"></span>
-              </span>
-              <time [attr.datetime]="day.date" [attr.data-weekday]="day.weekday">{{ day.date | date: 'M/d' }}<small>({{ day.weekday }})</small></time>
-            </li>
+            <li>{{ day.date | date: 'M/d' }}({{ day.weekday }}) {{ day.total | number }}人</li>
           }
         </ol>
       } @else {

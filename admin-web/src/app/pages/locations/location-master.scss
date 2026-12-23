@@ -1,9 +1,43 @@
 @use '../../shared/admin-list/admin-table';
+@use '../../shared/admin-page';
+@use '../../shared/overview-tiles';
+
+@include overview-tiles.tiles;
 
 :host {
   --list-table-min-width: 60rem;
   --toggle-size: 1.75rem;
   --level-indent: 1.75rem;
+}
+
+// 左に件数を2列で、右に店舗が多い地区のグラフを並べる。
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 0.875rem;
+  margin-block-end: 1.25rem;
+
+  @media (max-width: 56rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .overview-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-tile {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+
+.chart-panel {
+  @include admin-page.chart-panel;
+
+  app-chart {
+    min-block-size: 13rem;
+  }
 }
 
 .location-level-column,

@@ -7,7 +7,30 @@
   [state]="list"
   [table]="table"
   (add)="openLocationDialog()"
-/>
+>
+  @if (overview(); as overview) {
+    <section listSummary class="overview" aria-label="場所の概要">
+      <dl class="overview-tiles">
+        <div class="overview-tile overview-total">
+          <dt>登録店舗</dt>
+          <dd class="overview-value">{{ overview.stores }}<small>店舗</small></dd>
+        </div>
+        @for (level of overview.levels; track level.label) {
+          <div class="overview-tile">
+            <dt>{{ level.label }}</dt>
+            <dd class="overview-value">{{ level.count }}<small>件</small></dd>
+          </div>
+        }
+      </dl>
+      @if (overview.chart; as chart) {
+        <div class="chart-panel">
+          <h2>店舗が多い地区</h2>
+          <app-chart label="地区ごとの登録店舗数の棒グラフ。同じ数を下の一覧でも確認できます。" [options]="chart" />
+        </div>
+      }
+    </section>
+  }
+</app-admin-list>
 
 <ng-template #table>
   <table aria-label="場所マスタ">
@@ -28,7 +51,7 @@
         <th scope="col" aria-label="操作"></th>
       </tr>
     </thead>
-    <tbody>
+    <tbody appAutoAnimate>
       @for (node of visibleRows(); track node.location.identifierId) {
         @let location = node.location;
         @let expanded = expandedLocationIds().has(location.identifierId);

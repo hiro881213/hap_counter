@@ -538,6 +538,27 @@ describe('StoreListComponent', () => {
     expect(await all.isIndeterminate()).toBe(true);
   });
 
+  it('shows an overview of the stores with BBS analysis enabled above the list', () => {
+    const { page, fixture, http } = mount();
+    const store = { ...analyzableStore, locationId: district.identifierId };
+    http.expectOne(storesUrl).flush([
+      { ...store, id: 'a', name: 'A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-22T15:36:00Z' },
+      { ...store, id: 'b', name: 'B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-21T15:36:00Z' },
+      { ...store, id: 'c', name: 'C', bbsAnalysisEnabled: false, bbsAnalyticsStatus: 'ERROR' },
+    ]);
+    http.expectOne(locationsUrl).flush([region, prefecture, district]);
+    selectRegion(page, '関東');
+    fixture.detectChanges();
+    const tiles = Array.from(page.querySelectorAll('.overview-tile'), tile => tile.textContent?.replace(/\s+/g, ''));
+    expect(tiles).toEqual([
+      'BBS解析が有効2店舗関東の3店舗のうち',
+      '直近の解析に成功1店舗',
+      '直近の解析に失敗1店舗',
+      '最後の解析00:362026/12/23',
+    ]);
+    expect(page.querySelector('.overview-alert')?.textContent).toContain('失敗');
+  });
+
   it('shows the latest BBS analysis status and only shows the execution time after an analysis', () => {
     const { page, fixture, http } = mount();
     const dates = { createdAt: fixtureTimestamp, updatedAt: fixtureTimestamp };

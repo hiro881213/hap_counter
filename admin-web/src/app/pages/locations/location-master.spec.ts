@@ -62,6 +62,13 @@ describe('LocationMasterComponent', () => {
     expect(counts()).toEqual(['3']);
   });
 
+  it('shows the number of stores and locations above the list', () => {
+    const { page } = mount();
+    const tiles = Array.from(page.querySelectorAll('.overview-tile'), tile => tile.textContent?.replace(/\s+/g, ''));
+    expect(tiles).toEqual(['登録店舗3店舗', '地方1件', '都道府県1件', '地区1件']);
+    expect(page.querySelector('.chart-panel h2')?.textContent).toBe('店舗が多い地区');
+  });
+
   it('opens the editor once from the edit button without toggling the row', () => {
     const { fixture, page } = mount();
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({

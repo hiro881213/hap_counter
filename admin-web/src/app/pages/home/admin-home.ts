@@ -4,6 +4,7 @@ import { Component, computed, inject, type Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, type Observable, of } from 'rxjs';
+import { ChartComponent } from '../../shared/chart/chart';
 import { loadLocations } from '../../shared/location-catalog';
 import { currentPostDate } from '../../shared/post-date';
 import { loadAnalysisErrorPosts } from '../analysis-error-posts/analysis-error-post';
@@ -13,7 +14,7 @@ import { errorPostOverview, locationOverview, storeOverview, visitOverview } fro
 
 @Component({
   selector: 'app-admin-home',
-  imports: [DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink],
+  imports: [ChartComponent, DatePipe, DecimalPipe, NgTemplateOutlet, RouterLink],
   templateUrl: './admin-home.html',
   styleUrl: './admin-home.scss',
 })

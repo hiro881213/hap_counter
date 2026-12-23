@@ -4,6 +4,7 @@
 
 @include visit-overview.tiles;
 @include visit-overview.weekday-colors;
+@include admin-page.toggle-group;
 
 // 人数の多さ（0〜1）を表す背景色。文字が読める濃さまでにする。
 @function heat-color($heat) {
@@ -61,6 +62,28 @@
   padding: 0.75rem 0.25rem 0.5rem;
   color: var(--color-text-muted);
   font-size: var(--font-size-caption);
+}
+
+.legend-hidden {
+  visibility: hidden;
+}
+
+.chart-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.875rem;
+
+  @media (max-width: 56rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.chart-panel {
+  @include admin-page.chart-panel;
+
+  app-chart {
+    min-block-size: 18rem;
+  }
 }
 
 .legend-item {

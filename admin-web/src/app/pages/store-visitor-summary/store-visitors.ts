@@ -34,6 +34,31 @@ export function visitorOverview(visitors: readonly StoreVisitor[]) {
   };
 }
 
+/** 日ごとの来店者数を種類別に数える。最初の来店日から最後の来店日までの、直近の days 日を古い順に返す。 */
+export function dailyVisitors(visitors: readonly StoreVisitor[], days: number) {
+  const visits = new Map<string, VisitorType[]>();
+  for (const { authorType, visitDates } of visitors) {
+    for (const date of visitDates) visits.set(date, [...(visits.get(date) ?? []), authorType]);
+  }
+  const sorted = [...visits.keys()].sort();
+  const dates: string[] = [];
+  const first = sorted.at(0);
+  // 来店者がいない日も0人として並べる。日付だけの文字列は UTC として読まれるため、UTC のまま1日ずつ戻る。
+  for (let date = sorted.at(-1); first && date && date >= first && dates.length < days; date = previousDate(date)) {
+    dates.unshift(date);
+  }
+  return {
+    dates,
+    series: visitorTypes
+      .map(type => ({ type, values: dates.map(date => (visits.get(date) ?? []).filter(item => item === type).length) }))
+      .filter(({ values }) => values.some(value => value > 0)),
+  };
+}
+
+function previousDate(date: string): string {
+  return new Date(Date.parse(date) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** 種類と名前で絞り込む。来店日数が同じ来店者は、API が返す最後の来店が新しい順のまま並べる。 */
 export function filterVisitors(
   visitors: readonly StoreVisitor[],

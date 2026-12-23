@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { StoreVisitorDetailComponent } from './store-visitor-detail';
-import { type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
+import { dailyVisitors, type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
 
 const visitors: readonly StoreVisitor[] = [
   { authorName: 'ＡＢＣ', authorType: 'MAN', visitDates: ['2026-12-22'] },
@@ -15,7 +15,7 @@ const visitors: readonly StoreVisitor[] = [
   { authorName: 'たろう', authorType: 'MAN', visitDates: ['2026-12-18'] },
 ];
 
-function setup() {
+function setup(items = visitors) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -27,7 +27,7 @@ function setup() {
   const fixture = TestBed.createComponent(StoreVisitorDetailComponent);
   const http = TestBed.inject(HttpTestingController);
   http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
-  http.expectOne('/api/admin/happing-bars/store-a/visitors').flush(visitors);
+  http.expectOne('/api/admin/happing-bars/store-a/visitors').flush(items);
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
   return {
@@ -41,7 +41,7 @@ function setup() {
       fixture.detectChanges();
     },
     press: (label: string) => {
-      const button = Array.from(page.querySelectorAll<HTMLButtonElement>('.visitor-list button'))
+      const button = Array.from(page.querySelectorAll<HTMLButtonElement>('.visitor-list button, .view-toggle button'))
         .find(item => item.textContent?.trim() === label)!;
       button.click();
       fixture.detectChanges();
@@ -70,6 +70,22 @@ describe('StoreVisitorDetailComponent', () => {
     expect(types).toEqual(['すべて', '男性 3', '女性 1', 'カップル 1']);
     press('女性 1');
     expect(total()).toBe('5人');
+  });
+
+  it('一覧とグラフを切り替え、来店者がいなければ切り替えとグラフを出さない', () => {
+    const { page, press } = setup();
+    const shown = () => page.querySelector('.visitor-layout')?.getAttribute('data-view');
+    expect(page.querySelector('.visitor-chart app-chart')).not.toBeNull();
+    expect(shown()).toBe('LIST');
+    press('グラフ');
+    expect(shown()).toBe('CHART');
+    press('一覧');
+    expect(shown()).toBe('LIST');
+
+    TestBed.resetTestingModule();
+    const empty = setup([]).page;
+    expect(empty.querySelector('.view-toggle')).toBeNull();
+    expect(empty.querySelector('.visitor-chart')).toBeNull();
   });
 
   it('2日以上来店した人の来店日数だけを目立たせる', () => {
@@ -137,5 +153,30 @@ describe('store-visitors', () => {
   it('来店者がいないときは概要を出さず、男女がいないときは男女比を出さない', () => {
     expect(visitorOverview([])).toBeNull();
     expect(visitorOverview([visitors[3]])?.maleRatio).toBeNull();
+  });
+});
+
+describe('dailyVisitors', () => {
+  it('来店者がいない日も0人として並べ、来店者がいる種類だけを返す', () => {
+    expect(
+      dailyVisitors(
+        [
+          { authorName: 'A', authorType: 'MAN', visitDates: ['2027-01-01', '2026-12-30'] },
+          { authorName: 'B', authorType: 'CAPPLE', visitDates: ['2027-01-01'] },
+        ],
+        14,
+      ),
+    ).toEqual({
+      dates: ['2026-12-30', '2026-12-31', '2027-01-01'],
+      series: [
+        { type: 'MAN', values: [1, 0, 1] },
+        { type: 'CAPPLE', values: [0, 0, 1] },
+      ],
+    });
+  });
+
+  it('直近の指定した日数だけを返し、来店者がいないときは空にする', () => {
+    expect(dailyVisitors(visitors, 2).dates).toEqual(['2026-12-21', '2026-12-22']);
+    expect(dailyVisitors([], 14)).toEqual({ dates: [], series: [] });
   });
 });

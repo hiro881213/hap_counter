@@ -12,6 +12,7 @@ import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
@@ -30,6 +31,7 @@ import { loadStoreRegion } from './store-region';
   imports: [
     AdminListComponent,
     AnalysisStatusComponent,
+    AutoAnimateDirective,
     DatePipe,
     ListDeleteButtonComponent,
     ListEditButtonComponent,
@@ -74,6 +76,26 @@ export class StoreListComponent {
     return records && storesInRegion(records, this.storeLocations(), this.region());
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
+
+  /** 表示中の地方の、BBS解析が有効な店舗の状況。一覧を表示しない間は null にする。 */
+  protected readonly analysisOverview = computed(() => {
+    const stores = this.regionRecords();
+    if (!stores?.length || this.list.busy()) return null;
+    const enabled = stores.filter(bar => bar.bbsAnalysisEnabled);
+    const countStatus = (status: HappingBar['bbsAnalyticsStatus']) =>
+      enabled.filter(bar => bar.bbsAnalyticsStatus === status).length;
+    return {
+      total: stores.length,
+      enabled: enabled.length,
+      succeeded: countStatus('SUCCESS'),
+      failed: countStatus('ERROR'),
+      // 同じ形式の日時（ISO 8601、UTC）なので、文字列のまま比べる。
+      lastExecutedAt: enabled
+        .flatMap(bar => bar.bbsAnalyticsLastExecutedAt ?? [])
+        .sort()
+        .at(-1),
+    };
+  });
 
   // 頭文字アイコンの色は、表示中の店舗どうしで重ならないように決める。
   private readonly avatarTones = computed(() => assignAvatarTones(this.regionRecords() ?? []));

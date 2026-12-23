@@ -8,10 +8,16 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
+import { ChartComponent } from '../../shared/chart/chart';
+import { stackedBarOptions } from '../../shared/chart/chart-options';
+import { postAvatars } from '../store-list/post-avatars';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { weekday } from './store-visit-summary';
+import { dateCategory, visitorColors } from './visit-chart';
 import {
+  dailyVisitors,
   filterVisitors,
   type StoreVisitor,
   visitDateLabels,
@@ -32,9 +38,14 @@ interface StoreVisitors {
   items: readonly StoreVisitor[] | null;
 }
 
+/** グラフに表示する日数 */
+const chartDays = 14;
+
 @Component({
   selector: 'app-store-visitor-detail',
   imports: [
+    AutoAnimateDirective,
+    ChartComponent,
     DatePipe,
     DecimalPipe,
     MatButtonModule,
@@ -67,6 +78,21 @@ export class StoreVisitorDetailComponent {
   private readonly items = computed(() => this.visitors()?.items ?? []);
   protected readonly overview = computed(() => visitorOverview(this.items()));
   protected readonly typeCounts = computed(() => visitorTypeCounts(this.items()));
+  /** 狭い画面で、一覧とグラフのどちらを表示するか。広い画面では両方を並べる。 */
+  protected readonly view = signal<'LIST' | 'CHART'>('LIST');
+  protected readonly chart = computed(() => {
+    const { dates, series } = dailyVisitors(this.items(), chartDays);
+    if (!dates.length) return null;
+    return stackedBarOptions({
+      categories: dates.map(dateCategory),
+      series: series.map(({ type, values }) => ({
+        name: postAvatars[type].label,
+        color: visitorColors[type],
+        values,
+      })),
+      unit: '人',
+    });
+  });
   protected readonly rows = computed(() =>
     filterVisitors(this.items(), { keyword: this.keyword(), type: this.type(), order: this.order() }).map(visitor => ({
       ...visitor,

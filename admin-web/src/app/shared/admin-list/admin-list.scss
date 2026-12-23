@@ -33,6 +33,26 @@
   text-align: center;
 }
 
+// 表示するものがない一覧は、アイコンを添えて余白を広く取る。
+.list-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.875rem;
+  padding-block: clamp(2.5rem, 8vh, 4.5rem);
+
+  svg {
+    box-sizing: content-box;
+    padding: 0.875rem;
+    border-radius: 50%;
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
 .list-status-error {
   color: var(--color-danger);
   background: var(--color-danger-soft);
