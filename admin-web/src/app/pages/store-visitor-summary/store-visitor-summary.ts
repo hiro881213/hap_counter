@@ -19,7 +19,7 @@ import { loadStoreLocations, storesInRegion, type StoreLocations } from '../stor
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { loadStoreRegion } from '../store-list/store-region';
 import { aggregateVisits, loadVisitSummaries, summaryDates, weekday } from './store-visit-summary';
-import { averageVisits, sumVisits, visitCell, visitTotal } from './visit-totals';
+import { averageVisits, maleRatio, sumVisits, visitCell, visitTotal } from './visit-totals';
 
 const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
 
@@ -117,7 +117,6 @@ export class StoreVisitorSummaryComponent {
     }));
     const counts = sumVisits(stores.flatMap(store => store.counts));
     const total = visitTotal(counts);
-    const known = counts.maleCount + counts.femaleCount;
     return {
       from: dates[0],
       to: dates[dates.length - 1],
@@ -125,7 +124,7 @@ export class StoreVisitorSummaryComponent {
       total,
       average: total / dates.length,
       busiest: total ? days.reduce((max, day) => (day.total > max.total ? day : max)) : null,
-      maleRatio: known ? counts.maleCount / known : null,
+      maleRatio: maleRatio(counts.maleCount, counts.femaleCount),
       unknownCount: counts.unknownGenderCount,
     };
   });

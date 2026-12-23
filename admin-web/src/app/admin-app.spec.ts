@@ -166,6 +166,8 @@ describe('AdminAppComponent', () => {
     expect(router.url).toBe('/store-visitor-summary/store-a');
     expect(document.title).toBe('店舗来店人数詳細 | hap_counter 管理');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗来店人数詳細');
+    // 見出しと概要を残せるよう、画面の高さに収めて来店者一覧だけをスクロールさせる。
+    expect(page.classList).toContain('fit-viewport');
     expect(page.querySelector('.navigation-trigger')).toBeNull();
     expect(page.querySelector('main [role="status"]')?.textContent).toBe('店舗情報を読み込んでいます。');
     http.expectOne('/api/admin/happing-bars').flush([
@@ -185,17 +187,19 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.visitor-list-header')?.textContent?.trim()).toBe('来店者一覧3人');
     expect(Array.from(page.querySelectorAll('.visitor-list thead th'), cell => cell.textContent)).toEqual([
       '来店者名',
+      '来店日数',
       '来店年月日',
     ]);
     const visitors = Array.from(page.querySelectorAll('.visitor-list tbody tr'), row => [
       row.querySelector('th')?.textContent?.trim(),
       row.querySelector('th svg')?.getAttribute('aria-label'),
+      row.querySelector('td.visitor-days')?.textContent?.trim(),
       Array.from(row.querySelectorAll('.visit-dates > li'), label => label.textContent),
     ]);
     expect(visitors).toEqual([
-      ['新規', 'カップル', ['2026/12/22']],
-      ['常連', '男性', ['2026/12/21']],
-      ['常連', '女性', ['2026/12/20', '2026/12/01']],
+      ['新規', 'カップル', '1日', ['2026/12/22(火)']],
+      ['常連', '男性', '1日', ['2026/12/21(月)']],
+      ['常連', '女性', '2日', ['2026/12/20(日)', '12/01(火)']],
     ]);
 
     page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗別人数集計に戻る"]')!.click();
