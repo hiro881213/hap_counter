@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
+import { MatTooltipHarness } from '@angular/material/tooltip/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
@@ -197,6 +198,25 @@ describe('StoreVisitorSummaryComponent', () => {
       const bars = Array.from(firstRow.querySelectorAll('.visit-bar > span'), bar => bar.getAttribute('data-group'));
       expect(bars).toEqual(visitGroups.map(({ key }) => key));
     }
+  });
+
+  it('店舗名の右横に、詳細を開くアイコンを表示する', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { fixture, page, respond } = mount();
+    respond([kantoStore, unknownRegionStore]);
+
+    const buttons = Array.from(page.querySelectorAll('tbody .summary-store span + button'));
+    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+      '新宿の店舗の詳細を表示',
+      '地区未設定の店舗の詳細を表示',
+    ]);
+    expect(buttons.every(button => button.querySelector('svg'))).toBe(true);
+
+    const tooltip = await TestbedHarnessEnvironment.loader(fixture).getHarness(
+      MatTooltipHarness.with({ selector: 'tbody tr:first-child button' }),
+    );
+    await tooltip.show();
+    expect(await tooltip.getTooltipText()).toBe('詳細を表示');
   });
 
   it('表示中の店舗と日付の中で最も多い人数を基準に、背景の濃さを決める', () => {
