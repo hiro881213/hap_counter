@@ -4,6 +4,7 @@ import com.example.hapcounter.config.NeonDatabaseConfiguration
 import com.example.hapcounter.config.configureFlyway
 import com.example.hapcounter.config.pooledDataSource
 import com.example.hapcounter.model.businessDate
+import com.example.hapcounter.model.businessDayStart
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
 import com.example.hapcounter.service.HappingBarService
@@ -323,6 +324,14 @@ class AdminApiTest {
                     aggregate()
                     assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4"), second6th), saved())
                 }
+                // 集計と同時に動いたBBS解析が処理済みの投稿を登録し直しても、二重に数えずに削除する。
+                sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
+                aggregate()
+                assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4"), second6th), saved())
+                sql.executeQuery("SELECT 1 FROM single_bbs_info").use { assertFalse(it.next()) }
+                // 投稿がすべて削除されても、BBS解析を続きから始められる。
+                val list = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.contentAsString
+                assertEquals(listOf(true, true), JsonPath.read<List<Boolean>>(list, "$[*].hasBbsPosts"))
                 // 来店情報がなくなった日の集計は消す。
                 sql.executeUpdate("DELETE FROM bbs_processed_visit WHERE bar_id = '$second'")
                 aggregate()
@@ -349,8 +358,7 @@ class AdminApiTest {
                     }.toList()
                 }
                 fun insert(store: String, number: Int, author: String, vararg visits: String) {
-                    val post = sql.insertPost(store, number, *visits.map { "'$it', 1, 0, 0" }.toTypedArray())
-                    sql.executeUpdate("UPDATE single_bbs_info SET author_name = '$author' WHERE bbs_id = '$post'")
+                    sql.insertPost(store, number, *visits.map { "'$it', 1, 0, 0" }.toTypedArray(), author = author)
                 }
                 fun posts() = rows("SELECT bbs_internal_no FROM single_bbs_info ORDER BY 1").map { it.single() }
                 fun histories(store: String) = rows("""
@@ -437,10 +445,7 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 var number = 0
                 fun insert(author: String, type: String, visit: String) {
-                    val post = sql.insertPost(id, ++number, "'$visit', 1, 0, 0")
-                    sql.executeUpdate("""
-                        UPDATE single_bbs_info SET author_name = '$author', author_type = '$type' WHERE bbs_id = '$post'
-                    """.trimIndent())
+                    sql.insertPost(id, ++number, "'$visit', 1, 0, 0", author = author, type = type)
                 }
                 fun aggregate(): List<String> {
                     service.aggregateVisits(
@@ -506,6 +511,7 @@ class AdminApiTest {
     fun `business date switches at 5am in Japan`() {
         assertEquals(LocalDate.parse("2026-12-22"), businessDate(Instant.parse("2026-12-22T19:59:59Z")))
         assertEquals(LocalDate.parse("2026-12-23"), businessDate(Instant.parse("2026-12-22T20:00:00Z")))
+        assertEquals(Instant.parse("2026-12-22T20:00:00Z"), businessDayStart(LocalDate.parse("2026-12-23")).toInstant())
     }
 
     @Test
@@ -1414,11 +1420,17 @@ class AdminApiTest {
     }
 
     /** 投稿と、「来店日, 男性, 女性, 不明」の順に並べた来店情報を登録する。 */
-    private fun Statement.insertPost(store: String, number: Int, vararg visits: String): UUID {
+    private fun Statement.insertPost(
+        store: String,
+        number: Int,
+        vararg visits: String,
+        author: String = "投稿者",
+        type: String = "OTHER",
+    ): UUID {
         val post = UUID.randomUUID()
         executeUpdate("""
-            INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
-            VALUES ('$post', '$store', $number, '投稿者', '', '')
+            INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content)
+            VALUES ('$post', '$store', $number, '$author', '$type', '', '')
         """.trimIndent())
         visits.forEach {
             executeUpdate("""

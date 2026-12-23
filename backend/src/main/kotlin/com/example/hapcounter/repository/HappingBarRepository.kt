@@ -8,8 +8,8 @@ import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.model.StoreVisitSummary
 import com.example.hapcounter.model.StoreVisitor
+import com.example.hapcounter.model.businessDayStart
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
 import org.jetbrains.exposed.v1.core.Expression
@@ -112,8 +112,7 @@ internal class HappingBarRepository {
     private val postTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
 
     private fun postedOn(date: LocalDate): Op<Boolean> {
-        // 深夜の投稿は前日の営業分として扱うため、投稿日付は5:00に切り替わる。
-        val start = date.atTime(5, 0).atZone(ZoneId.of("Asia/Tokyo")).toOffsetDateTime()
+        val start = businessDayStart(date)
         return (postTime greaterEq start) and (postTime less start.plusDays(1))
     }
 
@@ -218,6 +217,17 @@ internal class HappingBarRepository {
             .exec("LOCK TABLE ${AuthorVisitHistories.tableName} IN SHARE ROW EXCLUSIVE MODE")
     }
 
+    /** 集計と同時にBBS解析が動き、処理済みの投稿が再び登録されていた場合は、二重に数えないよう削除する。 */
+    fun deleteProcessedPosts() {
+        BbsPosts.deleteWhere {
+            exists(
+                ProcessedVisits.select(ProcessedVisits.storeId).where {
+                    (ProcessedVisits.storeId eq storeId) and (ProcessedVisits.internalNo eq internalNo)
+                },
+            )
+        }
+    }
+
     /**
      * 来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
      * 名前を入力していない投稿は誰の来店か分からないため、来店履歴には登録しない。
@@ -295,7 +305,10 @@ internal class HappingBarRepository {
         }
     }
 
-    /** 来店履歴テーブルに保存された来店者を、最後に来店した日が新しい順に返す。複数ページの来店日は1人分にまとめ、性別が違えば別の人とする。 */
+    /**
+     * 来店履歴テーブルに保存された来店者を、最後に来店した日が新しい順に返す。
+     * 複数ページの来店日は1人分にまとめ、性別が違えば別の人とする。
+     */
     fun visitors(id: UUID): List<StoreVisitor> = with(AuthorVisitHistories) {
         select(author, authorType, visitDates)
             .where { storeId eq id }

@@ -46,6 +46,7 @@ internal class HappingBarService(
     /** 来店人数を集計した後、前日までに来店した投稿を来店履歴に登録して削除する。途中で失敗したら、すべて元に戻す。 */
     fun aggregateVisits(from: LocalDate, to: LocalDate, now: Instant = Instant.now()) = database.transaction {
         stores.lockVisitHistories()
+        stores.deleteProcessedPosts()
         stores.aggregateVisits(from, to)
         stores.moveVisitsToHistories(businessDate(now))
     }
