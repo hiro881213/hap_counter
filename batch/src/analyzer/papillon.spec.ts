@@ -86,6 +86,21 @@ test('取得日付は5:00で区切り、0:00:00 の事前の来店予告は来�
   assert.deepEqual(reserved?.postedAt, new Date('2026-12-22T20:00:00Z'));
 });
 
+test('投稿日時が読めない投稿は日時なしで返し、投稿Noや本文が読めなければ失敗とする', () => {
+  const html = page(1, message(2, '2026-02-30 00:00:00'), message(1, '昨日'));
+  assert.deepEqual(
+    parsePapillon(html, []).map(({ internalNo, postedAt }) => [internalNo, postedAt]),
+    [
+      ['2', null],
+      ['1', null],
+    ],
+  );
+  assert.deepEqual(nos(html, { targetDate: '2026-12-23' }), []);
+  const valid = page(1, message(1, '2026-12-23 21:00:00'));
+  assert.throws(() => parsePapillon(valid.replace('id="message1"', ''), []), /掲示板内番号が不正/);
+  assert.throws(() => parsePapillon(valid.replace('<p>いきます</p>', ''), []), /本文が取得できません/);
+});
+
 test('最新のページは掲示板URLのまま、古いページは page を付けて取得する', () => {
   assert.equal(papillonPageUrl(url, 1), url.href);
   assert.equal(papillonPageUrl(url, 3), `${url.href}?page=3`);
@@ -130,6 +145,16 @@ test('投稿Noまでの解析では、投稿Noが古い事前の来店予告で�
     html.flatMap(text => nos(text, range)),
     ['9', '2', '8', '3'],
   );
+});
+
+test('ページ送りがなければ1ページだけ、投稿のないページがあればそこまでで取得を終える', async () => {
+  const single = board(page(1, message(9, '2026-12-24 12:00:00')).replace(/<nav>[\s\S]*<\/nav>/, ''));
+  await fetchPapillon(url, single.access, { latestSavedNo: '1' });
+  assert.deepEqual(single.fetched, [1]);
+
+  const emptied = board(page(3, message(9, '2026-12-24 12:00:00')), page(3), page(3));
+  await fetchPapillon(url, emptied.access, { latestSavedNo: '1' });
+  assert.deepEqual(emptied.fetched, [1, 2]);
 });
 
 test('投稿Noまでの解析で登録済みの投稿が残っていなければ、最後のページまで読む', async () => {

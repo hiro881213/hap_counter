@@ -37,15 +37,10 @@ export async function fetchPapillon(url: URL, access: AccessBbs, { targetDate, l
 
     if (latestSavedNo) {
       // 予告の投稿Noは表示される前に振られていて古いことがあるため、登録済みかどうかの判定には使わない。
-      const saved = posts.find(
-        ({ internalNo, postedAt, reserved }) => postedAt && !reserved && !isNewerNo(internalNo, latestSavedNo),
-      );
+      const saved = posts.find(({ internalNo, reserved }) => !reserved && !isNewerNo(internalNo, latestSavedNo));
       if (saved?.postedAt) oldestDate ??= businessDate(saved.postedAt);
     }
-    if (oldestDate) {
-      const midnight = businessDateRange(oldestDate).start.getTime() - reservationShiftMs;
-      if (posts.some(({ postedAt }) => postedAt && postedAt.getTime() < midnight)) break;
-    }
+    if (posts.some(({ shownDate }) => shownDate && oldestDate && shownDate < oldestDate)) break;
     last = lastPage($);
   }
   return pages.filter(({ dates }) => !targetDate || dates.includes(targetDate)).map(({ html }) => html);
@@ -65,22 +60,25 @@ function lastPage($: CheerioAPI): number {
   return Math.max(1, ...pageNos);
 }
 
-const reservationShiftMs = 5 * 60 * 60 * 1000;
+interface MessageInfo extends Pick<BbsPost, 'internalNo' | 'postedAt'> {
+  /** 掲示板に表示された日付（YYYY-MM-DD、0:00区切り）。日時が読めない場合は省略する。 */
+  shownDate?: string;
+  /** イベントページからの事前の来店予告かどうか。 */
+  reserved: boolean;
+}
 
 /**
  * 投稿Noは `message<番号>` の番号とする。
- * イベントページからの事前の来店予告は、投稿日時の代わりに来店日の 0:00:00 が入る。5:00区切りで前日の投稿にならないよう、
- * 来店日の始まりの 5:00 を投稿日時とする。
+ * 事前の来店予告は、投稿日時の代わりに来店日の 0:00:00 が入る。前日の営業日の投稿にならないよう、来店日の営業日の始まりを投稿日時とする。
  */
-function readMessageInfo(message: Message): Pick<BbsPost, 'internalNo' | 'postedAt'> & { reserved: boolean } {
+function readMessageInfo(message: Message): MessageInfo {
   const internalNo = parseInternalNo(message.attr('id')?.match(/^message(\d+)$/)?.[1]);
-  const time = message.find('.name > span').last().text().trim();
-  const match = time.match(postedAtPattern);
-  if (!match) return { internalNo, postedAt: null, reserved: false };
-  const [, year, month, day, hour, minute, second] = match;
-  const postedAt = japanTime(year, month, day, hour, minute, second);
-  const reserved = !!postedAt && `${hour}${minute}${second}` === '000000';
-  return { internalNo, postedAt: reserved ? new Date(postedAt.getTime() + reservationShiftMs) : postedAt, reserved };
+  const match = message.find('.name > span').last().text().trim().match(postedAtPattern);
+  const postedAt = match && japanTime(match[1], match[2], match[3], match[4], match[5], match[6]);
+  if (!postedAt) return { internalNo, postedAt: null, reserved: false };
+  const [shownDate, time] = match[0].split(' ');
+  const reserved = time === '00:00:00';
+  return { internalNo, postedAt: reserved ? businessDateRange(shownDate).start : postedAt, shownDate, reserved };
 }
 
 /** 「2026-12-23 21:59:26」の形式の日本時間。 */

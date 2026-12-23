@@ -132,7 +132,7 @@ export class StoreVisitorSummaryComponent {
 
   /** 今日を除く、前日までの7日間を、表示中の地方の店舗だけまとめて集計し直し、結果を一覧に反映する。 */
   protected aggregate(): void {
-    const storeIds = this.storeCounts()?.map(({ id }) => id);
+    const storeIds = this.rows()?.map(({ id }) => id);
     if (this.aggregating() || !storeIds?.length) return;
 
     const state = signal<AnalysisStepState>('running');
