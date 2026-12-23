@@ -143,6 +143,38 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('app-admin-list')?.classList).toContain('scroll-body');
   });
 
+  it('店舗別人数集計の詳細アイコンから店舗来店人数詳細へ遷移し、戻るリンクで集計に戻る', async () => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    const loadSummary = () => {
+      fixture.detectChanges();
+      http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+      http.expectOne('/api/admin/locations').flush([]);
+      http.expectOne(request => request.url === '/api/admin/visit-summaries').flush([]);
+      fixture.detectChanges();
+    };
+
+    await router.navigateByUrl('/store-visitor-summary');
+    loadSummary();
+    page.querySelector<HTMLAnchorElement>('a[aria-label="店舗Aの詳細を表示"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(router.url).toBe('/store-visitor-summary/store-a');
+    expect(document.title).toBe('店舗来店人数詳細 | hap_counter 管理');
+    expect(page.querySelector('main h1')?.textContent).toBe('店舗来店人数詳細');
+    expect(page.querySelector('.navigation-trigger')).toBeNull();
+
+    page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗別人数集計に戻る"]')!.click();
+    await fixture.whenStable();
+    loadSummary();
+    expect(router.url).toBe('/store-visitor-summary');
+    expect(page.querySelector('main h1')?.textContent).toBe('店舗別人数集計');
+  });
+
   it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();

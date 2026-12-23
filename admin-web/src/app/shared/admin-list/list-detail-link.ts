@@ -1,8 +1,8 @@
 import { Component } from '@angular/core';
 
 @Component({
-  selector: 'button[appListDetail]',
-  host: { class: 'list-row-action', type: 'button' },
+  selector: 'a[appListDetail]',
+  host: { class: 'list-row-action' },
   template: `
     <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
       <path
@@ -11,4 +11,4 @@ import { Component } from '@angular/core';
     </svg>
   `,
 })
-export class ListDetailButtonComponent {}
+export class ListDetailLinkComponent {}

@@ -278,7 +278,7 @@ tbody .summary-store {
   font-size: var(--font-size-control);
 }
 
-// 店舗名の長さによらず、詳細を開くボタンを列の右端にそろえる。
+// 店舗名の長さによらず、詳細画面へのリンクを列の右端にそろえる。
 .summary-store-label {
   display: flex;
   align-items: center;

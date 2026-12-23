@@ -1,6 +1,7 @@
 @mixin buttons($row) {
   .list-row-action {
     display: grid;
+    box-sizing: border-box;
     place-items: center;
     inline-size: 2rem;
     block-size: 2rem;
@@ -13,7 +14,7 @@
     opacity: 0;
     pointer-events: none;
 
-    &:hover:enabled {
+    &:hover:not(:disabled) {
       border-color: currentColor;
     }
 

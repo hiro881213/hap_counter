@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
+import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locationsUrl } from '../../shared/location-catalog';
 import { district, prefecture, region } from '../../testing/location-fixtures';
@@ -45,7 +46,7 @@ describe('StoreVisitorSummaryComponent', () => {
     localStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-22T12:00:00+09:00'));
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
   });
 
   afterEach(() => {
@@ -200,20 +201,20 @@ describe('StoreVisitorSummaryComponent', () => {
     }
   });
 
-  it('店舗名の右横に、詳細を開くアイコンを表示する', async () => {
+  it('店舗名の右横に、その店舗の来店人数詳細へのアイコンを表示する', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { fixture, page, respond } = mount();
     respond([kantoStore, unknownRegionStore]);
 
-    const buttons = Array.from(page.querySelectorAll('tbody .summary-store span + button'));
-    expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
-      '新宿の店舗の詳細を表示',
-      '地区未設定の店舗の詳細を表示',
+    const links = Array.from(page.querySelectorAll('tbody .summary-store span + a'));
+    expect(links.map(link => [link.getAttribute('aria-label'), link.getAttribute('href')])).toEqual([
+      ['新宿の店舗の詳細を表示', '/store-visitor-summary/store-kanto'],
+      ['地区未設定の店舗の詳細を表示', '/store-visitor-summary/store-unknown'],
     ]);
-    expect(buttons.every(button => button.querySelector('svg'))).toBe(true);
+    expect(links.every(link => link.querySelector('svg'))).toBe(true);
 
     const tooltip = await TestbedHarnessEnvironment.loader(fixture).getHarness(
-      MatTooltipHarness.with({ selector: 'tbody tr:first-child button' }),
+      MatTooltipHarness.with({ selector: 'tbody tr:first-child a' }),
     );
     await tooltip.show();
     expect(await tooltip.getTooltipText()).toBe('詳細を表示');

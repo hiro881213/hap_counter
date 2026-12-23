@@ -69,7 +69,7 @@
 </app-admin-list>
 
 <ng-template #table>
-  <!-- 1列目に店舗名と詳細を開くボタン、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。人数が多い日ほど背景を濃くする。 -->
+  <!-- 1列目に店舗名と詳細画面へのリンク、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。人数が多い日ほど背景を濃くする。 -->
   <table aria-label="店舗集計一覧">
     <colgroup>
       <col class="summary-store-column" />
@@ -93,8 +93,8 @@
           <th scope="row" class="summary-store">
             <div class="summary-store-label">
               <span>{{ row.name }}</span>
-              <!-- 詳細画面ができるまでは、押しても何もしない。 -->
-              <button appListDetail matTooltip="詳細を表示" [attr.aria-label]="row.name + 'の詳細を表示'"></button>
+              <a appListDetail matTooltip="詳細を表示" [routerLink]="['/store-visitor-summary', row.id]"
+                [attr.aria-label]="row.name + 'の詳細を表示'"></a>
             </div>
           </th>
           @for (cell of row.cells; track cell.key) {
