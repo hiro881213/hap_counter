@@ -130,9 +130,10 @@ export class StoreVisitorSummaryComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.rows };
 
-  /** 今日を除く、前日までの7日間を全店舗まとめて集計し直し、結果を一覧に反映する。 */
+  /** 今日を除く、前日までの7日間を、表示中の地方の店舗だけまとめて集計し直し、結果を一覧に反映する。 */
   protected aggregate(): void {
-    if (this.aggregating()) return;
+    const storeIds = this.storeCounts()?.map(({ id }) => id);
+    if (this.aggregating() || !storeIds?.length) return;
 
     const state = signal<AnalysisStepState>('running');
     this.aggregating.set(true);
@@ -142,7 +143,7 @@ export class StoreVisitorSummaryComponent {
     });
     let completed = false;
 
-    aggregateVisits(this.http, summaryDates())
+    aggregateVisits(this.http, summaryDates(), storeIds)
       .pipe(
         map(() => 'done' as const),
         catchError(() => of('failed' as const)),

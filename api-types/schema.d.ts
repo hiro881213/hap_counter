@@ -171,8 +171,8 @@ export interface paths {
         get: operations["listStoreVisitSummaries"];
         put?: never;
         /**
-         * Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range
-         * @description After aggregating, moves every post whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
+         * Aggregates the visitor counts of the given stores by visit date, replacing the saved aggregates in the range
+         * @description After aggregating, moves every post of the given stores whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
          */
         post: operations["aggregateStoreVisits"];
         delete?: never;
@@ -902,6 +902,8 @@ export interface operations {
                 from: string;
                 /** @description Last visit date to aggregate (inclusive) */
                 to: string;
+                /** @description IDs of the stores to aggregate. Other stores are left unchanged. */
+                storeId: string[];
             };
             header?: never;
             path?: never;
@@ -916,7 +918,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Missing or invalid visit date */
+            /** @description Missing or invalid visit date or store ID */
             400: {
                 headers: {
                     [name: string]: unknown;
