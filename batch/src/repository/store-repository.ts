@@ -5,7 +5,7 @@ import { getDatabase } from './database.ts';
 export type AnalysisStore = Store & {
   recentlyExecuted: boolean;
   excludedAuthors: string[];
-  /** 登録済みの最大の投稿No。投稿がなければ null になる。 */
+  /** 登録済みの最大の投稿No。来店履歴に登録して削除した投稿も含め、投稿がなければ null になる。 */
   latestPostNo: string | null;
 };
 
@@ -29,10 +29,11 @@ export async function findAnalysisStore(storeId: string): Promise<AnalysisStore 
       sql<string[]>`array(${selectFrom('bbs_excluded_author as excluded')
         .select('excluded.author_name')
         .whereRef('excluded.bar_id', '=', 'store.id')})`.as('excludedAuthors'),
-      selectFrom('single_bbs_info as post')
-        .select(({ fn }) => fn.max<string | null>('post.bbs_internal_no').as('latestNo'))
-        .whereRef('post.bar_id', '=', 'store.id')
-        .as('latestPostNo'),
+      sql<string | null>`greatest(${selectFrom('single_bbs_info as post')
+        .select(({ fn }) => fn.max('post.bbs_internal_no').as('latestNo'))
+        .whereRef('post.bar_id', '=', 'store.id')}, ${selectFrom('bbs_processed_visit as processed')
+        .select(({ fn }) => fn.max('processed.bbs_internal_no').as('latestNo'))
+        .whereRef('processed.bar_id', '=', 'store.id')})`.as('latestPostNo'),
     ])
     .where('store.id', '=', storeId)
     .executeTakeFirst();

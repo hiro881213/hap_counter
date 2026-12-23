@@ -170,7 +170,10 @@ export interface paths {
         /** Lists the aggregated visitor counts of all stores by visit date */
         get: operations["listStoreVisitSummaries"];
         put?: never;
-        /** Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range */
+        /**
+         * Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range
+         * @description After aggregating, moves every post whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
+         */
         post: operations["aggregateStoreVisits"];
         delete?: never;
         options?: never;
@@ -904,7 +907,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Aggregates saved */
+            /** @description Aggregates and visit histories saved */
             204: {
                 headers: {
                     [name: string]: unknown;

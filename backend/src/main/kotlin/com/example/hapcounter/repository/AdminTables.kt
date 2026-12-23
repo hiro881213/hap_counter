@@ -87,6 +87,16 @@ internal object AuthorVisitHistories : Table("bbs_author_visit_history") {
     val visitDates = array<LocalDate>("visit_dates", JavaLocalDateColumnType())
 }
 
+/** 来店履歴に登録して削除した投稿の来店情報 */
+internal object ProcessedVisits : Table("bbs_processed_visit") {
+    val storeId = javaUUID("bar_id")
+    val internalNo = decimal("bbs_internal_no", 16, 0)
+    val visitDate = date("visit_date")
+    val maleCount = integer("male_count")
+    val femaleCount = integer("female_count")
+    val unknownGenderCount = integer("unknown_gender_count")
+}
+
 internal object BbsVisits : Table("bbs_visit_info") {
     val postId = javaUUID("bbs_id")
     val visitDate = date("visit_date")

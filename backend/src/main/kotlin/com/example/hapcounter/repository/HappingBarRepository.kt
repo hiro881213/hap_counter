@@ -26,18 +26,32 @@ import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.notExists
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.core.sum
 import org.jetbrains.exposed.v1.jdbc.batchInsert
+import org.jetbrains.exposed.v1.jdbc.batchUpsert
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertIgnore
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
+import org.jetbrains.exposed.v1.jdbc.unionAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
+
+/** 名前を入力していない投稿に、掲示板が付ける投稿者名 */
+private val anonymousAuthors = setOf("単独男性", "単独女性")
+
+/** 来店履歴の1ページに登録する来店日の件数 */
+private const val datesPerPage = 10
+
+/** PostgreSQL の1文で使えるパラメーターの上限を超えないよう、一度に指定する件数 */
+private const val maxListSize = 10_000
 
 @Repository
 internal class HappingBarRepository {
@@ -54,7 +68,9 @@ internal class HappingBarRepository {
             .alias("latest")
         val status = latest[AnalyticsResults.status]
         val executedAt = latest[AnalyticsResults.executedAt]
-        val hasPosts = exists(BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq Stores.id })
+        // 来店履歴に登録して削除した投稿も、BBS解析を続きから始める目印になる。
+        val hasPosts = exists(BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq Stores.id }) or
+            exists(ProcessedVisits.select(ProcessedVisits.storeId).where { ProcessedVisits.storeId eq Stores.id })
         return Stores.join(latest, JoinType.LEFT, lateral = true, additionalConstraint = { Op.TRUE })
             .select(Stores.columns + listOf(status, executedAt, hasPosts))
             .orderBy(Stores.name to SortOrder.ASC, Stores.id to SortOrder.ASC)
@@ -135,22 +151,36 @@ internal class HappingBarRepository {
         BbsPosts.internalNo to SortOrder.DESC,
     )
 
-    private val maleTotal = BbsVisits.maleCount.sum()
-    private val femaleTotal = BbsVisits.femaleCount.sum()
-    private val unknownGenderTotal = BbsVisits.unknownGenderCount.sum()
+    /** 保存中の投稿の来店情報と、来店履歴に登録して削除した投稿の来店情報を合わせたもの。 */
+    private class AllVisits {
+        private val visits = BbsVisits.join(BbsPosts, JoinType.INNER, BbsVisits.postId, BbsPosts.postId)
+            .select(
+                BbsPosts.storeId, BbsVisits.visitDate,
+                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
+            )
+            .unionAll(
+                with(ProcessedVisits) { select(storeId, visitDate, maleCount, femaleCount, unknownGenderCount) },
+            )
+            .alias("visits")
+        val storeId = visits[BbsPosts.storeId]
+        val visitDate = visits[BbsVisits.visitDate]
+        val maleTotal = visits[BbsVisits.maleCount].sum()
+        val femaleTotal = visits[BbsVisits.femaleCount].sum()
+        val unknownGenderTotal = visits[BbsVisits.unknownGenderCount].sum()
 
-    /** 条件に合う投稿の来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
-    private fun visitTotals(condition: Op<Boolean>) =
-        BbsVisits.join(BbsPosts, JoinType.INNER, BbsVisits.postId, BbsPosts.postId)
-            .select(BbsPosts.storeId, BbsVisits.visitDate, maleTotal, femaleTotal, unknownGenderTotal)
-            .where { condition }
-            .groupBy(BbsPosts.storeId, BbsVisits.visitDate)
+        /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
+        fun totals(condition: Op<Boolean>) =
+            visits.select(storeId, visitDate, maleTotal, femaleTotal, unknownGenderTotal)
+                .where { condition }
+                .groupBy(storeId, visitDate)
+    }
 
     /** 対象の来店情報がなければ null を返す。 */
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? =
-        visitTotals((BbsVisits.visitDate eq date) and (BbsPosts.storeId eq id)).singleOrNull()?.let {
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(AllVisits()) {
+        totals((visitDate eq date) and (storeId eq id)).singleOrNull()?.let {
             BbsVisit(date, it[maleTotal] ?: 0, it[femaleTotal] ?: 0, it[unknownGenderTotal] ?: 0)
         }
+    }
 
     /** 来店者集計テーブルに保存された全店舗の来店人数を、開始日から終了日まで返す。集計がない店舗と日付は含めない。 */
     fun visitSummaries(from: LocalDate, to: LocalDate): List<StoreVisitSummary> = with(StoreVisitorSummaries) {
@@ -168,15 +198,88 @@ internal class HappingBarRepository {
     /**
      * 全店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計し、来店者集計テーブルに登録し直す。
      * 投稿の削除や来店日の変更で来店情報がなくなった日を残さないよう、期間内の集計を消してから登録する。
+     * 来店履歴に登録して削除した投稿の人数は、処理済みの来店情報から数える。
      */
     fun aggregateVisits(from: LocalDate, to: LocalDate) {
+        val visits = AllVisits()
         with(StoreVisitorSummaries) {
             deleteWhere { visitDate.between(from, to) }
             // 同時に実行された場合は、先に登録された集計を残す。
             insertIgnore(
-                visitTotals(BbsVisits.visitDate.between(from, to)),
+                visits.totals(visits.visitDate.between(from, to)),
                 listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount),
             )
+        }
+    }
+
+    /** 同時に集計しても来店日を取りこぼさないよう、トランザクションが終わるまで来店履歴の更新を1つずつにする。 */
+    fun lockVisitHistories() {
+        TransactionManager.current()
+            .exec("LOCK TABLE ${AuthorVisitHistories.tableName} IN SHARE ROW EXCLUSIVE MODE")
+    }
+
+    /**
+     * 来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
+     * 名前を入力していない投稿は誰の来店か分からないため、来店履歴には登録しない。
+     */
+    fun moveVisitsToHistories(today: LocalDate) {
+        fun visitsOf(condition: Op<Boolean>) =
+            BbsVisits.select(BbsVisits.postId).where { (BbsVisits.postId eq BbsPosts.postId) and condition }
+
+        // 集計中に管理画面で保存された来店情報を失わないよう、投稿をロックしてから来店情報を読む。
+        val lockedIds = BbsPosts.select(BbsPosts.postId)
+            .where {
+                exists(visitsOf(BbsVisits.visitDate less today)) and
+                    notExists(visitsOf(BbsVisits.visitDate greaterEq today))
+            }
+            .forUpdate()
+            .map { it[BbsPosts.postId] }
+        val posts = lockedIds.chunked(maxListSize).flatMap { ids ->
+            BbsPosts.join(BbsVisits, JoinType.INNER, BbsPosts.postId, BbsVisits.postId)
+                .select(
+                    listOf(BbsPosts.postId, BbsPosts.storeId, BbsPosts.internalNo, BbsPosts.author) + BbsVisits.columns,
+                )
+                .where { BbsPosts.postId inList ids }
+                .toList()
+        }.groupBy { it[BbsPosts.postId] }.filterValues { rows -> rows.all { it[BbsVisits.visitDate] < today } }
+        if (posts.isEmpty()) return
+
+        val rows = posts.values.flatten()
+        saveHistories(
+            rows.groupBy({ it[BbsPosts.storeId] to it[BbsPosts.author].trim() }, { it[BbsVisits.visitDate] })
+                .filterKeys { (_, name) -> name.isNotEmpty() && name !in anonymousAuthors },
+        )
+        ProcessedVisits.batchInsert(rows, shouldReturnGeneratedValues = false) { row ->
+            this[ProcessedVisits.storeId] = row[BbsPosts.storeId]
+            this[ProcessedVisits.internalNo] = row[BbsPosts.internalNo]
+            this[ProcessedVisits.visitDate] = row[BbsVisits.visitDate]
+            this[ProcessedVisits.maleCount] = row[BbsVisits.maleCount]
+            this[ProcessedVisits.femaleCount] = row[BbsVisits.femaleCount]
+            this[ProcessedVisits.unknownGenderCount] = row[BbsVisits.unknownGenderCount]
+        }
+        posts.keys.chunked(maxListSize).forEach { ids -> BbsPosts.deleteWhere { postId inList ids } }
+    }
+
+    /** 店舗と投稿者ごとの来店日を、最後のページに追記する。10件を超える分は次のページに登録する。 */
+    private fun saveHistories(visits: Map<Pair<UUID, String>, List<LocalDate>>) = with(AuthorVisitHistories) {
+        val storeIds = visits.keys.map { (id) -> id }.distinct()
+        val saved = selectAll().where { storeId inList storeIds }.orderBy(page)
+            .groupBy({ it[storeId] to it[author] }, { it[page].toInt() to it[visitDates] })
+        val pages = visits.flatMap { (key, dates) ->
+            val savedPages = saved[key].orEmpty()
+            // どのページにある来店日も、重ねて登録しない。
+            val added = dates.distinct().sorted() - savedPages.flatMap { (_, saved) -> saved }.toSet()
+            val (lastPage, lastDates) = savedPages.lastOrNull() ?: (1 to emptyList())
+            if (added.isEmpty()) emptyList()
+            else (lastDates + added).chunked(datesPerPage).mapIndexed { index, chunk ->
+                Triple(key, lastPage + index, chunk)
+            }.filter { (_, _, chunk) -> chunk != lastDates }
+        }
+        batchUpsert(pages, storeId, author, page, shouldReturnGeneratedValues = false) { (key, number, dates) ->
+            this[storeId] = key.first
+            this[author] = key.second
+            this[page] = number.toBigDecimal()
+            this[visitDates] = dates
         }
     }
 

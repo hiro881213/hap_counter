@@ -3,9 +3,11 @@ package com.example.hapcounter.service
 import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
+import com.example.hapcounter.model.businessDate
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.HappingBarRepository
 import com.example.hapcounter.repository.LocationRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
@@ -41,7 +43,12 @@ internal class HappingBarService(
 
     fun visitSummaries(from: LocalDate, to: LocalDate) = database.transaction { stores.visitSummaries(from, to) }
 
-    fun aggregateVisits(from: LocalDate, to: LocalDate) = database.transaction { stores.aggregateVisits(from, to) }
+    /** 来店人数を集計した後、前日までに来店した投稿を来店履歴に登録して削除する。途中で失敗したら、すべて元に戻す。 */
+    fun aggregateVisits(from: LocalDate, to: LocalDate, now: Instant = Instant.now()) = database.transaction {
+        stores.lockVisitHistories()
+        stores.aggregateVisits(from, to)
+        stores.moveVisitsToHistories(businessDate(now))
+    }
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {
         database.transaction {

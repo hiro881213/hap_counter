@@ -16,10 +16,24 @@ export function truncateToLength(value: string, length: number): string {
 }
 
 export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], executedAt: Date): Promise<void> {
+  // 来店履歴に登録して削除した投稿は、二重に数えないよう登録し直さない。
+  const processed = await getDatabase()
+    .selectFrom('bbs_processed_visit')
+    .select('bbs_internal_no')
+    .where('bar_id', '=', storeId)
+    .where(
+      'bbs_internal_no',
+      'in',
+      posts.map(post => post.internalNo),
+    )
+    .execute();
+  const processedNos = new Set(processed.map(row => row.bbs_internal_no));
+  const newPosts = posts.filter(post => !processedNos.has(post.internalNo));
+  if (!newPosts.length) return;
   await getDatabase()
     .insertInto('single_bbs_info')
     .values(
-      posts.map(post => ({
+      newPosts.map(post => ({
         bbs_id: randomUUID(),
         bar_id: storeId,
         bbs_internal_no: post.internalNo,
