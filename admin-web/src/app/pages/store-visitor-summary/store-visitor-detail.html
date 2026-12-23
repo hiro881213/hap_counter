@@ -8,38 +8,106 @@
     </a>
     <h1>店舗来店人数詳細</h1>
   </header>
-  @if (detail | async; as detail) {
-    <!-- 店舗情報の応答を待たずに、来店者の取得を始める。 -->
-    @let visitors = detail.visitors | async;
-    @if (detail.store; as store) {
-      <h2 class="store-name">{{ store.name }}</h2>
-      <section class="visitor-list" aria-labelledby="visitor-list-title">
-        <div class="visitor-list-header">
-          <h3 id="visitor-list-title">来店者一覧</h3>
-          @if (visitors?.items; as items) {
-            <span class="visitor-count">{{ items.length }}人</span>
-          }
+  @if (detail()?.store; as store) {
+    <h2 class="store-name">{{ store.name }}</h2>
+    @if (overview(); as overview) {
+      <section class="overview" aria-label="来店者の概要">
+        <dl class="overview-tiles">
+          <div class="overview-tile overview-total">
+            <dt>来店者数</dt>
+            <dd class="overview-value">{{ overview.total | number }}<small>人</small></dd>
+            <dd class="overview-note">来店履歴に登録済み</dd>
+          </div>
+          <div class="overview-tile">
+            <dt>2日以上来店した人</dt>
+            <dd class="overview-value">{{ overview.repeaters | number }}<small>人</small></dd>
+            <dd class="overview-note">来店者の{{ overview.repeaterRatio | percent }}</dd>
+          </div>
+          <div class="overview-tile">
+            <dt>最新の来店日</dt>
+            @if (overview.lastDate; as date) {
+              <dd class="overview-value">{{ date | date: 'M/d' }}<small>({{ weekday(date) }})</small></dd>
+              <dd class="overview-note">{{ overview.firstDate | date: 'yyyy/MM/dd' }}からの記録</dd>
+            } @else {
+              <dd class="overview-value">—</dd>
+            }
+          </div>
+          <div class="overview-tile">
+            <dt>男女比</dt>
+            @if (overview.maleRatio !== null) {
+              <dd class="overview-ratio">
+                <span>男性 <b>{{ overview.maleRatio | percent }}</b></span>
+                <span>女性 <b>{{ 1 - overview.maleRatio | percent }}</b></span>
+              </dd>
+              <dd class="visit-bar" aria-hidden="true">
+                <span data-group="maleCount" [style.flex-grow]="overview.maleRatio"></span>
+                <span data-group="femaleCount" [style.flex-grow]="1 - overview.maleRatio"></span>
+              </dd>
+              @if (overview.otherCount) {
+                <dd class="overview-note">ほか{{ overview.otherCount | number }}人を除く</dd>
+              }
+            } @else {
+              <dd class="overview-value">—</dd>
+            }
+          </div>
+        </dl>
+      </section>
+    }
+    <section class="visitor-list" aria-labelledby="visitor-list-title">
+      <div class="visitor-list-header">
+        <h3 id="visitor-list-title">来店者一覧</h3>
+        @if (visitors()?.items; as items) {
+          <span class="visitor-count" aria-live="polite">
+            @if (rows().length !== items.length) {{{ rows().length | number }} / }{{ items.length | number }}人</span>
+        }
+      </div>
+      @if (!visitors()) {
+        <p role="status">来店者を読み込んでいます。</p>
+      } @else if (!visitors()?.items) {
+        <p role="alert">来店者一覧を取得できませんでした。</p>
+      } @else if (!visitors()?.items?.length) {
+        <p role="status">表示できる来店者がいません。</p>
+      } @else {
+        <div class="visitor-filter">
+          <mat-form-field class="visitor-search" appearance="outline" subscriptSizing="dynamic">
+            <mat-label>来店者名で検索</mat-label>
+            <input matInput type="search" autocomplete="off" [value]="keyword()" #search
+              (input)="keyword.set(search.value)" />
+          </mat-form-field>
+          <mat-button-toggle-group class="visitor-types" aria-label="来店者の種類" hideSingleSelectionIndicator
+            [value]="type()" (change)="type.set($event.value)">
+            <mat-button-toggle value="ALL">すべて</mat-button-toggle>
+            @for (item of typeCounts(); track item.type) {
+              <mat-button-toggle [value]="item.type">{{ item.label }} <span class="type-count">{{ item.count | number }}</span></mat-button-toggle>
+            }
+          </mat-button-toggle-group>
+          <mat-button-toggle-group class="visitor-order" aria-label="並び順" hideSingleSelectionIndicator
+            [value]="order()" (change)="order.set($event.value)">
+            <mat-button-toggle value="LATEST">新しい順</mat-button-toggle>
+            <mat-button-toggle value="FREQUENT">来店日数順</mat-button-toggle>
+          </mat-button-toggle-group>
         </div>
-        @if (!visitors) {
-          <p role="status">来店者を読み込んでいます。</p>
-        } @else if (!visitors.items) {
-          <p role="alert">来店者一覧を取得できませんでした。</p>
-        } @else if (!visitors.items.length) {
-          <p role="status">表示できる来店者がいません。</p>
+        @if (!rows().length) {
+          <div class="visitor-empty">
+            <p role="status">条件に合う来店者がいません。</p>
+            <button mat-button type="button" (click)="clearFilter()">条件をクリア</button>
+          </div>
         } @else {
           <table aria-labelledby="visitor-list-title">
             <colgroup>
               <col class="visitor-name-column" />
+              <col class="visitor-days-column" />
               <col />
             </colgroup>
             <thead>
               <tr>
                 <th scope="col">来店者名</th>
+                <th scope="col" class="visitor-days">来店日数</th>
                 <th scope="col">来店年月日</th>
               </tr>
             </thead>
             <tbody>
-              @for (visitor of visitors.items; track visitor.authorName + visitor.authorType) {
+              @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
                 <tr>
                   <th scope="row">
                     <div class="visitor-name">
@@ -47,10 +115,13 @@
                       <span>{{ visitor.authorName }}</span>
                     </div>
                   </th>
+                  <td class="visitor-days" [class.visitor-repeater]="visitor.dates.length > 1">
+                    <b>{{ visitor.dates.length | number }}</b>日
+                  </td>
                   <td>
                     <ul class="visit-dates">
-                      @for (date of visitor.visitDates; track date) {
-                        <li><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></li>
+                      @for (visit of visitor.dates; track visit.date) {
+                        <li><time [attr.datetime]="visit.date">{{ visit.date | date: visit.format }}<span [attr.data-weekday]="weekday(visit.date)">({{ weekday(visit.date) }})</span></time></li>
                       }
                     </ul>
                   </td>
@@ -59,9 +130,9 @@
             </tbody>
           </table>
         }
-      </section>
-    } @else {
-      <p role="status">{{ detail.message }}</p>
-    }
+      }
+    </section>
+  } @else {
+    <p role="status">{{ detail()?.message }}</p>
   }
 </main>

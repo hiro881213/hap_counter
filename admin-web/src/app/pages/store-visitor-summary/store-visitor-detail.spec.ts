@@ -1,0 +1,116 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { describe, expect, it } from 'vitest';
+import { StoreVisitorDetailComponent } from './store-visitor-detail';
+import { type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
+
+const visitors: readonly StoreVisitor[] = [
+  { authorName: 'ＡＢＣ', authorType: 'MAN', visitDates: ['2026-12-22'] },
+  { authorName: 'アイリ', authorType: 'WOMAN', visitDates: ['2026-12-21', '2026-12-18'] },
+  { authorName: 'あいり', authorType: 'MAN', visitDates: ['2026-12-20'] },
+  { authorName: 'ペア', authorType: 'CAPPLE', visitDates: ['2026-12-19', '2026-12-18', '2026-12-17'] },
+  { authorName: 'たろう', authorType: 'MAN', visitDates: ['2026-12-18'] },
+];
+
+function setup() {
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'store-a' })) } },
+    ],
+  });
+  const fixture = TestBed.createComponent(StoreVisitorDetailComponent);
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+  http.expectOne('/api/admin/happing-bars/store-a/visitors').flush(visitors);
+  fixture.detectChanges();
+  const page: HTMLElement = fixture.nativeElement;
+  return {
+    page,
+    names: () => Array.from(page.querySelectorAll('.visitor-name'), name => name.textContent?.trim()),
+    count: () => page.querySelector('.visitor-count')?.textContent?.trim(),
+    search: (keyword: string) => {
+      const input = page.querySelector<HTMLInputElement>('.visitor-search input')!;
+      input.value = keyword;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    },
+    press: (label: string) => {
+      const button = Array.from(page.querySelectorAll<HTMLButtonElement>('.visitor-list button'))
+        .find(item => item.textContent?.trim() === label)!;
+      button.click();
+      fixture.detectChanges();
+    },
+  };
+}
+
+describe('StoreVisitorDetailComponent', () => {
+  it('一覧の上に来店者全員の概要を表示する', () => {
+    const { page } = setup();
+    const tiles = Array.from(page.querySelectorAll('.overview-tile'), tile =>
+      Array.from(tile.children, item => item.textContent?.trim()).filter(Boolean),
+    );
+    expect(tiles).toEqual([
+      ['来店者数', '5人', '来店履歴に登録済み'],
+      ['2日以上来店した人', '2人', '来店者の40%'],
+      ['最新の来店日', '12/22(火)', '2026/12/17からの記録'],
+      ['男女比', '男性 75%女性 25%', 'ほか1人を除く'],
+    ]);
+  });
+
+  it('文字の種類を区別せずに名前で探し、種類での絞り込みと組み合わせる', () => {
+    const { names, count, search, press } = setup();
+    search('あいり');
+    expect(names()).toEqual(['アイリ', 'あいり']);
+    expect(count()).toBe('2 / 5人');
+
+    press('女性 1');
+    expect(names()).toEqual(['アイリ']);
+
+    press('すべて');
+    search('abc');
+    expect(names()).toEqual(['ＡＢＣ']);
+  });
+
+  it('条件に合う来店者がいないときに知らせ、条件をクリアすると全員に戻す', () => {
+    const { page, names, count, search, press } = setup();
+    press('カップル 1');
+    search('いない');
+    expect(page.querySelector('.visitor-list table')).toBeNull();
+    expect(page.querySelector('.visitor-list [role="status"]')?.textContent).toBe('条件に合う来店者がいません。');
+
+    press('条件をクリア');
+    expect(names()).toHaveLength(5);
+    expect(count()).toBe('5人');
+    expect(page.querySelector<HTMLInputElement>('.visitor-search input')?.value).toBe('');
+  });
+
+  it('来店日数順では日数が同じ来店者を新しい順のまま並べ、新しい順に戻せる', () => {
+    const { names, press } = setup();
+    press('来店日数順');
+    expect(names()).toEqual(['ペア', 'アイリ', 'ＡＢＣ', 'あいり', 'たろう']);
+    press('新しい順');
+    expect(names()).toEqual(visitors.map(visitor => visitor.authorName));
+  });
+});
+
+describe('store-visitors', () => {
+  it('年は先頭の日付と、年が変わった日付にだけ付ける', () => {
+    expect(visitDateLabels(['2027-01-02', '2027-01-01', '2026-12-31', '2026-12-30']).map(({ format }) => format)).toEqual([
+      'yyyy/MM/dd',
+      'MM/dd',
+      'yyyy/MM/dd',
+      'MM/dd',
+    ]);
+  });
+
+  it('来店者がいないときは概要を出さず、男女がいないときは男女比を出さない', () => {
+    expect(visitorOverview([])).toBeNull();
+    expect(visitorOverview([visitors[3]])?.maleRatio).toBeNull();
+  });
+});

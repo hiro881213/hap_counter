@@ -145,14 +145,38 @@ $content-max-width: calc(var(--list-table-width, 60.5rem) + 2px);
   }
 }
 
-// 押すとカレンダーを開く日付の入力欄。高さをボタンとそろえる。
-@mixin date-field {
+// 絞り込みや並び順の切り替え。
+@mixin toggle-group {
+  // 隣の追加・更新ボタンと同じ枠線と背景にそろえ、選択中の項目は件数バッジと同じ色で示す。
+  mat-button-toggle-group {
+    --mat-button-toggle-height: 2.75rem;
+    --mat-button-toggle-divider-color: var(--color-line);
+    --mat-button-toggle-background-color: var(--color-surface);
+    --mat-button-toggle-text-color: var(--color-text-muted);
+    --mat-button-toggle-selected-state-background-color: var(--color-accent-soft);
+    --mat-button-toggle-selected-state-text-color: var(--color-accent-strong);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .mat-button-toggle-checked {
+    font-weight: 600;
+  }
+}
+
+// 高さをボタンとそろえた入力欄。
+@mixin compact-field {
   @include mat.form-field-overrides((
     container-height: 2.75rem,
     container-vertical-padding: 0.625rem,
   ));
 
   min-inline-size: 0;
+}
+
+// 押すとカレンダーを開く日付の入力欄。
+@mixin date-field {
+  @include compact-field;
 
   input {
     cursor: pointer;

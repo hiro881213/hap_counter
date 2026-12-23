@@ -1,13 +1,25 @@
-import { AsyncPipe, DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
-import type { components } from '../../../../../api-types/schema';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
-
-type StoreVisitor = Readonly<components['schemas']['StoreVisitorInfo']>;
+import { weekday } from './store-visit-summary';
+import {
+  filterVisitors,
+  type StoreVisitor,
+  visitDateLabels,
+  visitorOverview,
+  type VisitorOrder,
+  type VisitorType,
+  visitorTypeCounts,
+} from './store-visitors';
 
 interface StoreDetail {
   store?: HappingBar;
@@ -22,21 +34,50 @@ interface StoreVisitors {
 
 @Component({
   selector: 'app-store-visitor-detail',
-  imports: [AsyncPipe, DatePipe, PostAvatarComponent, RouterLink],
+  imports: [
+    DatePipe,
+    DecimalPipe,
+    MatButtonModule,
+    MatButtonToggleModule,
+    MatFormFieldModule,
+    MatInputModule,
+    PercentPipe,
+    PostAvatarComponent,
+    RouterLink,
+  ],
   templateUrl: './store-visitor-detail.html',
   styleUrl: './store-visitor-detail.scss',
 })
 export class StoreVisitorDetailComponent {
   private readonly http = inject(HttpClient);
-
-  protected readonly detail = inject(ActivatedRoute).paramMap.pipe(
+  private readonly storeId = inject(ActivatedRoute).paramMap.pipe(
     map(params => params.get('id')),
     distinctUntilChanged(),
-    switchMap(storeId => {
-      const visitors = this.loadVisitors(storeId);
-      return this.loadStore(storeId).pipe(map(detail => ({ ...detail, visitors })));
-    }),
   );
+
+  protected readonly weekday = weekday;
+  protected readonly detail = toSignal(this.storeId.pipe(switchMap(id => this.loadStore(id))));
+  /** 店舗情報の応答を待たずに取得する。取得中は undefined にする。 */
+  protected readonly visitors = toSignal(this.storeId.pipe(switchMap(id => this.loadVisitors(id))));
+
+  protected readonly keyword = signal('');
+  protected readonly type = signal<VisitorType | 'ALL'>('ALL');
+  protected readonly order = signal<VisitorOrder>('LATEST');
+
+  private readonly items = computed(() => this.visitors()?.items ?? []);
+  protected readonly overview = computed(() => visitorOverview(this.items()));
+  protected readonly typeCounts = computed(() => visitorTypeCounts(this.items()));
+  protected readonly rows = computed(() =>
+    filterVisitors(this.items(), { keyword: this.keyword(), type: this.type(), order: this.order() }).map(visitor => ({
+      ...visitor,
+      dates: visitDateLabels(visitor.visitDates),
+    })),
+  );
+
+  protected clearFilter(): void {
+    this.keyword.set('');
+    this.type.set('ALL');
+  }
 
   private loadStore(storeId: string | null) {
     return this.http.get<readonly HappingBar[]>(happingBarsUrl).pipe(
@@ -53,6 +94,7 @@ export class StoreVisitorDetailComponent {
     return this.http.get<readonly StoreVisitor[]>(`${happingBarsUrl}/${storeId}/visitors`).pipe(
       map((items): StoreVisitors => ({ items })),
       catchError(() => of<StoreVisitors>({ items: null })),
+      startWith(undefined),
     );
   }
 }

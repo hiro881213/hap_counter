@@ -1,9 +1,36 @@
+@use '@angular/material' as mat;
 @use '../../shared/admin-page';
+@use 'visit-overview';
 
 @include admin-page.detail-layout;
+@include visit-overview.tiles;
+@include visit-overview.weekday-colors;
+@include admin-page.toggle-group;
+
+// 店舗別人数集計の一覧と幅をそろえる。
+main {
+  max-inline-size: calc(76rem + 2px);
+}
+
+.overview {
+  margin-block-end: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
 
 .visitor-list {
   @include admin-page.detail-panel;
+
+  border-radius: 1.25rem;
+
+  p {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-control);
+  }
+
+  p[role='alert'] {
+    color: var(--color-danger);
+  }
 }
 
 .visitor-list-header {
@@ -17,42 +44,101 @@
   @include admin-page.count-badge;
 }
 
+.visitor-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+
+  // 選択肢が入りきらない画面では、切り替えの中だけを横にスクロールさせる。
+  mat-button-toggle-group {
+    flex: none;
+    max-inline-size: 100%;
+    overflow-x: auto;
+    font-size: var(--font-size-control);
+  }
+}
+
+.visitor-search {
+  @include admin-page.compact-field;
+  // 切り替えと同じ丸い形にする。大きすぎる値は枠線の幅にも使われて崩れるため、高さの半分にする。
+  @include mat.form-field-overrides((
+    outlined-container-shape: 1.375rem,
+  ));
+
+  flex: 1 1 12rem;
+}
+
+.type-count {
+  margin-inline-start: 0.125rem;
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.visitor-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding-block: 2rem;
+}
+
 table {
   inline-size: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--color-text);
   font-size: var(--font-size-control);
+  font-variant-numeric: tabular-nums;
 }
 
 .visitor-name-column {
-  inline-size: 14rem;
+  inline-size: 17rem;
+}
 
-  @media (max-width: 48rem) {
-    inline-size: 38%;
-  }
+.visitor-days-column {
+  inline-size: 6.5rem;
 }
 
 th,
 td {
-  padding: 0.75rem 1rem;
+  padding: 0.625rem 1rem;
   border-block-end: 1px solid var(--color-line);
   overflow-wrap: anywhere;
   text-align: start;
-
-  @media (max-width: 48rem) {
-    padding-inline: 0.5rem;
-  }
 }
 
+// 下までスクロールしても、列の見出しを残す。
 thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
   background: var(--color-surface-muted);
+  color: var(--color-text-muted);
   font-size: var(--font-size-meta);
   font-weight: 600;
+
+  &:first-child {
+    border-start-start-radius: 0.75rem;
+  }
+
+  &:last-child {
+    border-start-end-radius: 0.75rem;
+  }
 }
 
 tbody th {
   font-weight: 600;
+}
+
+tbody tr:hover > * {
+  background: var(--color-surface-muted);
+}
+
+tbody tr:last-child > * {
+  border-block-end: 0;
 }
 
 .visitor-name {
@@ -67,15 +153,36 @@ tbody th {
 
 .post-avatar {
   flex: none;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: 2rem;
+  block-size: 2rem;
 }
 
-tbody tr:last-child > * {
-  border-block-end: 0;
+.visitor-days {
+  text-align: end;
+  white-space: nowrap;
 }
 
-// 来店年月日を1日ずつラベルにして並べ、入りきらない分は折り返す。
+td.visitor-days {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-caption);
+
+  b {
+    margin-inline-end: 0.125rem;
+    font-size: var(--font-size-body);
+    font-weight: 500;
+  }
+}
+
+// 2日以上来店した人を見つけやすくする。
+td.visitor-repeater {
+  color: var(--color-accent-strong);
+
+  b {
+    font-weight: 700;
+  }
+}
+
+// 来店年月日を新しい順に並べ、最後に来店した日だけをアクセント色にする。
 .visit-dates {
   display: flex;
   flex-wrap: wrap;
@@ -88,5 +195,63 @@ tbody tr:last-child > * {
     @include admin-page.count-badge;
 
     white-space: nowrap;
+
+    &:not(:first-child) {
+      background: var(--color-canvas);
+      color: var(--color-text-muted);
+      font-weight: 500;
+    }
+  }
+
+  span {
+    margin-inline-start: 0.125rem;
+    font-size: var(--font-size-caption);
+  }
+}
+
+// 狭い画面では1人を1つのまとまりにし、名前と来店日数の下に来店年月日を並べる。
+@media (max-width: 48rem) {
+  .visitor-search {
+    flex-basis: 100%;
+  }
+
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    padding-block: 0.875rem;
+    border-block-end: 1px solid var(--color-line);
+
+    &:last-child {
+      border-block-end: 0;
+    }
+
+    &:hover > * {
+      background: none;
+    }
+  }
+
+  th,
+  td {
+    padding: 0;
+    border: 0;
+  }
+
+  td:last-child {
+    grid-column: 1 / -1;
   }
 }
