@@ -32,6 +32,7 @@ internal data class StoreVisitSummary(
 /** 来店履歴テーブルに保存された来店者1人分の来店日。新しい順に並べる。 */
 internal data class StoreVisitor(
     val authorName: String,
+    val authorType: String,
     val visitDates: List<LocalDate>,
 )
 

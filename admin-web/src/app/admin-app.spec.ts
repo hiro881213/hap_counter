@@ -176,8 +176,8 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('main > h2.store-name')?.textContent).toBe('店舗A');
     expect(page.querySelector('main [role="status"]')?.textContent).toBe('来店者を読み込んでいます。');
     http.expectOne('/api/admin/happing-bars/store-a/visitors').flush([
-      { authorName: '新規', visitDates: ['2026-12-22'] },
-      { authorName: '常連', visitDates: ['2026-12-20', '2026-12-01'] },
+      { authorName: '新規', authorType: 'CAPPLE', visitDates: ['2026-12-22'] },
+      { authorName: '常連', authorType: 'WOMAN', visitDates: ['2026-12-20', '2026-12-01'] },
     ]);
     fixture.detectChanges();
     expect(page.querySelector('main [role="status"]')).toBeNull();
@@ -187,12 +187,13 @@ describe('AdminAppComponent', () => {
       '来店年月日',
     ]);
     const visitors = Array.from(page.querySelectorAll('.visitor-list tbody tr'), row => [
-      row.querySelector('th')?.textContent,
+      row.querySelector('th')?.textContent?.trim(),
+      row.querySelector('th svg')?.getAttribute('aria-label'),
       Array.from(row.querySelectorAll('.visit-dates > li'), label => label.textContent),
     ]);
     expect(visitors).toEqual([
-      ['新規', ['2026/12/22']],
-      ['常連', ['2026/12/20', '2026/12/01']],
+      ['新規', 'カップル', ['2026/12/22']],
+      ['常連', '女性', ['2026/12/20', '2026/12/01']],
     ]);
 
     page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗別人数集計に戻る"]')!.click();

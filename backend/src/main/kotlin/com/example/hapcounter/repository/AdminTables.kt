@@ -85,6 +85,7 @@ internal object AuthorVisitHistories : Table("bbs_author_visit_history") {
     val author = varchar("author_name", 32)
     val page = decimal("page", 4, 0)
     val visitDates = array<LocalDate>("visit_dates", JavaLocalDateColumnType())
+    val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
 }
 
 /** 来店履歴に登録して削除した投稿の来店情報 */

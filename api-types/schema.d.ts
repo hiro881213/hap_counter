@@ -398,6 +398,8 @@ export interface components {
         };
         StoreVisitorInfo: {
             authorName: string;
+            /** @enum {string} */
+            authorType: "MAN" | "WOMAN" | "CAPPLE" | "OTHER";
             /** @description Distinct visit dates in descending order */
             visitDates: string[];
         };

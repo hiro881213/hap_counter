@@ -55,7 +55,11 @@ internal class AdminHappingBarController(
         ResponseEntity.ok(visitInfo(service.visitSummary(id, date)))
 
     override fun listStoreVisitors(id: UUID): ResponseEntity<List<StoreVisitorInfo>> =
-        ResponseEntity.ok(service.visitors(id).map { StoreVisitorInfo().authorName(it.authorName).visitDates(it.visitDates) })
+        ResponseEntity.ok(service.visitors(id).map {
+            StoreVisitorInfo().authorName(it.authorName)
+                .authorType(StoreVisitorInfo.AuthorTypeEnum.valueOf(it.authorType))
+                .visitDates(it.visitDates)
+        })
 
     override fun listStoreVisitSummaries(from: LocalDate, to: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
         ResponseEntity.ok(service.visitSummaries(from, to).map { (storeId, visit) ->

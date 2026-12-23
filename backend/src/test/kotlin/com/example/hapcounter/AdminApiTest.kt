@@ -430,6 +430,52 @@ class AdminApiTest {
     }
 
     @Test
+    fun `aggregating saves the latest known author type on every page of the author history`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val service = context.getBean(HappingBarService::class.java)
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                var number = 0
+                fun insert(author: String, type: String, visit: String) {
+                    val post = sql.insertPost(id, ++number, "'$visit', 1, 0, 0")
+                    sql.executeUpdate("""
+                        UPDATE single_bbs_info SET author_name = '$author', author_type = '$type' WHERE bbs_id = '$post'
+                    """.trimIndent())
+                }
+                fun aggregate(): List<String> {
+                    service.aggregateVisits(
+                        LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"), Instant.parse("2026-12-23T03:00:00Z"),
+                    )
+                    return sql.executeQuery("""
+                        SELECT concat_ws(' ', author_name, page, author_type) FROM bbs_author_visit_history
+                        ORDER BY author_name COLLATE "C", page
+                    """.trimIndent()).use { rows ->
+                        generateSequence { if (rows.next()) rows.getString(1) else null }.toList()
+                    }
+                }
+                // 性別を指定せずに登録した履歴は、不明として扱う。
+                sql.executeUpdate("""
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) VALUES
+                    ('$id', 'A', 1, '{${(1..9).joinToString(",") { "2026-11-0$it" }},2026-11-10}'),
+                    ('$id', 'A', 2, '{2026-11-11}')
+                """.trimIndent())
+                insert("A", "WOMAN", "2026-12-20")
+                insert("B", "MAN", "2026-12-21") // 後に登録した投稿ではなく、最後に来店した投稿の性別にする
+                insert("B", "WOMAN", "2026-12-20")
+                insert("C", "CAPPLE", "2026-12-20")
+                insert("C", "OTHER", "2026-12-21") // 不明では上書きしない
+                insert("D", "OTHER", "2026-12-21")
+                assertEquals(listOf("A 1 WOMAN", "A 2 WOMAN", "B 1 MAN", "C 1 CAPPLE", "D 1 OTHER"), aggregate())
+
+                insert("A", "OTHER", "2026-12-21")
+                insert("B", "WOMAN", "2026-12-21") // 登録済みの来店日でも、性別は更新する
+                insert("D", "MAN", "2026-12-22")
+                assertEquals(listOf("A 1 WOMAN", "A 2 WOMAN", "B 1 WOMAN", "C 1 CAPPLE", "D 1 MAN"), aggregate())
+            }
+        }
+    }
+
+    @Test
     fun `a failure while saving the histories keeps the posts and the previous summaries`() {
         val id = createStore("店舗").read<String>("$.id")
         dataSource.connection.use { connection ->
@@ -872,30 +918,30 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
                 sql.executeUpdate("""
-                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) VALUES
-                    ('$id', '履歴なし', 1, '{}'),
-                    ('$id', '常連', 2, '{2026/12/20}'),
-                    ('$id', '常連', 1, '{2026/12/01,2026/12/10,2026/12/01}'),
-                    ('$id', '新規', 1, '{2026/12/22}'),
-                    ('$other', '常連', 1, '{2026/12/23}')
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates, author_type) VALUES
+                    ('$id', '履歴なし', 1, '{}', 'OTHER'),
+                    ('$id', '常連', 2, '{2026/12/20}', 'WOMAN'),
+                    ('$id', '常連', 1, '{2026/12/01,2026/12/10,2026/12/01}', 'WOMAN'),
+                    ('$id', '新規', 1, '{2026/12/22}', 'CAPPLE'),
+                    ('$other', '常連', 1, '{2026/12/23}', 'MAN')
                 """.trimIndent())
             }
         }
-        fun visitors(store: String): List<Pair<Any?, Any?>> = JsonPath.read<List<Map<String, Any>>>(
+        fun visitors(store: String): List<List<Any?>> = JsonPath.read<List<Map<String, Any>>>(
             mvc.perform(get("$stores/$store/visitors")).andExpect(status().isOk)
                 .andReturn().response.getContentAsString(Charsets.UTF_8),
             "$",
-        ).map { it["authorName"] to it["visitDates"] }
+        ).map { listOf(it["authorName"], it["authorType"], it["visitDates"]) }
 
         assertEquals(
-            listOf<Pair<Any?, Any?>>(
-                "新規" to listOf("2026-12-22"),
-                "常連" to listOf("2026-12-20", "2026-12-10", "2026-12-01"),
-                "履歴なし" to emptyList<String>(),
+            listOf(
+                listOf("新規", "CAPPLE", listOf("2026-12-22")),
+                listOf("常連", "WOMAN", listOf("2026-12-20", "2026-12-10", "2026-12-01")),
+                listOf("履歴なし", "OTHER", emptyList<String>()),
             ),
             visitors(id),
         )
-        assertEquals(listOf<Pair<Any?, Any?>>("常連" to listOf("2026-12-23")), visitors(other))
+        assertEquals(listOf(listOf("常連", "MAN", listOf("2026-12-23"))), visitors(other))
         assertTrue(visitors(empty).isEmpty())
         mvc.perform(get("$stores/${UUID.randomUUID()}/visitors")).andExpect(status().isNotFound)
     }

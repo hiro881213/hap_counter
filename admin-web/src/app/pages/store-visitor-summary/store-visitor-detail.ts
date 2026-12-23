@@ -4,6 +4,7 @@ import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import type { components } from '../../../../../api-types/schema';
+import { PostAvatarComponent } from '../store-list/post-avatar';
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 
 type StoreVisitor = Readonly<components['schemas']['StoreVisitorInfo']>;
@@ -21,7 +22,7 @@ interface StoreVisitors {
 
 @Component({
   selector: 'app-store-visitor-detail',
-  imports: [AsyncPipe, DatePipe, RouterLink],
+  imports: [AsyncPipe, DatePipe, PostAvatarComponent, RouterLink],
   templateUrl: './store-visitor-detail.html',
   styleUrl: './store-visitor-detail.scss',
 })

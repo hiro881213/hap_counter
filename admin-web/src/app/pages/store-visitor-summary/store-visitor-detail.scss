@@ -55,6 +55,22 @@ tbody th {
   font-weight: 600;
 }
 
+.visitor-name {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+
+  span {
+    min-inline-size: 0;
+  }
+}
+
+.post-avatar {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
 tbody tr:last-child > * {
   border-block-end: 0;
 }

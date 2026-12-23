@@ -631,9 +631,12 @@ components:
         unknownGenderCount: { type: integer, minimum: 0 }
     StoreVisitorInfo:
       type: object
-      required: [authorName, visitDates]
+      required: [authorName, authorType, visitDates]
       properties:
         authorName: { type: string }
+        authorType:
+          type: string
+          enum: [MAN, WOMAN, CAPPLE, OTHER]
         visitDates:
           type: array
           description: Distinct visit dates in descending order

@@ -47,6 +47,9 @@ import org.springframework.stereotype.Repository
 /** 名前を入力していない投稿に、掲示板が付ける投稿者名 */
 private val anonymousAuthors = setOf("単独男性", "単独女性")
 
+/** 性別が分からない投稿者の投稿者タイプ */
+private const val unknownAuthorType = "OTHER"
+
 /** 来店履歴の1ページに登録する来店日の件数 */
 private const val datesPerPage = 10
 
@@ -237,7 +240,8 @@ internal class HappingBarRepository {
         val posts = lockedIds.chunked(maxListSize).flatMap { ids ->
             BbsPosts.join(BbsVisits, JoinType.INNER, BbsPosts.postId, BbsVisits.postId)
                 .select(
-                    listOf(BbsPosts.postId, BbsPosts.storeId, BbsPosts.internalNo, BbsPosts.author) + BbsVisits.columns,
+                    listOf(BbsPosts.postId, BbsPosts.storeId, BbsPosts.internalNo, BbsPosts.author, BbsPosts.authorType) +
+                        BbsVisits.columns,
                 )
                 .where { BbsPosts.postId inList ids }
                 .toList()
@@ -246,7 +250,7 @@ internal class HappingBarRepository {
 
         val rows = posts.values.flatten()
         saveHistories(
-            rows.groupBy({ it[BbsPosts.storeId] to it[BbsPosts.author].trim() }, { it[BbsVisits.visitDate] })
+            rows.groupBy { it[BbsPosts.storeId] to it[BbsPosts.author].trim() }
                 .filterKeys { (_, name) -> name.isNotEmpty() && name !in anonymousAuthors },
         )
         ProcessedVisits.batchInsert(rows, shouldReturnGeneratedValues = false) { row ->
@@ -260,36 +264,49 @@ internal class HappingBarRepository {
         posts.keys.chunked(maxListSize).forEach { ids -> BbsPosts.deleteWhere { postId inList ids } }
     }
 
-    /** 店舗と投稿者ごとの来店日を、最後のページに追記する。10件を超える分は次のページに登録する。 */
-    private fun saveHistories(visits: Map<Pair<UUID, String>, List<LocalDate>>) = with(AuthorVisitHistories) {
+    private data class HistoryPage(val number: Int, val visitDates: List<LocalDate>, val authorType: String)
+
+    /**
+     * 店舗と投稿者ごとの来店日を、最後のページに追記する。10件を超える分は次のページに登録する。
+     * 性別は、分かっている中で最後に来店した投稿の値を全ページにそろえて登録する。
+     */
+    private fun saveHistories(visits: Map<Pair<UUID, String>, List<ResultRow>>) = with(AuthorVisitHistories) {
         val storeIds = visits.keys.map { (id) -> id }.distinct()
         val saved = selectAll().where { storeId inList storeIds }.orderBy(page)
-            .groupBy({ it[storeId] to it[author] }, { it[page].toInt() to it[visitDates] })
-        val pages = visits.flatMap { (key, dates) ->
+            .groupBy({ it[storeId] to it[author] }, { HistoryPage(it[page].toInt(), it[visitDates], it[authorType]) })
+        val pages = visits.flatMap { (key, rows) ->
             val savedPages = saved[key].orEmpty()
             // どのページにある来店日も、重ねて登録しない。
-            val added = dates.distinct().sorted() - savedPages.flatMap { (_, saved) -> saved }.toSet()
-            val (lastPage, lastDates) = savedPages.lastOrNull() ?: (1 to emptyList())
-            if (added.isEmpty()) emptyList()
-            else (lastDates + added).chunked(datesPerPage).mapIndexed { index, chunk ->
-                Triple(key, lastPage + index, chunk)
-            }.filter { (_, _, chunk) -> chunk != lastDates }
+            val added = rows.map { it[BbsVisits.visitDate] }.distinct().sorted() -
+                savedPages.flatMap { it.visitDates }.toSet()
+            val last = savedPages.lastOrNull() ?: HistoryPage(1, emptyList(), unknownAuthorType)
+            val latestType = rows.filter { it[BbsPosts.authorType] != unknownAuthorType }
+                .maxWithOrNull(compareBy({ it[BbsVisits.visitDate] }, { it[BbsPosts.internalNo] }))
+                ?.get(BbsPosts.authorType) ?: last.authorType
+            val lastPages = (last.visitDates + added).chunked(datesPerPage)
+                .mapIndexed { index, dates -> HistoryPage(last.number + index, dates, latestType) }
+            (savedPages.dropLast(1).map { it.copy(authorType = latestType) } + lastPages - savedPages.toSet())
+                .map { key to it }
         }
-        batchUpsert(pages, storeId, author, page, shouldReturnGeneratedValues = false) { (key, number, dates) ->
+        batchUpsert(pages, storeId, author, page, shouldReturnGeneratedValues = false) { (key, saved) ->
             this[storeId] = key.first
             this[author] = key.second
-            this[page] = number.toBigDecimal()
-            this[visitDates] = dates
+            this[page] = saved.number.toBigDecimal()
+            this[visitDates] = saved.visitDates
+            this[authorType] = saved.authorType
         }
     }
 
     /** 来店履歴テーブルに保存された来店者を、最後に来店した日が新しい順に返す。複数ページの来店日は1人分にまとめる。 */
     fun visitors(id: UUID): List<StoreVisitor> = with(AuthorVisitHistories) {
-        select(author, visitDates)
+        select(author, authorType, visitDates)
             .where { storeId eq id }
-            .orderBy(author)
-            .groupBy({ it[author] }, { it[visitDates] })
-            .map { (name, pages) -> StoreVisitor(name, pages.flatten().distinct().sortedDescending()) }
+            .orderBy(author to SortOrder.ASC, page to SortOrder.ASC)
+            .groupBy { it[author] }
+            .map { (name, pages) ->
+                val dates = pages.flatMap { it[visitDates] }.distinct().sortedDescending()
+                StoreVisitor(name, pages.last()[authorType], dates)
+            }
             .sortedByDescending { it.visitDates.firstOrNull() ?: LocalDate.MIN }
     }
 

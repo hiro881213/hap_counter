@@ -41,7 +41,12 @@
             <tbody>
               @for (visitor of visitors.items; track visitor.authorName) {
                 <tr>
-                  <th scope="row">{{ visitor.authorName }}</th>
+                  <th scope="row">
+                    <div class="visitor-name">
+                      <svg [appPostAvatar]="visitor.authorType"></svg>
+                      <span>{{ visitor.authorName }}</span>
+                    </div>
+                  </th>
                   <td>
                     <ul class="visit-dates">
                       @for (date of visitor.visitDates; track date) {
