@@ -5,12 +5,16 @@ import { MatDialog } from '@angular/material/dialog';
 import { createAdminListState } from '../../shared/admin-list/admin-list-state';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
+import { ChartComponent } from '../../shared/chart/chart';
+import { accentColor, stackedBarOptions } from '../../shared/chart/chart-options';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AddLocationDialogComponent, type AddLocationDialogData } from './add-location/add-location-dialog';
 import { buildLocationHierarchy, visibleLocationRows } from '../../shared/location-hierarchy';
 import {
   loadLocations,
+  locationLevel,
   locationsUrl,
   type CreateLocationRequest,
   type LocationInfo,
@@ -18,9 +22,19 @@ import {
   type UpdateLocationRequest,
 } from '../../shared/location-catalog';
 
+/** グラフに表示する地区の最大数 */
+const chartDistricts = 8;
+
 @Component({
   selector: 'app-location-master',
-  imports: [DatePipe, AdminListComponent, ListDeleteButtonComponent, ListEditButtonComponent],
+  imports: [
+    DatePipe,
+    AdminListComponent,
+    AutoAnimateDirective,
+    ChartComponent,
+    ListDeleteButtonComponent,
+    ListEditButtonComponent,
+  ],
   templateUrl: './location-master.html',
   styleUrl: './location-master.scss',
 })
@@ -40,6 +54,33 @@ export class LocationMasterComponent {
   protected readonly visibleRows = computed(() =>
     visibleLocationRows(this.hierarchy().roots, this.expandedLocationIds()),
   );
+
+  /** 一覧の上に表示する件数と、店舗が多い地区。一覧を表示しない間は null にする。 */
+  protected readonly overview = computed(() => {
+    const locations = this.list.records();
+    if (!locations?.length || this.list.busy()) return null;
+    const inLevel = (level: LocationLevel) => locations.filter(location => locationLevel(location) === level);
+    const districts = inLevel('district')
+      .map(({ name, storeCount }) => ({ name, storeCount: storeCount ?? 0 }))
+      .filter(({ storeCount }) => storeCount > 0)
+      .sort((a, b) => b.storeCount - a.storeCount)
+      .slice(0, chartDistricts);
+    return {
+      stores: inLevel('region').reduce((sum, { storeCount }) => sum + (storeCount ?? 0), 0),
+      levels: (['region', 'prefecture', 'district'] as const).map(level => ({
+        label: this.levelLabels[level],
+        count: inLevel(level).length,
+      })),
+      chart: districts.length
+        ? stackedBarOptions({
+            categories: districts.map(({ name }) => ({ name })),
+            series: [{ name: '登録店舗数', color: accentColor, values: districts.map(({ storeCount }) => storeCount) }],
+            unit: '店舗',
+            horizontal: true,
+          })
+        : null,
+    };
+  });
 
   protected toggleLocation(identifierId: string): void {
     this.expandedLocationIds.update(expandedIds => {

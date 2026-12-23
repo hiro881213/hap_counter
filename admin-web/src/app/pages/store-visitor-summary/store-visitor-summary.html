@@ -5,8 +5,14 @@
   [state]="regionList"
   [table]="table"
   [scrollBody]="true"
+  [cards]="view() === 'CHART'"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
+  <mat-button-toggle-group listAction class="view-toggle" aria-label="表示の切り替え" hideSingleSelectionIndicator
+    [value]="view()" (change)="view.set($event.value)">
+    <mat-button-toggle value="TABLE">表</mat-button-toggle>
+    <mat-button-toggle value="CHART">グラフ</mat-button-toggle>
+  </mat-button-toggle-group>
   <button mat-flat-button listAction type="button" class="list-action-button"
     [disabled]="regionList.busy() || aggregating() || !rows()?.length" (click)="aggregate()">
     <span class="list-action-label">
@@ -58,7 +64,7 @@
           }
         </div>
       </dl>
-      <div class="legend">
+      <div class="legend" [class.legend-hidden]="view() === 'CHART'">
         @for (group of visitGroups; track group.key) {
           <span class="legend-item"><i class="legend-dot" [attr.data-group]="group.key"></i>{{ group.label }}</span>
         }
@@ -69,6 +75,24 @@
 </app-admin-list>
 
 <ng-template #table>
+  @if (view() === 'CHART') {
+    <div class="chart-panels">
+      <section class="chart-panel">
+        <h2>日ごとの来店人数</h2>
+        <app-chart label="日ごとの来店人数の棒グラフ。同じ人数を表でも確認できます。" [options]="charts().daily" />
+      </section>
+      <section class="chart-panel">
+        <h2>店舗ごとの7日間の合計</h2>
+        <app-chart label="店舗ごとの7日間の来店人数を多い順に並べた棒グラフ。同じ人数を表でも確認できます。"
+          [options]="charts().stores" [style.min-block-size.rem]="charts().storeCount * 2 + 3" />
+      </section>
+    </div>
+  } @else {
+    <ng-container [ngTemplateOutlet]="summaryTable" />
+  }
+</ng-template>
+
+<ng-template #summaryTable>
   <!-- 1列目に店舗名と詳細画面へのリンク、2列目以降に日付ごとの来店人数の合計と男女別の内訳、最後の列にそれぞれの平均を並べる。人数が多い日ほど背景を濃くする。 -->
   <table aria-label="店舗集計一覧">
     <colgroup>
@@ -87,7 +111,7 @@
         <th scope="col" class="summary-average">平均</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody appAutoAnimate>
       @for (row of rows(); track row.id) {
         <tr>
           <th scope="row" class="summary-store">

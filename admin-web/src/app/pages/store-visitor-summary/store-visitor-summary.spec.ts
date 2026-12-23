@@ -96,10 +96,30 @@ describe('StoreVisitorSummaryComponent', () => {
     expect(await reopened.checked()).toEqual(['関東']);
   });
 
+  it('グラフに切り替えると表の代わりに2つのグラフを表示し、表に戻せる', () => {
+    const { fixture, page, respond } = mount();
+    respond([unknownRegionStore]);
+    const press = (label: string) => {
+      Array.from(page.querySelectorAll<HTMLButtonElement>('.view-toggle button'))
+        .find(button => button.textContent?.trim() === label)!
+        .click();
+      fixture.detectChanges();
+    };
+    const titles = () => Array.from(page.querySelectorAll('.chart-panel h2'), title => title.textContent);
+
+    expect(titles()).toEqual([]);
+    press('グラフ');
+    expect(titles()).toEqual(['日ごとの来店人数', '店舗ごとの7日間の合計']);
+    expect(page.querySelector('table')).toBeNull();
+    press('表');
+    expect(titles()).toEqual([]);
+    expect(page.querySelector('table')).not.toBeNull();
+  });
+
   describe('一括集計', () => {
     function mountWithButton() {
       const view = mount();
-      const button = view.page.querySelector<HTMLButtonElement>('.list-actions button')!;
+      const button = view.page.querySelector<HTMLButtonElement>('.list-actions .list-action-button')!;
       const dialog = () => document.querySelector('[role="dialog"][aria-labelledby="bbs-analysis-progress-label"]');
       const step = () => dialog()?.querySelector('app-analysis-step')?.textContent?.trim();
       const run = () => {

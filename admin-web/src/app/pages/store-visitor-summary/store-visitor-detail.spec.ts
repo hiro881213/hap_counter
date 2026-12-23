@@ -5,7 +5,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { StoreVisitorDetailComponent } from './store-visitor-detail';
-import { type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
+import { dailyVisitors, type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
 
 const visitors: readonly StoreVisitor[] = [
   { authorName: 'ＡＢＣ', authorType: 'MAN', visitDates: ['2026-12-22'] },
@@ -137,5 +137,30 @@ describe('store-visitors', () => {
   it('来店者がいないときは概要を出さず、男女がいないときは男女比を出さない', () => {
     expect(visitorOverview([])).toBeNull();
     expect(visitorOverview([visitors[3]])?.maleRatio).toBeNull();
+  });
+});
+
+describe('dailyVisitors', () => {
+  it('来店者がいない日も0人として並べ、来店者がいる種類だけを返す', () => {
+    expect(
+      dailyVisitors(
+        [
+          { authorName: 'A', authorType: 'MAN', visitDates: ['2027-01-01', '2026-12-30'] },
+          { authorName: 'B', authorType: 'CAPPLE', visitDates: ['2027-01-01'] },
+        ],
+        14,
+      ),
+    ).toEqual({
+      dates: ['2026-12-30', '2026-12-31', '2027-01-01'],
+      series: [
+        { type: 'MAN', values: [1, 0, 1] },
+        { type: 'CAPPLE', values: [0, 0, 1] },
+      ],
+    });
+  });
+
+  it('直近の指定した日数だけを返し、来店者がいないときは空にする', () => {
+    expect(dailyVisitors(visitors, 2).dates).toEqual(['2026-12-21', '2026-12-22']);
+    expect(dailyVisitors([], 14)).toEqual({ dates: [], series: [] });
   });
 });

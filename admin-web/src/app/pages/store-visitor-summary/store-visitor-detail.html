@@ -7,6 +7,13 @@
       </svg>
     </a>
     <h1>店舗来店人数詳細</h1>
+    @if (chart()) {
+      <mat-button-toggle-group class="view-toggle" aria-label="表示の切り替え" hideSingleSelectionIndicator
+        [value]="view()" (change)="view.set($event.value)">
+        <mat-button-toggle value="LIST">一覧</mat-button-toggle>
+        <mat-button-toggle value="CHART">グラフ</mat-button-toggle>
+      </mat-button-toggle-group>
+    }
   </header>
   @if (detail()?.store; as store) {
     <h2 class="store-name">{{ store.name }}</h2>
@@ -53,6 +60,7 @@
         </dl>
       </section>
     }
+    <div class="visitor-layout" [attr.data-view]="chart() ? view() : 'LIST'">
     <section class="visitor-list" aria-labelledby="visitor-list-title">
       <div class="visitor-list-header">
         <h3 id="visitor-list-title">来店者一覧</h3>
@@ -107,7 +115,7 @@
                   <th scope="col">来店年月日</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody appAutoAnimate>
                 @for (visitor of rows(); track visitor.authorName + visitor.authorType) {
                   <tr>
                     <th scope="row">
@@ -134,6 +142,13 @@
         }
       }
     </section>
+    @if (chart(); as chart) {
+      <section class="visitor-chart" aria-labelledby="visitor-chart-title">
+        <h3 id="visitor-chart-title">日ごとの来店者数</h3>
+        <app-chart label="日ごとの来店者数の棒グラフ。来店年月日は来店者一覧でも確認できます。" [options]="chart" />
+      </section>
+    }
+    </div>
   } @else {
     <p role="status">{{ detail()?.message }}</p>
   }

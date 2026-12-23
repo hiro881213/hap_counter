@@ -1,8 +1,9 @@
-import { DatePipe, DecimalPipe, PercentPipe } from '@angular/common';
+import { DatePipe, DecimalPipe, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
@@ -10,6 +11,8 @@ import { catchError, finalize, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { ListDetailLinkComponent } from '../../shared/admin-list/list-detail-link';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
+import { ChartComponent } from '../../shared/chart/chart';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from '../store-list/analysis-progress-dialog';
@@ -19,6 +22,7 @@ import { loadStoreLocations, storesInRegion, type StoreLocations } from '../stor
 import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { loadStoreRegion } from '../store-list/store-region';
 import { aggregateVisits, loadVisitSummaries, summaryDates, weekday } from './store-visit-summary';
+import { dateCategory, visitBarOptions } from './visit-chart';
 import { averageVisits, maleRatio, sumVisits, visitCell, visitTotal } from './visit-totals';
 
 const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
@@ -27,11 +31,15 @@ const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGend
   selector: 'app-store-visitor-summary',
   imports: [
     AdminListComponent,
+    AutoAnimateDirective,
+    ChartComponent,
     DatePipe,
     DecimalPipe,
     ListDetailLinkComponent,
     MatButtonModule,
+    MatButtonToggleModule,
     MatTooltipModule,
+    NgTemplateOutlet,
     PercentPipe,
     RegionToggleComponent,
     RouterLink,
@@ -53,6 +61,7 @@ export class StoreVisitorSummaryComponent {
   protected readonly visitGroups = visitGroups;
   /** 店舗一覧と同じく、直前に選んだ地方を初期選択にする。 */
   protected readonly region = signal(loadStoreRegion());
+  protected readonly view = signal<'TABLE' | 'CHART'>('TABLE');
 
   private readonly list = createAdminListState(() => {
     const dates = summaryDates();
@@ -126,6 +135,23 @@ export class StoreVisitorSummaryComponent {
       busiest: total ? days.reduce((max, day) => (day.total > max.total ? day : max)) : null,
       maleRatio: maleRatio(counts.maleCount, counts.femaleCount),
       unknownCount: counts.unknownGenderCount,
+    };
+  });
+  /** 表示中の地方の、日ごとの推移と、7日間の合計が多い順に並べた店舗ごとの比較。 */
+  protected readonly charts = computed(() => {
+    const stores = this.storeCounts() ?? [];
+    const byStore = stores
+      .map(({ name, counts }) => ({ category: { name }, counts: sumVisits(counts) }))
+      .sort((a, b) => visitTotal(b.counts) - visitTotal(a.counts));
+    return {
+      daily: visitBarOptions(
+        this.dates().map((date, index) => ({
+          category: dateCategory(date),
+          counts: sumVisits(stores.map(({ counts }) => counts[index])),
+        })),
+      ),
+      stores: visitBarOptions(byStore, true),
+      storeCount: byStore.length,
     };
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.rows };

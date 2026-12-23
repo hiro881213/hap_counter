@@ -9,6 +9,10 @@
   @if (current && !current.counts) {
     <span role="alert">来店者を集計できませんでした。もう一度「表示」を押してください。</span>
   } @else {
+    <div class="visit-figures">
+    @if (chart(); as chart) {
+      <app-chart class="visit-donut" label="男女の割合のグラフ" [options]="chart" />
+    }
     <dl>
       @for (item of items(); track item.key) {
         <div [attr.data-group]="item.key">
@@ -23,5 +27,6 @@
         </div>
       }
     </dl>
+    </div>
   }
 </section>

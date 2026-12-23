@@ -1,5 +1,8 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
+@use '../store-visitor-summary/visit-overview';
+
+@include visit-overview.tiles;
 
 :host {
   --list-table-min-width: 72rem;
@@ -9,6 +12,21 @@
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
+}
+
+// 狭い画面や低い画面では、概要を出さずに一覧の高さを残す。
+.overview {
+  flex: none;
+  margin-block-end: 1rem;
+  font-variant-numeric: tabular-nums;
+
+  @media (max-width: 48rem), (max-height: 42rem) {
+    display: none;
+  }
+}
+
+.overview-alert .overview-value {
+  color: var(--color-danger);
 }
 
 .bulk-analysis-button {

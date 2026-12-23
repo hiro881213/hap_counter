@@ -24,7 +24,7 @@
 
 <ng-template #table>
   <!-- 投稿を1件ずつカードにし、上段に店舗と操作、左に投稿内容の吹き出し、右に来店情報の入力を置く。 -->
-  <ol class="post-cards" aria-label="解析エラー投稿一覧">
+  <ol appAutoAnimate class="post-cards" aria-label="解析エラー投稿一覧">
     @for (post of regionPosts(); track post.id) {
       @let at = post.postedAt ?? post.createdAt;
       @let deleted = deletedIds().has(post.id);

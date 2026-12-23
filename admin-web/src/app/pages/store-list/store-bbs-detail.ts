@@ -29,6 +29,7 @@ import {
   switchMap,
   tap,
 } from 'rxjs';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
@@ -92,6 +93,7 @@ const loading: StoreBbsDetail = {
   imports: [
     AnalysisStatusComponent,
     AsyncPipe,
+    AutoAnimateDirective,
     BbsHtmlViewerComponent,
     DatePipe,
     ExcludedAuthorsComponent,

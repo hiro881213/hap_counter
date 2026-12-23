@@ -1,23 +1,20 @@
 import type { AnalysisErrorPost } from '../analysis-error-posts/analysis-error-post';
 import type { HappingBar } from '../store-list/store-record';
 import { type StoreVisitSummary, weekday } from '../store-visitor-summary/store-visit-summary';
-import { visitTotal } from '../store-visitor-summary/visit-totals';
+import { sumVisits, visitTotal } from '../store-visitor-summary/visit-totals';
+import { dateCategory, visitBarOptions } from '../store-visitor-summary/visit-chart';
 import { type LocationInfo, locationLevel } from '../../shared/location-catalog';
 
-/** 全店舗を合わせた日付ごとの来店人数と、その合計。集計がない日は0人とする。棒の高さは最も多い日を1とする。 */
+/** 全店舗を合わせた日付ごとの来店人数と、その合計。集計がない日は0人とする。 */
 export function visitOverview(dates: readonly string[], summaries: readonly StoreVisitSummary[]) {
-  const totals = dates.map(date =>
-    summaries.filter(({ visitDate }) => visitDate === date).reduce((sum, summary) => sum + visitTotal(summary), 0),
-  );
-  const busiest = Math.max(...totals);
+  const days = dates.map(date => {
+    const counts = sumVisits(summaries.filter(({ visitDate }) => visitDate === date));
+    return { date, weekday: weekday(date), counts, total: visitTotal(counts) };
+  });
   return {
-    total: totals.reduce((sum, total) => sum + total, 0),
-    days: dates.map((date, index) => ({
-      date,
-      weekday: weekday(date),
-      total: totals[index],
-      height: busiest ? totals[index] / busiest : 0,
-    })),
+    total: days.reduce((sum, day) => sum + day.total, 0),
+    days,
+    chart: visitBarOptions(days.map(({ date, counts }) => ({ category: dateCategory(date), counts }))),
   };
 }
 

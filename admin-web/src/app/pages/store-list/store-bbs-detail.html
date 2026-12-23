@@ -126,13 +126,15 @@
               <mat-spinner [diameter]="48" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'"
                 [class.post-progress]="!!list" [style.top.px]="list ? visibleCenter(thread, viewportHeight | async) : null" />
             }
-            @for (post of list?.items; track post.id) {
+            @if (list) {
+              <div appAutoAnimate>
+            @for (post of list.items; track post.id) {
               <article class="post">
                 <div class="post-author-actions">
                   <svg [appPostAvatar]="post.authorType"></svg>
                   <button appListDelete class="post-delete" matTooltip="投稿を削除"
                     [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list!.items.length === 1 ? detail : null)"></button>
+                    [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
                 </div>
                 <div class="post-body">
                   <div class="post-meta">
@@ -173,6 +175,8 @@
                   </div>
                 </div>
               </article>
+            }
+              </div>
             }
           </div>
         }

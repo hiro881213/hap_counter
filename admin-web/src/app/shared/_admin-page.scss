@@ -116,6 +116,32 @@ $content-max-width: calc(var(--list-table-width, 60.5rem) + 2px);
   box-shadow: var(--shadow-card);
 }
 
+// グラフを見出しと一緒に収める白い枠。グラフは残りの高さに広げる。
+@mixin chart-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: 1.125rem 1.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+
+  h2,
+  h3 {
+    margin: 0 0 0.75rem;
+    color: var(--color-text);
+    font-size: var(--font-size-body);
+    font-weight: 600;
+    line-height: 1.5;
+  }
+
+  app-chart {
+    flex: 1;
+  }
+}
+
 @mixin count-badge {
   padding: 0.125rem 0.625rem;
   border-radius: 999px;

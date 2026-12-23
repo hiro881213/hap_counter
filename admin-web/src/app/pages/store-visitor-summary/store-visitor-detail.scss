@@ -26,7 +26,7 @@ main {
   min-block-size: 0;
   padding-block-end: clamp(0.75rem, 2.5vw, 1.5rem);
 
-  > :not(.visitor-list) {
+  > :not(.visitor-layout) {
     flex: none;
   }
 }
@@ -36,12 +36,57 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+.view-toggle {
+  display: none;
+}
+
+// 広い画面では一覧の右にグラフを並べ、狭い画面では見出しの右の切り替えで選んだほうだけを表示する。
+// 来店者が少ないときは内容の高さまでにし、多いときは残りの高さに収める。
+.visitor-layout {
+  display: grid;
+  flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.875rem;
+  min-block-size: 0;
+
+  &:has(.visitor-chart) {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+
+  @media (max-width: 68rem) {
+    &:has(.visitor-chart) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &[data-view='LIST'] .visitor-chart,
+    &[data-view='CHART'] .visitor-list {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 68rem) {
+  .view-toggle {
+    display: inline-flex;
+    margin-inline-start: auto;
+    font-size: var(--font-size-control);
+  }
+}
+
+.visitor-chart {
+  @include admin-page.chart-panel;
+
+  app-chart {
+    flex: 0 1 20rem;
+    min-block-size: 10rem;
+  }
+}
+
 .visitor-list {
   @include admin-page.detail-panel;
 
-  // 来店者が少ないときは内容の高さまでにし、多いときは残りの高さに収める。
   display: flex;
-  flex: 0 1 auto;
   flex-direction: column;
   min-block-size: 0;
   border-radius: 1.25rem;

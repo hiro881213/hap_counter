@@ -73,19 +73,18 @@ describe('AdminHomeComponent', () => {
     fixture.detectChanges();
 
     expect(text(page.querySelector('.visits-total'))).toBe('1,500人');
-    expect(Array.from(page.querySelectorAll('.visits-chart li'), text)).toEqual([
-      '0人12/17(木)',
-      '0人12/18(金)',
-      '1,200人12/19(土)',
-      '0人12/20(日)',
-      '0人12/21(月)',
-      '0人12/22(火)',
-      '300人12/23(水)',
+    expect(Array.from(page.querySelectorAll('.visits-days li'), text)).toEqual([
+      '12/17(木)0人',
+      '12/18(金)0人',
+      '12/19(土)1,200人',
+      '12/20(日)0人',
+      '12/21(月)0人',
+      '12/22(火)0人',
+      '12/23(水)300人',
     ]);
-    const heights = Array.from(page.querySelectorAll<HTMLElement>('.visits-bar'), bar =>
-      bar.style.getPropertyValue('--visits-height'),
+    expect(page.querySelector('app-chart [role="img"]')?.getAttribute('aria-label')).toBe(
+      '日付ごとの来店人数の棒グラフ',
     );
-    expect(heights).toEqual(['0', '0', '1', '0', '0', '0', '0.25']);
     expect(overview('/stores')).toBe('2店舗BBS解析が有効1店舗');
     expect(overview('/analysis-error-posts')).toBe('0件今日の投稿');
     expect(overview('/locations')).toBe('2地区登録済みの地区');
