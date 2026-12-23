@@ -65,12 +65,21 @@ describe('AdminAppComponent', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  /** 管理ホームが開いたときに取得する件数と人数に応答する。 */
+  function flushHome() {
+    const http = TestBed.inject(HttpTestingController);
+    for (const path of ['happing-bars', 'locations', 'visit-summaries', 'analysis-error-posts']) {
+      http.expectOne(request => request.url === `/api/admin/${path}`).flush([]);
+    }
+  }
+
   it('navigates from home to the store list and omits the current page from the menu', async () => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();
 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
+    flushHome();
     fixture.detectChanges();
     expect(fixture.nativeElement.classList).not.toContain('fit-viewport');
     const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
@@ -106,6 +115,7 @@ describe('AdminAppComponent', () => {
 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
+    flushHome();
     fixture.detectChanges();
     const menu = await TestbedHarnessEnvironment.loader(fixture).getHarness(MatMenuHarness);
     await menu.open();
@@ -127,6 +137,7 @@ describe('AdminAppComponent', () => {
 
     const router = TestBed.inject(Router);
     await router.navigateByUrl('/');
+    flushHome();
     fixture.detectChanges();
     const page: HTMLElement = fixture.nativeElement;
     page.querySelector<HTMLAnchorElement>('nav a[href="/store-visitor-summary"]')!.click();
