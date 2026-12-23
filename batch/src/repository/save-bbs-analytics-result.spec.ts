@@ -269,6 +269,27 @@ test(
           [id],
         );
         assert.equal((await findAnalysisStore(id))?.latestPostNo, '100');
+
+        // 来店履歴に登録して削除した投稿は、投稿が1件も残っていなくても続きから解析し、登録し直さない。
+        await client.query(
+          `INSERT INTO bbs_processed_visit (bar_id, bbs_internal_no, visit_date)
+           SELECT bar_id, bbs_internal_no, '2026-12-14' FROM single_bbs_info WHERE bar_id = $1`,
+          [id],
+        );
+        await client.query('DELETE FROM single_bbs_info WHERE bar_id = $1', [id]);
+        assert.equal((await findAnalysisStore(id))?.latestPostNo, '100');
+        const savedNos = async () =>
+          (await client.query('SELECT bbs_internal_no FROM single_bbs_info WHERE bar_id = $1', [id])).rows.map(
+            row => row.bbs_internal_no,
+          );
+        await analyzeBbs(id, { skipRecentSuccess: false, accessBbs: async () => JSON.stringify({ posts: [post] }) });
+        assert.deepEqual(await savedNos(), []);
+        await analyzeBbs(id, {
+          skipRecentSuccess: false,
+          accessBbs: async () => JSON.stringify({ posts: [post, { ...post, number: 101 }] }),
+        });
+        assert.deepEqual(await savedNos(), ['101']);
+        await client.query('DELETE FROM single_bbs_info WHERE bar_id = $1', [id]);
       });
       await t.test('RED_DRAGON_HONTEN_2 は投稿日時を投稿Noとして保存し、次の解析で続きから取得する', async t => {
         const id = randomUUID();

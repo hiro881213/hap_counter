@@ -4,9 +4,12 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { RouterLink } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
+import { ListDetailLinkComponent } from '../../shared/admin-list/list-detail-link';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from '../store-list/analysis-progress-dialog';
@@ -22,7 +25,17 @@ const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGend
 
 @Component({
   selector: 'app-store-visitor-summary',
-  imports: [AdminListComponent, DatePipe, DecimalPipe, MatButtonModule, PercentPipe, RegionToggleComponent],
+  imports: [
+    AdminListComponent,
+    DatePipe,
+    DecimalPipe,
+    ListDetailLinkComponent,
+    MatButtonModule,
+    MatTooltipModule,
+    PercentPipe,
+    RegionToggleComponent,
+    RouterLink,
+  ],
   templateUrl: './store-visitor-summary.html',
   styleUrl: './store-visitor-summary.scss',
 })

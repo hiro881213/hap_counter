@@ -1,8 +1,10 @@
 package com.example.hapcounter.repository
 
+import java.time.LocalDate
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.javatime.JavaLocalDateColumnType
 import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.postgresql.util.PGobject
@@ -72,6 +74,24 @@ internal object BbsPosts : Table("single_bbs_info") {
 
 internal object StoreVisitorSummaries : Table("store_visitor_summary") {
     val storeId = javaUUID("bar_id")
+    val visitDate = date("visit_date")
+    val maleCount = integer("male_count")
+    val femaleCount = integer("female_count")
+    val unknownGenderCount = integer("unknown_gender_count")
+}
+
+internal object AuthorVisitHistories : Table("bbs_author_visit_history") {
+    val storeId = javaUUID("bar_id")
+    val author = varchar("author_name", 32)
+    val page = decimal("page", 4, 0)
+    val visitDates = array<LocalDate>("visit_dates", JavaLocalDateColumnType())
+    val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
+}
+
+/** 来店履歴に登録して削除した投稿の来店情報 */
+internal object ProcessedVisits : Table("bbs_processed_visit") {
+    val storeId = javaUUID("bar_id")
+    val internalNo = decimal("bbs_internal_no", 16, 0)
     val visitDate = date("visit_date")
     val maleCount = integer("male_count")
     val femaleCount = integer("female_count")

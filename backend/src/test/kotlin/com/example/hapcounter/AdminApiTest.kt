@@ -3,8 +3,11 @@ package com.example.hapcounter
 import com.example.hapcounter.config.NeonDatabaseConfiguration
 import com.example.hapcounter.config.configureFlyway
 import com.example.hapcounter.config.pooledDataSource
+import com.example.hapcounter.model.businessDate
+import com.example.hapcounter.model.businessDayStart
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
+import com.example.hapcounter.service.HappingBarService
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import com.zaxxer.hikari.HikariDataSource
@@ -13,6 +16,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.SQLException
 import java.sql.Statement
+import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Schema
@@ -301,7 +306,7 @@ class AdminApiTest {
                 }
                 sql.insertPost(first, 1, "'2026-12-04', 8, 8, 8", "'2026-12-05', 1, 2, 0", "'2026-12-07', 9, 9, 9")
                 sql.insertPost(first, 2, "'2026-12-05', 3, 0, 4")
-                val removed = sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
+                sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
                 // 期間外の集計は変更しない。
                 sql.executeUpdate("INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$first', '2026-12-04')")
 
@@ -312,15 +317,201 @@ class AdminApiTest {
                     saved(),
                 )
 
-                // 集計し直すと、増えた来店人数を反映し、来店情報がなくなった日の集計を消す。
+                // 集計した投稿は削除されるが、集計し直しても人数は減らず、増えた来店人数だけを反映する。
                 sql.insertPost(first, 4, "'2026-12-05', 1, 0, 0")
-                sql.executeUpdate("DELETE FROM single_bbs_info WHERE bbs_id = '$removed'")
+                val second6th = listOf(second, "2026-12-06", "7", "7", "7")
+                repeat(2) {
+                    aggregate()
+                    assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4"), second6th), saved())
+                }
+                // 集計と同時に動いたBBS解析が処理済みの投稿を登録し直しても、二重に数えずに削除する。
+                sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
+                aggregate()
+                assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4"), second6th), saved())
+                sql.executeQuery("SELECT 1 FROM single_bbs_info").use { assertFalse(it.next()) }
+                // 投稿がすべて削除されても、BBS解析を続きから始められる。
+                val list = mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.contentAsString
+                assertEquals(listOf(true, true), JsonPath.read<List<Boolean>>(list, "$[*].hasBbsPosts"))
+                // 来店情報がなくなった日の集計は消す。
+                sql.executeUpdate("DELETE FROM bbs_processed_visit WHERE bar_id = '$second'")
                 aggregate()
                 assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4")), saved())
             }
         }
         mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05")).andExpect(status().isBadRequest)
         mvc.perform(post("/api/admin/visit-summaries?from=invalid&to=2026-12-06")).andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `aggregating moves past visits to the author histories and deletes only the processed posts`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        val service = context.getBean(HappingBarService::class.java)
+        fun aggregate(now: String = "2026-12-23T12:00:00+09:00") = service.aggregateVisits(
+            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"), OffsetDateTime.parse(now).toInstant(),
+        )
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun rows(query: String) = sql.executeQuery(query).use { rows ->
+                    generateSequence {
+                        if (rows.next()) (1..rows.metaData.columnCount).map { rows.getString(it) } else null
+                    }.toList()
+                }
+                fun insert(store: String, number: Int, author: String, vararg visits: String) {
+                    sql.insertPost(store, number, *visits.map { "'$it', 1, 0, 0" }.toTypedArray(), author = author)
+                }
+                fun posts() = rows("SELECT bbs_internal_no FROM single_bbs_info ORDER BY 1").map { it.single() }
+                fun histories(store: String) = rows("""
+                    SELECT author_name, page, array_to_string(visit_dates, ',') FROM bbs_author_visit_history
+                    WHERE bar_id = '$store' ORDER BY author_name COLLATE "C", page
+                """.trimIndent())
+                fun history(name: String, page: Int, vararg dates: String) =
+                    listOf(name, page.toString(), dates.joinToString(","))
+                val november = (1..9).map { "2026-11-0$it" }.toTypedArray()
+
+                sql.executeUpdate("""
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) VALUES
+                    ('$first', 'B', 1, '{${november.joinToString(",")}}'),
+                    ('$first', 'C', 1, '{${november.joinToString(",")},2026-11-10}'),
+                    ('$first', 'C', 2, '{2026-11-11}'),
+                    ('$first', 'D', 1, '{${november.joinToString(",")},2026-11-10}')
+                """.trimIndent())
+                val savedId = rows("SELECT id FROM bbs_author_visit_history WHERE author_name = 'B'")
+                insert(first, 1, "A", "2026-12-21") // 新規の投稿者
+                insert(first, 2, " A　", "2026-12-20") // 前後の空白は同じ投稿者とみなす
+                insert(first, 3, "A", "2026-12-21") // 同じ日の別の投稿
+                insert(first, 4, "B", "2026-12-20") // 10件目を追記し、
+                insert(first, 5, "B", "2026-12-21") // 残りを次のページに登録する
+                insert(first, 6, "C", "2026-11-01") // 前のページに登録済みの来店日
+                insert(first, 7, "C", "2026-12-21")
+                insert(first, 8, "D", "2026-12-21") // 最後のページが10件に達している
+                insert(second, 9, "A", "2026-12-19") // 別の店舗
+                insert(first, 10, "単独男性", "2026-12-21")
+                insert(second, 11, "単独女性", "2026-12-21")
+                insert(first, 12, "　", "2026-12-21")
+                insert(first, 13, "A", "2026-12-23") // 今日の来店
+                insert(first, 14, "A", "2026-12-24") // 明日以降の来店
+                insert(first, 15, "A", "2026-12-22", "2026-12-23") // 今日の来店を含む
+                insert(first, 16, "A") // 来店日が未登録
+                aggregate()
+
+                val expected = listOf(
+                    history("A", 1, "2026-12-20", "2026-12-21"),
+                    history("B", 1, *november, "2026-12-20"),
+                    history("B", 2, "2026-12-21"),
+                    history("C", 1, *november, "2026-11-10"),
+                    history("C", 2, "2026-11-11", "2026-12-21"),
+                    history("D", 1, *november, "2026-11-10"),
+                    history("D", 2, "2026-12-21"),
+                )
+                assertEquals(expected, histories(first))
+                assertEquals(listOf(history("A", 1, "2026-12-19")), histories(second))
+                assertEquals(
+                    savedId,
+                    rows("SELECT id FROM bbs_author_visit_history WHERE author_name = 'B' AND page = 1"),
+                )
+                assertEquals(listOf("13", "14", "15", "16"), posts())
+                // 来店履歴に登録しない投稿も、人数には数える。
+                assertEquals(
+                    listOf(listOf("7")),
+                    rows("SELECT male_count FROM store_visitor_summary WHERE bar_id = '$first' AND visit_date = '2026-12-21'"),
+                )
+
+                // 店舗の画面には、削除した投稿の人数も含めて表示する。
+                val summary = mvc.perform(get("$stores/$first/visit-summary?date=2026-12-21"))
+                    .andExpect(status().isOk).andReturn().response.contentAsString
+                assertEquals(7, JsonPath.read(summary, "$.maleCount"))
+                mvc.perform(delete("$stores/$second")).andExpect(status().isNoContent)
+
+                // 営業日は日本時間の5:00に切り替わる。
+                aggregate("2026-12-24T04:59:59+09:00")
+                assertEquals(expected, histories(first))
+                assertEquals(listOf("13", "14", "15", "16"), posts())
+                aggregate("2026-12-24T05:00:00+09:00")
+                assertEquals(
+                    history("A", 1, "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"),
+                    histories(first).first(),
+                )
+                assertEquals(listOf("14", "16"), posts())
+            }
+        }
+    }
+
+    @Test
+    fun `aggregating keeps separate histories for authors with the same name but different types`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val service = context.getBean(HappingBarService::class.java)
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                var number = 0
+                fun insert(author: String, type: String, visit: String) {
+                    sql.insertPost(id, ++number, "'$visit', 1, 0, 0", author = author, type = type)
+                }
+                fun aggregate(): List<String> {
+                    service.aggregateVisits(
+                        LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"), Instant.parse("2026-12-23T03:00:00Z"),
+                    )
+                    return sql.executeQuery("""
+                        SELECT concat_ws(' ', author_name, author_type, page, array_to_string(visit_dates, ','))
+                        FROM bbs_author_visit_history ORDER BY author_name COLLATE "C", author_type, page
+                    """.trimIndent()).use { rows ->
+                        generateSequence { if (rows.next()) rows.getString(1) else null }.toList()
+                    }
+                }
+                val fullPage = ((1..9).map { "2026-11-0$it" } + "2026-11-10").joinToString(",")
+                sql.executeUpdate("""
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, author_type, page, visit_dates) VALUES
+                    ('$id', 'A', 'MAN', 1, '{$fullPage}'), ('$id', 'A', 'WOMAN', 1, '{2026-12-01}')
+                """.trimIndent())
+                insert("A", "MAN", "2026-12-20") // 男性のページだけが10件に達している
+                insert("A", "WOMAN", "2026-12-20") // 同じ日でも、それぞれに登録する
+                insert("A", "OTHER", "2026-12-20")
+                insert("A", "WOMAN", "2026-11-01") // 男性にだけ登録済みの来店日
+                insert("B", "CAPPLE", "2026-12-21")
+                val expected = listOf(
+                    "A MAN 1 $fullPage",
+                    "A MAN 2 2026-12-20",
+                    "A WOMAN 1 2026-12-01,2026-11-01,2026-12-20",
+                    "A OTHER 1 2026-12-20",
+                    "B CAPPLE 1 2026-12-21",
+                )
+                assertEquals(expected, aggregate())
+
+                insert("A", "MAN", "2026-12-20")
+                insert("B", "CAPPLE", "2026-12-22")
+                assertEquals(expected.dropLast(1) + "B CAPPLE 1 2026-12-21,2026-12-22", aggregate())
+            }
+        }
+    }
+
+    @Test
+    fun `a failure while saving the histories keeps the posts and the previous summaries`() {
+        val id = createStore("店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun count(table: String) = sql.executeQuery("SELECT count(*) FROM $table").use {
+                    it.next()
+                    it.getInt(1)
+                }
+                sql.insertPost(id, 1, "'2026-12-05', 1, 0, 0")
+                sql.executeUpdate("ALTER TABLE bbs_author_visit_history ADD CONSTRAINT test_reject CHECK (page > 1)")
+                assertThrows(ServletException::class.java) {
+                    mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05"))
+                }
+                assertEquals(
+                    listOf(1, 0, 0, 0),
+                    listOf("single_bbs_info", "store_visitor_summary", "bbs_author_visit_history", "bbs_processed_visit")
+                        .map(::count),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `business date switches at 5am in Japan`() {
+        assertEquals(LocalDate.parse("2026-12-22"), businessDate(Instant.parse("2026-12-22T19:59:59Z")))
+        assertEquals(LocalDate.parse("2026-12-23"), businessDate(Instant.parse("2026-12-22T20:00:00Z")))
+        assertEquals(Instant.parse("2026-12-22T20:00:00Z"), businessDayStart(LocalDate.parse("2026-12-23")).toInstant())
     }
 
     @Test
@@ -676,6 +867,95 @@ class AdminApiTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `author visit history allows one row per store author and page with up to 10 dates and is removed with the store`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        fun dates(count: Int) = (1..count).joinToString(",", "{", "}") { "2026/12/%02d".format(it) }
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, author: String, page: Int, visits: String = "{}") = sql.executeUpdate(
+                    "INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) " +
+                        "VALUES ('$store', '$author', $page, '$visits')",
+                )
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                insert(first, "常連", 1, dates(10))
+                insert(first, "常連", 9999)
+                insert(first, "🌱".repeat(32), 1)
+                insert(second, "常連", 1)
+                expectError("23505") { insert(first, "常連", 1) }
+                expectError("23503") { insert(UUID.randomUUID().toString(), "常連", 1) }
+                expectError("22001") { insert(first, "あ".repeat(33), 1) }
+                expectError("22003") { insert(first, "常連", 10000) }
+                expectError("23514") { insert(first, "常連", -1) }
+                expectError("23514") { insert(first, "常連", 2, dates(11)) }
+                expectError("23514") { insert(first, "常連", 2, "{2026/12/01,NULL}") }
+
+                sql.executeQuery("""
+                    SELECT to_char(visit_dates[10], 'YYYY/MM/DD'), cardinality(visit_dates)
+                    FROM bbs_author_visit_history WHERE bar_id = '$first' AND author_name = '常連' AND page = 1
+                """.trimIndent()).use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals("2026/12/10", rows.getString(1))
+                    assertEquals(10, rows.getInt(2))
+                }
+                sql.executeUpdate("UPDATE bbs_author_visit_history SET visit_dates = '{2026/12/23}' WHERE bar_id = '$second'")
+                sql.executeQuery("SELECT id, updated_at > created_at FROM bbs_author_visit_history WHERE bar_id = '$second'").use { rows ->
+                    assertTrue(rows.next())
+                    assertNotNull(rows.getObject(1))
+                    assertTrue(rows.getBoolean(2))
+                }
+
+                mvc.perform(delete("$stores/$first")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT bar_id FROM bbs_author_visit_history").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(UUID.fromString(second), rows.getObject(1))
+                    assertFalse(rows.next())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `store visitors merge the dates of all pages and are ordered by latest visit`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        val empty = createStore("来店者なし").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates, author_type) VALUES
+                    ('$id', '履歴なし', 1, '{}', 'OTHER'),
+                    ('$id', '常連', 2, '{2026/12/20}', 'WOMAN'),
+                    ('$id', '常連', 1, '{2026/12/01,2026/12/10,2026/12/01}', 'WOMAN'),
+                    ('$id', '常連', 1, '{2026/12/21}', 'MAN'),
+                    ('$id', '新規', 1, '{2026/12/22}', 'CAPPLE'),
+                    ('$other', '常連', 1, '{2026/12/23}', 'MAN')
+                """.trimIndent())
+            }
+        }
+        fun visitors(store: String): List<List<Any?>> = JsonPath.read<List<Map<String, Any>>>(
+            mvc.perform(get("$stores/$store/visitors")).andExpect(status().isOk)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+            "$",
+        ).map { listOf(it["authorName"], it["authorType"], it["visitDates"]) }
+
+        assertEquals(
+            listOf(
+                listOf("新規", "CAPPLE", listOf("2026-12-22")),
+                listOf("常連", "MAN", listOf("2026-12-21")),
+                listOf("常連", "WOMAN", listOf("2026-12-20", "2026-12-10", "2026-12-01")),
+                listOf("履歴なし", "OTHER", emptyList<String>()),
+            ),
+            visitors(id),
+        )
+        assertEquals(listOf(listOf("常連", "MAN", listOf("2026-12-23"))), visitors(other))
+        assertTrue(visitors(empty).isEmpty())
+        mvc.perform(get("$stores/${UUID.randomUUID()}/visitors")).andExpect(status().isNotFound)
     }
 
     @Test
@@ -1140,11 +1420,17 @@ class AdminApiTest {
     }
 
     /** 投稿と、「来店日, 男性, 女性, 不明」の順に並べた来店情報を登録する。 */
-    private fun Statement.insertPost(store: String, number: Int, vararg visits: String): UUID {
+    private fun Statement.insertPost(
+        store: String,
+        number: Int,
+        vararg visits: String,
+        author: String = "投稿者",
+        type: String = "OTHER",
+    ): UUID {
         val post = UUID.randomUUID()
         executeUpdate("""
-            INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
-            VALUES ('$post', '$store', $number, '投稿者', '', '')
+            INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content)
+            VALUES ('$post', '$store', $number, '$author', '$type', '', '')
         """.trimIndent())
         visits.forEach {
             executeUpdate("""

@@ -2,23 +2,7 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/row-actions';
 
-@include admin-page.layout;
-
-@media (prefers-reduced-motion: no-preference) {
-  main {
-    animation: detail-fade-in 180ms ease-out;
-  }
-}
-
-@keyframes detail-fade-in {
-  from {
-    opacity: 0.5;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
+@include admin-page.detail-layout;
 
 main {
   @include mat.button-overrides((
@@ -32,8 +16,6 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   column-gap: 1.5rem;
-  max-inline-size: 91.5rem;
-  padding-block-start: clamp(0.75rem, 2.5vw, 1.5rem);
 
   > header,
   > .store-name,
@@ -167,43 +149,9 @@ main {
   text-align: center;
 }
 
-.page-header {
-  justify-content: flex-start;
-  gap: 0.625rem;
-  margin-block-end: 1.25rem;
-}
-
-.page-header h1 {
-  font-size: var(--font-size-body);
-  font-weight: 600;
-}
-
 .store-summary,
 .post-list {
-  box-sizing: border-box;
-  padding: clamp(1.125rem, 2.5vw, 1.75rem);
-  border: 1px solid var(--color-line);
-  border-radius: 1rem;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.store-name {
-  margin: 0 0 1.25rem;
-  font-size: var(--font-size-page-title);
-}
-
-h3 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.store-name,
-h3 {
-  color: var(--color-text);
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  @include admin-page.detail-panel;
 }
 
 .analysis-status {
@@ -323,26 +271,6 @@ h3 {
 
 [role="alert"] {
   color: var(--color-danger);
-}
-
-.back-link {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  border: 1px solid var(--color-line);
-  border-radius: 50%;
-  color: var(--color-text-subtle);
-
-  &:hover {
-    background: var(--color-surface-muted);
-  }
-
-  &:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
 }
 
 .post-thread {

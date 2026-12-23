@@ -31,6 +31,91 @@ $content-max-width: calc(var(--list-table-width, 60.5rem) + 2px);
   }
 }
 
+// 店舗の詳細画面。戻るリンクと小さめの見出しを左上に並べ、その下に店舗名を大きく表示する。
+@mixin detail-layout {
+  @include layout;
+
+  @media (prefers-reduced-motion: no-preference) {
+    main {
+      animation: detail-fade-in 180ms ease-out;
+    }
+  }
+
+  @keyframes detail-fade-in {
+    from {
+      opacity: 0.5;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  main {
+    max-inline-size: 91.5rem;
+    padding-block-start: clamp(0.75rem, 2.5vw, 1.5rem);
+  }
+
+  .page-header {
+    justify-content: flex-start;
+    gap: 0.625rem;
+    margin-block-end: 1.25rem;
+  }
+
+  .page-header h1 {
+    font-size: var(--font-size-body);
+    font-weight: 600;
+  }
+
+  .back-link {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 2rem;
+    block-size: 2rem;
+    border: 1px solid var(--color-line);
+    border-radius: 50%;
+    color: var(--color-text-subtle);
+
+    &:hover {
+      background: var(--color-surface-muted);
+    }
+
+    &:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+  }
+
+  .store-name {
+    margin: 0 0 1.25rem;
+    color: var(--color-text);
+    font-size: var(--font-size-page-title);
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
+// 詳細画面の内容を区切る白い枠。
+@mixin detail-panel {
+  box-sizing: border-box;
+  padding: clamp(1.125rem, 2.5vw, 1.75rem);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
 @mixin count-badge {
   padding: 0.125rem 0.625rem;
   border-radius: 999px;

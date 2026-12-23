@@ -33,6 +33,12 @@ interface Database {
     female_count: number;
     unknown_gender_count: number;
   };
+  /** 来店履歴に登録して削除した投稿の来店情報 */
+  bbs_processed_visit: {
+    bar_id: string;
+    bbs_internal_no: string;
+    visit_date: string;
+  };
   bbs_analytics_result: {
     id: string;
     bar_id: string;

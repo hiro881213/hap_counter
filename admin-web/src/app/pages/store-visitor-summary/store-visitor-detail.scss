@@ -1,0 +1,92 @@
+@use '../../shared/admin-page';
+
+@include admin-page.detail-layout;
+
+.visitor-list {
+  @include admin-page.detail-panel;
+}
+
+.visitor-list-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-block-end: 1rem;
+}
+
+.visitor-count {
+  @include admin-page.count-badge;
+}
+
+table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: var(--color-text);
+  font-size: var(--font-size-control);
+}
+
+.visitor-name-column {
+  inline-size: 14rem;
+
+  @media (max-width: 48rem) {
+    inline-size: 38%;
+  }
+}
+
+th,
+td {
+  padding: 0.75rem 1rem;
+  border-block-end: 1px solid var(--color-line);
+  overflow-wrap: anywhere;
+  text-align: start;
+
+  @media (max-width: 48rem) {
+    padding-inline: 0.5rem;
+  }
+}
+
+thead th {
+  background: var(--color-surface-muted);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+.visitor-name {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+
+  span {
+    min-inline-size: 0;
+  }
+}
+
+.post-avatar {
+  flex: none;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+}
+
+tbody tr:last-child > * {
+  border-block-end: 0;
+}
+
+// 来店年月日を1日ずつラベルにして並べ、入りきらない分は折り返す。
+.visit-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    @include admin-page.count-badge;
+
+    white-space: nowrap;
+  }
+}

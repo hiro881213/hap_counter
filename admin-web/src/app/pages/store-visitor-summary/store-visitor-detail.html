@@ -1,0 +1,67 @@
+<main>
+  <header class="page-header">
+    <a class="back-link" routerLink="/store-visitor-summary" aria-label="店舗別人数集計に戻る">
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5m7-7-7 7 7 7" />
+      </svg>
+    </a>
+    <h1>店舗来店人数詳細</h1>
+  </header>
+  @if (detail | async; as detail) {
+    <!-- 店舗情報の応答を待たずに、来店者の取得を始める。 -->
+    @let visitors = detail.visitors | async;
+    @if (detail.store; as store) {
+      <h2 class="store-name">{{ store.name }}</h2>
+      <section class="visitor-list" aria-labelledby="visitor-list-title">
+        <div class="visitor-list-header">
+          <h3 id="visitor-list-title">来店者一覧</h3>
+          @if (visitors?.items; as items) {
+            <span class="visitor-count">{{ items.length }}人</span>
+          }
+        </div>
+        @if (!visitors) {
+          <p role="status">来店者を読み込んでいます。</p>
+        } @else if (!visitors.items) {
+          <p role="alert">来店者一覧を取得できませんでした。</p>
+        } @else if (!visitors.items.length) {
+          <p role="status">表示できる来店者がいません。</p>
+        } @else {
+          <table aria-labelledby="visitor-list-title">
+            <colgroup>
+              <col class="visitor-name-column" />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">来店者名</th>
+                <th scope="col">来店年月日</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (visitor of visitors.items; track visitor.authorName + visitor.authorType) {
+                <tr>
+                  <th scope="row">
+                    <div class="visitor-name">
+                      <svg [appPostAvatar]="visitor.authorType"></svg>
+                      <span>{{ visitor.authorName }}</span>
+                    </div>
+                  </th>
+                  <td>
+                    <ul class="visit-dates">
+                      @for (date of visitor.visitDates; track date) {
+                        <li><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></li>
+                      }
+                    </ul>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    } @else {
+      <p role="status">{{ detail.message }}</p>
+    }
+  }
+</main>

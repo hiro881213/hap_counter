@@ -143,6 +143,23 @@ export interface paths {
         patch: operations["setAuthorExclusion"];
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the visitors saved in the author visit history of this store */
+        get: operations["listStoreVisitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/visit-summaries": {
         parameters: {
             query?: never;
@@ -153,7 +170,10 @@ export interface paths {
         /** Lists the aggregated visitor counts of all stores by visit date */
         get: operations["listStoreVisitSummaries"];
         put?: never;
-        /** Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range */
+        /**
+         * Aggregates the visitor counts of all stores by visit date, replacing the saved aggregates in the range
+         * @description After aggregating, moves every post whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
+         */
         post: operations["aggregateStoreVisits"];
         delete?: never;
         options?: never;
@@ -375,6 +395,13 @@ export interface components {
             maleCount: number;
             femaleCount: number;
             unknownGenderCount: number;
+        };
+        StoreVisitorInfo: {
+            authorName: string;
+            /** @enum {string} */
+            authorType: "MAN" | "WOMAN" | "CAPPLE" | "OTHER";
+            /** @description Distinct visit dates in descending order */
+            visitDates: string[];
         };
         /**
          * @default POSTED
@@ -814,6 +841,35 @@ export interface operations {
             };
         };
     };
+    listStoreVisitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per author with the dates of all pages, ordered by descending latest visit date */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreVisitorInfo"][];
+                };
+            };
+            /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listStoreVisitSummaries: {
         parameters: {
             query: {
@@ -853,7 +909,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Aggregates saved */
+            /** @description Aggregates and visit histories saved */
             204: {
                 headers: {
                     [name: string]: unknown;
