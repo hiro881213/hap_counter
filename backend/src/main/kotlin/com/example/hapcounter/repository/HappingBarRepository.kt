@@ -195,17 +195,17 @@ internal class HappingBarRepository {
     }
 
     /**
-     * 全店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計し、来店者集計テーブルに登録し直す。
+     * 指定した店舗の来店人数を、開始日から終了日まで店舗と来店日ごとに合計し、来店者集計テーブルに登録し直す。
      * 投稿の削除や来店日の変更で来店情報がなくなった日を残さないよう、期間内の集計を消してから登録する。
      * 来店履歴に登録して削除した投稿の人数は、処理済みの来店情報から数える。
      */
-    fun aggregateVisits(from: LocalDate, to: LocalDate) {
+    fun aggregateVisits(from: LocalDate, to: LocalDate, storeIds: List<UUID>) {
         val visits = AllVisits()
         with(StoreVisitorSummaries) {
-            deleteWhere { visitDate.between(from, to) }
+            deleteWhere { visitDate.between(from, to) and (storeId inList storeIds) }
             // 同時に実行された場合は、先に登録された集計を残す。
             insertIgnore(
-                visits.totals(visits.visitDate.between(from, to)),
+                visits.totals(visits.visitDate.between(from, to) and (visits.storeId inList storeIds)),
                 listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount),
             )
         }
@@ -218,9 +218,9 @@ internal class HappingBarRepository {
     }
 
     /** 集計と同時にBBS解析が動き、処理済みの投稿が再び登録されていた場合は、二重に数えないよう削除する。 */
-    fun deleteProcessedPosts() {
+    fun deleteProcessedPosts(storeIds: List<UUID>) {
         BbsPosts.deleteWhere {
-            exists(
+            (storeId inList storeIds) and exists(
                 ProcessedVisits.select(ProcessedVisits.storeId).where {
                     (ProcessedVisits.storeId eq storeId) and (ProcessedVisits.internalNo eq internalNo)
                 },
@@ -229,17 +229,18 @@ internal class HappingBarRepository {
     }
 
     /**
-     * 来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
+     * 指定した店舗の、来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
      * 名前を入力していない投稿は誰の来店か分からないため、来店履歴には登録しない。
      */
-    fun moveVisitsToHistories(today: LocalDate) {
+    fun moveVisitsToHistories(today: LocalDate, storeIds: List<UUID>) {
         fun visitsOf(condition: Op<Boolean>) =
             BbsVisits.select(BbsVisits.postId).where { (BbsVisits.postId eq BbsPosts.postId) and condition }
 
         // 集計中に管理画面で保存された来店情報を失わないよう、投稿をロックしてから来店情報を読む。
         val lockedIds = BbsPosts.select(BbsPosts.postId)
             .where {
-                exists(visitsOf(BbsVisits.visitDate less today)) and
+                (BbsPosts.storeId inList storeIds) and
+                    exists(visitsOf(BbsVisits.visitDate less today)) and
                     notExists(visitsOf(BbsVisits.visitDate greaterEq today))
             }
             .forUpdate()

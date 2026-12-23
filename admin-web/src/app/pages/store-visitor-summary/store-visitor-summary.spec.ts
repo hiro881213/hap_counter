@@ -110,6 +110,51 @@ describe('StoreVisitorSummaryComponent', () => {
       return { ...view, button, dialog, step, run };
     }
 
+    it('表示中の地方の店舗だけを集計する', async () => {
+      const kansaiRegion = { ...region, identifierId: 'region-kansai', majorCategoryId: 'major-kansai', name: '関西' };
+      const kansaiPrefecture = {
+        ...prefecture,
+        identifierId: 'prefecture-kansai',
+        majorCategoryId: 'major-kansai',
+        middleCategoryId: 'middle-osaka',
+      };
+      const kansaiDistrict = {
+        ...district,
+        identifierId: 'district-kansai',
+        majorCategoryId: 'major-kansai',
+        middleCategoryId: 'middle-osaka',
+        minorCategoryId: 'minor-namba',
+      };
+      const kansaiStore = { ...kantoStore, id: 'store-kansai', name: '難波の店舗', locationId: 'district-kansai' };
+      const { fixture, http, summaries, storeNames, select, button, run } = mountWithButton();
+      http.expectOne(happingBarsUrl).flush([kantoStore, kansaiStore, unknownRegionStore]);
+      http
+        .expectOne(locationsUrl)
+        .flush([region, prefecture, district, kansaiRegion, kansaiPrefecture, kansaiDistrict]);
+      summaries.flush([]);
+      fixture.detectChanges();
+
+      expect(storeNames()).toEqual(['難波の店舗', '地区未設定の店舗']);
+      const kansai = run();
+      expect(kansai.request.params.getAll('storeId')).toEqual(['store-kansai', 'store-unknown']);
+      kansai.flush(null, { status: 500, statusText: 'Internal Server Error' });
+      fixture.detectChanges();
+
+      await select('関東');
+      fixture.detectChanges();
+      const kanto = run();
+      expect(kanto.request.params.getAll('storeId')).toEqual(['store-kanto', 'store-unknown']);
+      kanto.flush(null, { status: 500, statusText: 'Internal Server Error' });
+      fixture.detectChanges();
+      expect(button.disabled).toBe(false);
+    });
+
+    it('表示中の地方に店舗がなければ押せない', () => {
+      const { respond, button } = mountWithButton();
+      respond([kantoStore]);
+      expect(button.disabled).toBe(true);
+    });
+
     it('前日までの7日間を1回でまとめて集計し、進行をダイアログに表示してから一覧を取得し直す', async () => {
       localStorage.setItem(storeRegionStorageKey, '関東');
       const toasts = spyOnToasts();
@@ -120,7 +165,7 @@ describe('StoreVisitorSummaryComponent', () => {
       expect(button.disabled).toBe(false);
 
       const request = run();
-      expect(request.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21');
+      expect(request.request.params.toString()).toBe('from=2026-12-15&to=2026-12-21&storeId=store-kanto');
       expect(button.disabled).toBe(true);
       expect(dialog()?.querySelector('#bbs-analysis-progress-label')?.textContent).toBe('一括集計');
       expect(step()).toBe('来店者集計中');
@@ -144,9 +189,9 @@ describe('StoreVisitorSummaryComponent', () => {
       ['2026-12-23T05:00:00+09:00', 'from=2026-12-16&to=2026-12-22'],
     ])('画面を開いたままでも、押した時点の前日までを集計する（%s）', (now, params) => {
       const { respond, run } = mountWithButton();
-      respond([]);
+      respond([unknownRegionStore]);
       vi.setSystemTime(new Date(now));
-      expect(run().request.params.toString()).toBe(params);
+      expect(run().request.params.toString()).toBe(`${params}&storeId=store-unknown`);
     });
 
     it('集計に失敗したときは、表示中の一覧を残して知らせる', async () => {

@@ -67,8 +67,8 @@ internal class AdminHappingBarController(
                 .maleCount(visit.maleCount).femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
         })
 
-    override fun aggregateStoreVisits(from: LocalDate, to: LocalDate): ResponseEntity<Void> {
-        service.aggregateVisits(from, to)
+    override fun aggregateStoreVisits(from: LocalDate, to: LocalDate, storeId: List<UUID>): ResponseEntity<Void> {
+        service.aggregateVisits(from, to, storeId)
         return ResponseEntity.noContent().build()
     }
 

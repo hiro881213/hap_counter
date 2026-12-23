@@ -292,10 +292,10 @@ class AdminApiTest {
     }
 
     @Test
-    fun `aggregating visits replaces the summaries of all stores within the date range`() {
+    fun `aggregating visits replaces the summaries of the given stores within the date range`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
-        fun aggregate() = mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06"))
+        fun aggregate() = mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06&storeId=$first&storeId=$second"))
             .andExpect(status().isNoContent)
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
@@ -338,8 +338,52 @@ class AdminApiTest {
                 assertEquals(setOf(outside, listOf(first, "2026-12-05", "5", "2", "4")), saved())
             }
         }
-        mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05")).andExpect(status().isBadRequest)
-        mvc.perform(post("/api/admin/visit-summaries?from=invalid&to=2026-12-06")).andExpect(status().isBadRequest)
+        listOf(
+            "from=2026-12-05&storeId=$first",
+            "from=invalid&to=2026-12-06&storeId=$first",
+            // 店舗の指定がないときに、全店舗を対象にしない。
+            "from=2026-12-05&to=2026-12-06",
+            "from=2026-12-05&to=2026-12-06&storeId=invalid",
+        ).forEach { mvc.perform(post("/api/admin/visit-summaries?$it")).andExpect(status().isBadRequest) }
+    }
+
+    @Test
+    fun `aggregating leaves the summaries, posts and histories of other stores unchanged`() {
+        val target = createStore("関西の店舗").read<String>("$.id")
+        val other = createStore("関東の店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun rows(query: String) = sql.executeQuery(query).use { rows ->
+                    generateSequence {
+                        if (rows.next()) (1..rows.metaData.columnCount).map { rows.getString(it) } else null
+                    }.toList()
+                }
+                sql.insertPost(target, 1, "'2026-12-05', 1, 0, 0", author = "A")
+                sql.insertPost(other, 2, "'2026-12-05', 2, 0, 0", author = "A")
+                // 処理済みの投稿が再び登録されていても、対象外の店舗では削除しない。
+                sql.insertPost(other, 3, "'2026-12-05', 3, 0, 0", author = "B")
+                sql.executeUpdate("""
+                    INSERT INTO bbs_processed_visit (bar_id, bbs_internal_no, visit_date, male_count, female_count, unknown_gender_count)
+                    VALUES ('$other', 3, '2026-12-05', 3, 0, 0)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
+                    VALUES ('$target', '2026-12-05', 9, 9, 9), ('$other', '2026-12-05', 9, 9, 9)
+                """.trimIndent())
+
+                mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05&storeId=$target"))
+                    .andExpect(status().isNoContent)
+                assertEquals(
+                    setOf(listOf(target, "1", "0", "0"), listOf(other, "9", "9", "9")),
+                    rows("SELECT bar_id, male_count, female_count, unknown_gender_count FROM store_visitor_summary").toSet(),
+                )
+                assertEquals(
+                    listOf(listOf(other, "2"), listOf(other, "3")),
+                    rows("SELECT bar_id, bbs_internal_no FROM single_bbs_info ORDER BY bbs_internal_no"),
+                )
+                assertEquals(listOf(listOf(target, "A")), rows("SELECT bar_id, author_name FROM bbs_author_visit_history"))
+            }
+        }
     }
 
     @Test
@@ -348,7 +392,8 @@ class AdminApiTest {
         val second = createStore("店舗B").read<String>("$.id")
         val service = context.getBean(HappingBarService::class.java)
         fun aggregate(now: String = "2026-12-23T12:00:00+09:00") = service.aggregateVisits(
-            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"), OffsetDateTime.parse(now).toInstant(),
+            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
+            listOf(first, second).map(UUID::fromString), OffsetDateTime.parse(now).toInstant(),
         )
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
@@ -449,7 +494,8 @@ class AdminApiTest {
                 }
                 fun aggregate(): List<String> {
                     service.aggregateVisits(
-                        LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"), Instant.parse("2026-12-23T03:00:00Z"),
+                        LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
+                        listOf(UUID.fromString(id)), Instant.parse("2026-12-23T03:00:00Z"),
                     )
                     return sql.executeQuery("""
                         SELECT concat_ws(' ', author_name, author_type, page, array_to_string(visit_dates, ','))
@@ -496,7 +542,7 @@ class AdminApiTest {
                 sql.insertPost(id, 1, "'2026-12-05', 1, 0, 0")
                 sql.executeUpdate("ALTER TABLE bbs_author_visit_history ADD CONSTRAINT test_reject CHECK (page > 1)")
                 assertThrows(ServletException::class.java) {
-                    mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05"))
+                    mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05&storeId=$id"))
                 }
                 assertEquals(
                     listOf(1, 0, 0, 0),
