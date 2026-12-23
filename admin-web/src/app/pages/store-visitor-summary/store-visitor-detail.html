@@ -39,7 +39,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (visitor of visitors.items; track visitor.authorName) {
+              @for (visitor of visitors.items; track visitor.authorName + visitor.authorType) {
                 <tr>
                   <th scope="row">
                     <div class="visitor-name">
