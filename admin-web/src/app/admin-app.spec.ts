@@ -167,12 +167,82 @@ describe('AdminAppComponent', () => {
     expect(document.title).toBe('店舗来店人数詳細 | hap_counter 管理');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗来店人数詳細');
     expect(page.querySelector('.navigation-trigger')).toBeNull();
+    expect(page.querySelector('main [role="status"]')?.textContent).toBe('店舗情報を読み込んでいます。');
+    http.expectOne('/api/admin/happing-bars').flush([
+      { id: 'store-b', name: '店舗B' },
+      { id: 'store-a', name: '店舗A' },
+    ]);
+    fixture.detectChanges();
+    expect(page.querySelector('main > h2.store-name')?.textContent).toBe('店舗A');
+    expect(page.querySelector('main [role="status"]')?.textContent).toBe('来店者を読み込んでいます。');
+    http.expectOne('/api/admin/happing-bars/store-a/visitors').flush([
+      { authorName: '新規', visitDates: ['2026-12-22'] },
+      { authorName: '常連', visitDates: ['2026-12-20', '2026-12-01'] },
+    ]);
+    fixture.detectChanges();
+    expect(page.querySelector('main [role="status"]')).toBeNull();
+    expect(page.querySelector('.visitor-list-header')?.textContent?.trim()).toBe('来店者一覧2人');
+    expect(Array.from(page.querySelectorAll('.visitor-list thead th'), cell => cell.textContent)).toEqual([
+      '来店者名',
+      '来店年月日',
+    ]);
+    const visitors = Array.from(page.querySelectorAll('.visitor-list tbody tr'), row => [
+      row.querySelector('th')?.textContent,
+      Array.from(row.querySelectorAll('.visit-dates > li'), label => label.textContent),
+    ]);
+    expect(visitors).toEqual([
+      ['新規', ['2026/12/22']],
+      ['常連', ['2026/12/20', '2026/12/01']],
+    ]);
 
     page.querySelector<HTMLAnchorElement>('main .page-header a[aria-label="店舗別人数集計に戻る"]')!.click();
     await fixture.whenStable();
     loadSummary();
     expect(router.url).toBe('/store-visitor-summary');
     expect(page.querySelector('main h1')?.textContent).toBe('店舗別人数集計');
+  });
+
+  it.each([
+    ['店舗がない', '店舗が見つかりません。'],
+    ['取得に失敗した', '店舗情報を取得できませんでした。'],
+  ])('店舗来店人数詳細を直接開き、%sときは店舗名の代わりに知らせる', async (scenario, message) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    await TestBed.inject(Router).navigateByUrl('/store-visitor-summary/store-a');
+    fixture.detectChanges();
+
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/admin/happing-bars/store-a/visitors').flush(null, { status: 404, statusText: 'Not Found' });
+    const request = http.expectOne('/api/admin/happing-bars');
+    if (scenario === '取得に失敗した') request.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    else request.flush([{ id: 'store-b', name: '店舗B' }]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('main [role="status"]')?.textContent).toBe(message);
+    expect(page.querySelector('main h2')).toBeNull();
+  });
+
+  it.each([
+    ['来店者がいない', '[role="status"]', '表示できる来店者がいません。'],
+    ['取得に失敗した', '[role="alert"]', '来店者一覧を取得できませんでした。'],
+  ])('店舗来店人数詳細で%sときは、来店者一覧の代わりに知らせる', async (scenario, selector, message) => {
+    const fixture = TestBed.createComponent(AdminAppComponent);
+    fixture.detectChanges();
+    const page: HTMLElement = fixture.nativeElement;
+    await TestBed.inject(Router).navigateByUrl('/store-visitor-summary/store-a');
+    fixture.detectChanges();
+
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/admin/happing-bars').flush([{ id: 'store-a', name: '店舗A' }]);
+    const request = http.expectOne('/api/admin/happing-bars/store-a/visitors');
+    if (scenario === '取得に失敗した') request.flush(null, { status: 500, statusText: 'Internal Server Error' });
+    else request.flush([]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('h2.store-name')?.textContent).toBe('店舗A');
+    expect(page.querySelector(`.visitor-list ${selector}`)?.textContent).toBe(message);
+    expect(page.querySelector('.visitor-list table')).toBeNull();
   });
 
   it.each(['row', 'store name link'])('opens the selected store’s BBS detail from the %s', async entry => {

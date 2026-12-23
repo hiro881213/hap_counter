@@ -11,6 +11,7 @@ import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
 import com.example.hapcounter.api.model.SaveHappingBarRequest
 import com.example.hapcounter.api.model.StoreVisitSummaryInfo
+import com.example.hapcounter.api.model.StoreVisitorInfo
 import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
@@ -52,6 +53,9 @@ internal class AdminHappingBarController(
 
     override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =
         ResponseEntity.ok(visitInfo(service.visitSummary(id, date)))
+
+    override fun listStoreVisitors(id: UUID): ResponseEntity<List<StoreVisitorInfo>> =
+        ResponseEntity.ok(service.visitors(id).map { StoreVisitorInfo().authorName(it.authorName).visitDates(it.visitDates) })
 
     override fun listStoreVisitSummaries(from: LocalDate, to: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
         ResponseEntity.ok(service.visitSummaries(from, to).map { (storeId, visit) ->

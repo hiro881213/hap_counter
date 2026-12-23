@@ -151,30 +151,7 @@ main {
 
 .store-summary,
 .post-list {
-  box-sizing: border-box;
-  padding: clamp(1.125rem, 2.5vw, 1.75rem);
-  border: 1px solid var(--color-line);
-  border-radius: 1rem;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.store-name {
-  margin: 0 0 1.25rem;
-  font-size: var(--font-size-page-title);
-}
-
-h3 {
-  margin: 0;
-  font-size: 1.125rem;
-}
-
-.store-name,
-h3 {
-  color: var(--color-text);
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+  @include admin-page.detail-panel;
 }
 
 .analysis-status {

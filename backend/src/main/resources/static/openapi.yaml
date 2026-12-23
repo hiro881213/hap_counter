@@ -231,6 +231,24 @@ paths:
           description: Invalid author name or exclusion flag
         '404':
           description: Happing bar not found
+  /api/admin/happing-bars/{id}/visitors:
+    get:
+      tags: [AdminHappingBars]
+      operationId: listStoreVisitors
+      summary: Lists the visitors saved in the author visit history of this store
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: One entry per author with the dates of all pages, ordered by descending latest visit date
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StoreVisitorInfo'
+        '404':
+          description: Happing bar not found
   /api/admin/visit-summaries:
     get:
       tags: [AdminHappingBars]
@@ -608,6 +626,15 @@ components:
         maleCount: { type: integer, minimum: 0 }
         femaleCount: { type: integer, minimum: 0 }
         unknownGenderCount: { type: integer, minimum: 0 }
+    StoreVisitorInfo:
+      type: object
+      required: [authorName, visitDates]
+      properties:
+        authorName: { type: string }
+        visitDates:
+          type: array
+          description: Distinct visit dates in descending order
+          items: { type: string, format: date }
     BbsPostDateType:
       type: string
       enum: [POSTED, VISITED]

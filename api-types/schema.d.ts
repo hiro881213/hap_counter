@@ -143,6 +143,23 @@ export interface paths {
         patch: operations["setAuthorExclusion"];
         trace?: never;
     };
+    "/api/admin/happing-bars/{id}/visitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the visitors saved in the author visit history of this store */
+        get: operations["listStoreVisitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/visit-summaries": {
         parameters: {
             query?: never;
@@ -375,6 +392,11 @@ export interface components {
             maleCount: number;
             femaleCount: number;
             unknownGenderCount: number;
+        };
+        StoreVisitorInfo: {
+            authorName: string;
+            /** @description Distinct visit dates in descending order */
+            visitDates: string[];
         };
         /**
          * @default POSTED
@@ -804,6 +826,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Happing bar not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listStoreVisitors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per author with the dates of all pages, ordered by descending latest visit date */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreVisitorInfo"][];
+                };
             };
             /** @description Happing bar not found */
             404: {

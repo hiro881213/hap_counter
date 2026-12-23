@@ -37,6 +37,8 @@ internal class HappingBarService(
         stores.visitSummary(id, date) ?: BbsVisit(date, 0, 0, 0).also { requireStore(id) }
     }
 
+    fun visitors(id: UUID) = database.transaction { stores.visitors(id).also { if (it.isEmpty()) requireStore(id) } }
+
     fun visitSummaries(from: LocalDate, to: LocalDate) = database.transaction { stores.visitSummaries(from, to) }
 
     fun aggregateVisits(from: LocalDate, to: LocalDate) = database.transaction { stores.aggregateVisits(from, to) }

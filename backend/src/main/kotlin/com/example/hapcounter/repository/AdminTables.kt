@@ -1,8 +1,10 @@
 package com.example.hapcounter.repository
 
+import java.time.LocalDate
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
+import org.jetbrains.exposed.v1.javatime.JavaLocalDateColumnType
 import org.jetbrains.exposed.v1.javatime.date
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.postgresql.util.PGobject
@@ -76,6 +78,13 @@ internal object StoreVisitorSummaries : Table("store_visitor_summary") {
     val maleCount = integer("male_count")
     val femaleCount = integer("female_count")
     val unknownGenderCount = integer("unknown_gender_count")
+}
+
+internal object AuthorVisitHistories : Table("bbs_author_visit_history") {
+    val storeId = javaUUID("bar_id")
+    val author = varchar("author_name", 32)
+    val page = decimal("page", 4, 0)
+    val visitDates = array<LocalDate>("visit_dates", JavaLocalDateColumnType())
 }
 
 internal object BbsVisits : Table("bbs_visit_info") {

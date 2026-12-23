@@ -8,4 +8,55 @@
     </a>
     <h1>店舗来店人数詳細</h1>
   </header>
+  @if (detail | async; as detail) {
+    <!-- 店舗情報の応答を待たずに、来店者の取得を始める。 -->
+    @let visitors = detail.visitors | async;
+    @if (detail.store; as store) {
+      <h2 class="store-name">{{ store.name }}</h2>
+      <section class="visitor-list" aria-labelledby="visitor-list-title">
+        <div class="visitor-list-header">
+          <h3 id="visitor-list-title">来店者一覧</h3>
+          @if (visitors?.items; as items) {
+            <span class="visitor-count">{{ items.length }}人</span>
+          }
+        </div>
+        @if (!visitors) {
+          <p role="status">来店者を読み込んでいます。</p>
+        } @else if (!visitors.items) {
+          <p role="alert">来店者一覧を取得できませんでした。</p>
+        } @else if (!visitors.items.length) {
+          <p role="status">表示できる来店者がいません。</p>
+        } @else {
+          <table aria-labelledby="visitor-list-title">
+            <colgroup>
+              <col class="visitor-name-column" />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">来店者名</th>
+                <th scope="col">来店年月日</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (visitor of visitors.items; track visitor.authorName) {
+                <tr>
+                  <th scope="row">{{ visitor.authorName }}</th>
+                  <td>
+                    <ul class="visit-dates">
+                      @for (date of visitor.visitDates; track date) {
+                        <li><time [attr.datetime]="date">{{ date | date: 'yyyy/MM/dd' }}</time></li>
+                      }
+                    </ul>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </section>
+    } @else {
+      <p role="status">{{ detail.message }}</p>
+    }
+  }
 </main>

@@ -730,6 +730,42 @@ class AdminApiTest {
     }
 
     @Test
+    fun `store visitors merge the dates of all pages and are ordered by latest visit`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        val empty = createStore("来店者なし").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) VALUES
+                    ('$id', '履歴なし', 1, '{}'),
+                    ('$id', '常連', 2, '{2026/12/20}'),
+                    ('$id', '常連', 1, '{2026/12/01,2026/12/10,2026/12/01}'),
+                    ('$id', '新規', 1, '{2026/12/22}'),
+                    ('$other', '常連', 1, '{2026/12/23}')
+                """.trimIndent())
+            }
+        }
+        fun visitors(store: String): List<Pair<Any?, Any?>> = JsonPath.read<List<Map<String, Any>>>(
+            mvc.perform(get("$stores/$store/visitors")).andExpect(status().isOk)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+            "$",
+        ).map { it["authorName"] to it["visitDates"] }
+
+        assertEquals(
+            listOf<Pair<Any?, Any?>>(
+                "新規" to listOf("2026-12-22"),
+                "常連" to listOf("2026-12-20", "2026-12-10", "2026-12-01"),
+                "履歴なし" to emptyList<String>(),
+            ),
+            visitors(id),
+        )
+        assertEquals(listOf<Pair<Any?, Any?>>("常連" to listOf("2026-12-23")), visitors(other))
+        assertTrue(visitors(empty).isEmpty())
+        mvc.perform(get("$stores/${UUID.randomUUID()}/visitors")).andExpect(status().isNotFound)
+    }
+
+    @Test
     fun `store author exclusions persist independently of other stores`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")

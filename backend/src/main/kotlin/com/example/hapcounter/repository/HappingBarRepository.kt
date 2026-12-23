@@ -7,6 +7,7 @@ import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.model.StoreVisitSummary
+import com.example.hapcounter.model.StoreVisitor
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -177,6 +178,16 @@ internal class HappingBarRepository {
                 listOf(storeId, visitDate, maleCount, femaleCount, unknownGenderCount),
             )
         }
+    }
+
+    /** 来店履歴テーブルに保存された来店者を、最後に来店した日が新しい順に返す。複数ページの来店日は1人分にまとめる。 */
+    fun visitors(id: UUID): List<StoreVisitor> = with(AuthorVisitHistories) {
+        select(author, visitDates)
+            .where { storeId eq id }
+            .orderBy(author)
+            .groupBy({ it[author] }, { it[visitDates] })
+            .map { (name, pages) -> StoreVisitor(name, pages.flatten().distinct().sortedDescending()) }
+            .sortedByDescending { it.visitDates.firstOrNull() ?: LocalDate.MIN }
     }
 
     private fun posts(
