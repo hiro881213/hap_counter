@@ -256,6 +256,37 @@ test('ROMANTIC は掲示板URLの最新ページから、店舗の返信と除�
   );
 });
 
+test('PAPILLON は投稿Noまでの解析で、投稿Noが古い事前の来店予告も含め、店舗の返信と除外投稿者を除いて保存する', async t => {
+  const message = (no: number, time: string, author: string) => `<div class="main-comment message" id="message${no}">
+    <p>いきます</p><div class="name"><span class="user_name">${author}</span>
+    <span><img src="/images/sex/man.png"></span><span>${time}</span></div></div>`;
+  const html = `<section id="message-content">
+    ${message(9, '2026-12-23 21:00:00', '投稿者')}
+    <div class="reply-comment message" id="message10"><p>お待ちしてます</p><div class="name"><span class="user_name">パピヨン</span></div></div>
+    ${message(8, '2026-12-23 20:00:00', '店舗スタッフ')}
+    ${message(3, '2026-12-23 00:00:00', '予告した人')}
+    ${message(7, '2026-12-22 23:00:00', '登録済みの人')}</section>`;
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({
+      ...store,
+      identifier: 'PAPILLON',
+      hpBbsUrl: 'https://bar-papillon.net/message',
+      excludedAuthors: ['スタッフ'],
+      latestPostNo: '7',
+    }),
+    accessBbs: async () => html,
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, html);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['9', '3']],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。
