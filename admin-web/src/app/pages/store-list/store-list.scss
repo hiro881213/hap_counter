@@ -3,6 +3,7 @@
 @use '../../shared/overview-tiles';
 
 @include overview-tiles.tiles;
+@include admin-page.toggle-group;
 
 :host {
   --list-table-min-width: 72rem;
@@ -30,10 +31,21 @@
 
 .bulk-analysis-button {
   @include admin-page.action-button;
+
+  // 狭い画面では、操作ボタンを1行に収めるために余白を詰め、アイコンを省く。
+  @media (max-width: 48rem) {
+    padding-inline: 1rem;
+  }
 }
 
 .bulk-analysis-label {
   @include admin-page.action-label;
+
+  svg {
+    @media (max-width: 48rem) {
+      display: none;
+    }
+  }
 }
 
 .list-select-column {

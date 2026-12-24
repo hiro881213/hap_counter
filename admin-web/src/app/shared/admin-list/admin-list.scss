@@ -83,7 +83,9 @@ h1 {
 
 .list-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   margin-inline-start: auto;
   gap: 0.5rem;
 }

@@ -33,6 +33,13 @@ export function loadVisitSummaries(http: HttpClient, dates: readonly string[]) {
   return http.get<readonly StoreVisitSummary[]>(visitSummariesUrl, { params: dateRange(dates) });
 }
 
+/** 日本時間5:00に切り替わる今日の来店人数を、集計を待たずに全店舗分取得する。来店情報がない店舗は含まれない。 */
+export function loadLiveVisits(http: HttpClient, date: Date) {
+  return http.get<readonly StoreVisitSummary[]>(`${visitSummariesUrl}/live`, {
+    params: { date: formatDate(date, 'yyyy-MM-dd', 'en-US') },
+  });
+}
+
 function dateRange(dates: readonly string[]) {
   return { from: dates[0], to: dates[dates.length - 1] };
 }

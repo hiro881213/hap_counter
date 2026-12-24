@@ -1,5 +1,7 @@
 import { visitGroups, type VisitGroupCounts } from '../store-list/post-avatars';
 
+export const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
+
 export function visitTotal(counts: VisitGroupCounts): number {
   return visitGroups.reduce((sum, { key }) => sum + counts[key], 0);
 }

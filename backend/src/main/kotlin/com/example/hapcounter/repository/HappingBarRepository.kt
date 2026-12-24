@@ -172,13 +172,20 @@ internal class HappingBarRepository {
             visits.select(storeId, visitDate, maleTotal, femaleTotal, unknownGenderTotal)
                 .where { condition }
                 .groupBy(storeId, visitDate)
+
+        fun visit(row: ResultRow) = BbsVisit(
+            row[visitDate], row[maleTotal] ?: 0, row[femaleTotal] ?: 0, row[unknownGenderTotal] ?: 0,
+        )
     }
 
     /** 対象の来店情報がなければ null を返す。 */
     fun visitSummary(id: UUID, date: LocalDate): BbsVisit? = with(AllVisits()) {
-        totals((visitDate eq date) and (storeId eq id)).singleOrNull()?.let {
-            BbsVisit(date, it[maleTotal] ?: 0, it[femaleTotal] ?: 0, it[unknownGenderTotal] ?: 0)
-        }
+        totals((visitDate eq date) and (storeId eq id)).singleOrNull()?.let(::visit)
+    }
+
+    /** 来店者集計テーブルへの集計を待たず、来店日の人数を全店舗分まとめて数える。来店情報がない店舗は含めない。 */
+    fun liveVisits(date: LocalDate): List<StoreVisitSummary> = with(AllVisits()) {
+        totals(visitDate eq date).map { StoreVisitSummary(it[storeId], visit(it)) }
     }
 
     /** 来店者集計テーブルに保存された全店舗の来店人数を、開始日から終了日まで返す。集計がない店舗と日付は含めない。 */

@@ -5,13 +5,19 @@
   [addDisabledHint]="hasDistrict() === false ? '地区が登録されていません' : ''"
   refreshLabel="店舗一覧を更新"
   [showCount]="true"
-  [emptyMessage]="'登録済みの' + region() + 'の店舗はありません。'"
+  [emptyMessage]="(view() === 'VISITS' ? 'BBS解析が有効な' : '登録済みの') + region() + 'の店舗はありません。'"
   [state]="regionList"
-  [table]="table"
+  [table]="view() === 'VISITS' ? visitCards : table"
   [scrollBody]="true"
+  [cards]="view() === 'VISITS'"
   (add)="openStoreDialog()"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
+  <mat-button-toggle-group listAction aria-label="表示の切り替え" hideSingleSelectionIndicator
+    [value]="view()" (change)="selectView($event.value)">
+    <mat-button-toggle value="LIST">一覧</mat-button-toggle>
+    <mat-button-toggle value="VISITS">人数</mat-button-toggle>
+  </mat-button-toggle-group>
   <button mat-flat-button listAction type="button" class="bulk-analysis-button"
     [disabled]="list.busy() || bulkAnalyzing() || !selectedIds().size" (click)="runBulkAnalysis()">
     <span class="bulk-analysis-label">
@@ -22,7 +28,23 @@
     </span>
   </button>
 
-  @if (analysisOverview(); as overview) {
+  @if (visitOverview(); as overview) {
+    <section listSummary class="overview" aria-label="今日の来店人数の概要">
+      <dl class="overview-tiles">
+        <div class="overview-tile overview-total">
+          <dt>今日の合計</dt>
+          <dd class="overview-value">{{ overview.total ?? '—' }}<small>人</small></dd>
+          <dd class="overview-note">{{ visitDate() | date: 'yyyy/MM/dd' }}・{{ region() }}の{{ overview.storeCount }}店舗</dd>
+        </div>
+        @for (group of visitGroups; track group.key) {
+          <div class="overview-tile">
+            <dt>{{ group.label }}</dt>
+            <dd class="overview-value">{{ overview.counts?.[group.key] ?? '—' }}<small>人</small></dd>
+          </div>
+        }
+      </dl>
+    </section>
+  } @else if (analysisOverview(); as overview) {
     <section listSummary class="overview" aria-label="BBS解析の概要">
       <dl class="overview-tiles">
         <div class="overview-tile overview-total">
@@ -51,6 +73,12 @@
     </section>
   }
 </app-admin-list>
+
+<ng-template #visitCards>
+  <app-store-visit-cards [stores]="shownRecords() ?? []" [visits]="visits()" [selectedIds]="selectedIds()"
+    [allSelected]="allSelected()" [someSelected]="someSelected()"
+    (selectStore)="toggleStore($event.id, $event.checked)" (selectAll)="toggleAllStores($event)" />
+</ng-template>
 
 <ng-template #table>
   <table aria-label="店舗一覧">
