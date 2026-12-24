@@ -578,12 +578,12 @@ describe('StoreListComponent', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
     afterEach(() => vi.useRealTimers());
 
-    async function openVisits(now = '2026-12-25T05:00:00+09:00') {
+    async function openVisits(now = '2026-12-25T05:00:00+09:00', { bars = stores, places = [] as object[] } = {}) {
       vi.setSystemTime(new Date(now));
       const mounted = mount();
       const { page, fixture, http } = mounted;
-      http.expectOne(storesUrl).flush(stores);
-      http.expectOne(locationsUrl).flush([]);
+      http.expectOne(storesUrl).flush(bars);
+      http.expectOne(locationsUrl).flush(places);
       fixture.detectChanges();
       const select = async (name: string) => {
         const loader = TestbedHarnessEnvironment.loader(fixture);
@@ -646,6 +646,47 @@ describe('StoreListComponent', () => {
       live().flush(null, { status: 500, statusText: 'Server Error' });
       expect(rows().map(([name, male]) => [name, male])).toEqual(['A', 'B', 'C'].map(name => [name, '-']));
       expect(page.querySelector('[role="alert"]')?.textContent).toContain('来店人数を取得できませんでした');
+    });
+
+    it('totals only the stores in the selected region', async () => {
+      const kanto = { ...stores[0], id: 'kanto', name: '関東の店舗', locationId: district.identifierId };
+      const { page, live, rows } = await openVisits(undefined, {
+        bars: [stores[0], kanto],
+        places: [region, prefecture, district],
+      });
+      live().flush([...visits, { ...visits[0], storeId: 'kanto', maleCount: 1, femaleCount: 3 }]);
+      const total = () => text(page.querySelector('.overview-total .overview-value')!);
+      expect(rows().map(([name]) => name)).toEqual(['A']);
+      expect(total()).toBe('38人');
+
+      // 場所が分からない店舗は、どちらの地方でも表示して合計に含める。
+      selectRegion(page, '関東');
+      expect(rows().map(([name]) => name)).toEqual(['関東の店舗', 'A']);
+      expect(total()).toBe('44人');
+    });
+
+    it('cancels an unfinished request when the counts are opened again', async () => {
+      const { select, live, rows } = await openVisits();
+      const first = live();
+      await select('一覧');
+      await select('人数');
+      expect(first.cancelled).toBe(true);
+      live().flush(visits);
+      expect(rows()[0]).toEqual(['A', '25', '11', '2', '38', '31%']);
+    });
+
+    it('loads the counts again after a bulk analysis', async () => {
+      const { page, fixture, http, live, rows } = await openVisits();
+      live().flush([]);
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).check();
+      page.querySelector<HTMLButtonElement>('.bulk-analysis-button')!.click();
+      http.expectOne('/batch-api/analyze-bbs').flush({ html: '' });
+      http.expectOne('/batch-api/analyze-visitors').flush(null);
+      http.expectOne(storesUrl).flush(stores);
+      http.expectOne(locationsUrl).flush([]);
+      live().flush(visits);
+      expect(rows()[0]).toEqual(['A', '25', '11', '2', '38', '31%']);
     });
 
     it('shares the selection for the bulk analysis with the list', async () => {

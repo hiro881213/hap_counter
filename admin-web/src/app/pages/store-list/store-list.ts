@@ -15,11 +15,11 @@ import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-b
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
-import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { currentPostDate } from '../../shared/post-date';
+import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
 import { loadLiveVisits } from '../store-visitor-summary/store-visit-summary';
-import { maleRatio, noVisitors, sumVisits, visitTotal } from '../store-visitor-summary/visit-totals';
+import { femaleRatio, noVisitors, sumVisits, visitTotal } from '../store-visitor-summary/visit-totals';
 import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
 import type { AnalysisStepState } from './analysis-step';
@@ -92,20 +92,21 @@ export class StoreListComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
-  /** 表示中の店舗を合わせた今日の人数。取得できていない間は counts を null にする。 */
+  protected readonly visitsFailed = computed(() => this.view() === 'VISITS' && this.visits() === null);
+  /** 人数の表示の、表示中の店舗を合わせた今日の人数。取得できていない間は counts を null にする。 */
   protected readonly visitOverview = computed(() => {
+    if (this.view() !== 'VISITS' || this.list.busy()) return null;
     // BBS解析が無効な店舗は人数を数えていないため、合計にも含めない。
     const stores = this.regionRecords()?.filter(bar => bar.bbsAnalysisEnabled);
-    if (this.view() !== 'VISITS' || !stores || this.list.busy()) return null;
-    const visits = this.visits();
-    const counts = visits ? sumVisits(stores.map(({ id }) => visits.get(id) ?? noVisitors)) : null;
+    if (!stores?.length) return null;
+    const counts = this.visits() ? sumVisits(stores.map(({ id }) => this.storeVisits(id) ?? noVisitors)) : null;
     return { storeCount: stores.length, counts, total: counts && visitTotal(counts) };
   });
 
-  /** 表示中の地方の、BBS解析が有効な店舗の状況。一覧を表示しない間は null にする。 */
+  /** 一覧の表示の、表示中の地方でBBS解析が有効な店舗の状況。一覧を表示しない間は null にする。 */
   protected readonly analysisOverview = computed(() => {
     const stores = this.regionRecords();
-    if (!stores?.length || this.list.busy()) return null;
+    if (this.view() !== 'LIST' || !stores?.length || this.list.busy()) return null;
     const enabled = stores.filter(bar => bar.bbsAnalysisEnabled);
     const countStatus = (status: HappingBar['bbsAnalyticsStatus']) =>
       enabled.filter(bar => bar.bbsAnalyticsStatus === status).length;
@@ -127,6 +128,7 @@ export class StoreListComponent {
   protected readonly initial = storeInitial;
   protected readonly visitGroups = visitGroups;
   protected readonly visitTotal = visitTotal;
+  protected readonly femaleRatio = femaleRatio;
 
   protected avatarTone(bar: HappingBar): number {
     return this.avatarTones().get(bar.id) ?? 0;
@@ -162,11 +164,6 @@ export class StoreListComponent {
   protected storeVisits(id: string): VisitGroupCounts | null {
     const visits = this.visits();
     return visits ? (visits.get(id) ?? noVisitors) : null;
-  }
-
-  /** 男性と女性の合計に占める女性の割合。不明は含めず、どちらもいないときは null にする。 */
-  protected femaleRatio({ maleCount, femaleCount }: VisitGroupCounts): number | null {
-    return maleRatio(femaleCount, maleCount);
   }
 
   private loadVisits(): void {

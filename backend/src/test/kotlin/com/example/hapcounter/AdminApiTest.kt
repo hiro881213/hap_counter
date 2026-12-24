@@ -280,10 +280,12 @@ class AdminApiTest {
             listOf("storeId", "visitDate", "maleCount", "femaleCount", "unknownGenderCount").map(row::getValue)
         }.toSet()
 
-        assertEquals(
-            setOf(listOf<Any>(id, "2026-12-05", 4, 2, 4), listOf<Any>(other, "2026-12-05", 7, 6, 5)),
-            live("2026-12-05"),
-        )
+        val onFifth = setOf(listOf<Any>(id, "2026-12-05", 4, 2, 4), listOf<Any>(other, "2026-12-05", 7, 6, 5))
+        assertEquals(onFifth, live("2026-12-05"))
+        // 集計で投稿が来店履歴に移って削除されても、人数は変わらない。
+        mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05&storeId=$id"))
+            .andExpect(status().isNoContent)
+        assertEquals(onFifth, live("2026-12-05"))
         assertEquals(emptySet<List<Any>>(), live("2026-12-07"))
         mvc.perform(get("/api/admin/visit-summaries/live")).andExpect(status().isBadRequest)
         mvc.perform(get("/api/admin/visit-summaries/live?date=invalid")).andExpect(status().isBadRequest)

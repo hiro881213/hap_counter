@@ -27,7 +27,7 @@
     </span>
   </button>
 
-  @if (view() === 'VISITS' && visits() === null) {
+  @if (visitsFailed()) {
     <p listSummary class="visits-error" role="alert">来店人数を取得できませんでした。一覧を更新してください。</p>
   }
   @if (visitOverview(); as overview) {
@@ -170,27 +170,27 @@
               }
             </td>
           } @else {
-          <td class="store-place" data-label="場所">
-            @if (placePath(bar.locationId); as path) {
-              <span class="store-place-path">
-                <svg class="store-place-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"
-                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
-                  <circle cx="12" cy="10" r="2.5" />
-                </svg>
-                @for (name of path; track $index; let first = $first) {
-                  <span class="store-place-step">
-                    @if (!first) {
-                      <span class="store-place-separator" aria-hidden="true">›</span>
-                    }
-                    <span class="store-place-name">{{ name }}</span>
-                  </span>
-                }
-              </span>
-            } @else {
-              -
-            }
-          </td>
+            <td class="store-place" data-label="場所">
+              @if (placePath(bar.locationId); as path) {
+                <span class="store-place-path">
+                  <svg class="store-place-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"
+                    fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                  @for (name of path; track $index; let first = $first) {
+                    <span class="store-place-step">
+                      @if (!first) {
+                        <span class="store-place-separator" aria-hidden="true">›</span>
+                      }
+                      <span class="store-place-name">{{ name }}</span>
+                    </span>
+                  }
+                </span>
+              } @else {
+                -
+              }
+            </td>
           }
           <td class="store-analysis" data-label="直近のBBS解析">
             <app-analysis-status [status]="status" />
@@ -201,45 +201,45 @@
             }
           </td>
           @if (view() === 'LIST') {
-          <td class="store-links" data-label="リンク">
-            <div class="store-link-list">
-              @for (link of storeLinks; track link.field) {
-                @if (bar[link.field]; as url) {
-                  <a class="store-link" [href]="url" target="_blank" rel="noopener noreferrer"
-                    [attr.aria-label]="bar.name + 'の' + link.label + 'を新しいタブで開く'"
-                    [matTooltip]="url">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"
-                      fill="none" stroke="currentColor" stroke-width="1.6">
-                      @switch (link.field) {
-                        @case ('hpHomeUrl') {
-                          <circle cx="12" cy="12" r="9" />
-                          <ellipse cx="12" cy="12" rx="4" ry="9" />
-                          <path d="M3 12h18" />
+            <td class="store-links" data-label="リンク">
+              <div class="store-link-list">
+                @for (link of storeLinks; track link.field) {
+                  @if (bar[link.field]; as url) {
+                    <a class="store-link" [href]="url" target="_blank" rel="noopener noreferrer"
+                      [attr.aria-label]="bar.name + 'の' + link.label + 'を新しいタブで開く'"
+                      [matTooltip]="url">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"
+                        fill="none" stroke="currentColor" stroke-width="1.6">
+                        @switch (link.field) {
+                          @case ('hpHomeUrl') {
+                            <circle cx="12" cy="12" r="9" />
+                            <ellipse cx="12" cy="12" rx="4" ry="9" />
+                            <path d="M3 12h18" />
+                          }
+                          @case ('hpBbsUrl') {
+                            <rect x="2" y="4" width="20" height="16" rx="1.5" />
+                            <path d="M6 9h5v7H6zM14 9h4v5h-4zM8.5 8v2m7.5-2v2"
+                              stroke-linejoin="round" stroke-linecap="round" />
+                          }
                         }
-                        @case ('hpBbsUrl') {
-                          <rect x="2" y="4" width="20" height="16" rx="1.5" />
-                          <path d="M6 9h5v7H6zM14 9h4v5h-4zM8.5 8v2m7.5-2v2"
-                            stroke-linejoin="round" stroke-linecap="round" />
-                        }
-                      }
-                    </svg>
-                    {{ link.label }}
-                  </a>
+                      </svg>
+                      {{ link.label }}
+                    </a>
+                  }
                 }
-              }
-              @if (!bar.hpHomeUrl && !bar.hpBbsUrl) {
-                -
-              }
-            </div>
-          </td>
-          @for (at of [bar.createdAt, bar.updatedAt]; track $index) {
-            <!-- 日付を主に見せ、時刻は控えめに添える。 -->
-            <td class="list-timestamp" [attr.data-label]="$first ? '登録日付' : '更新日付'">
-              <time class="store-time" [attr.datetime]="at"><span class="store-time-date">{{
-                at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
-                at | date:'HH:mm:ss':'+0900' }}</span></time>
+                @if (!bar.hpHomeUrl && !bar.hpBbsUrl) {
+                  -
+                }
+              </div>
             </td>
-          }
+            @for (at of [bar.createdAt, bar.updatedAt]; track $index) {
+              <!-- 日付を主に見せ、時刻は控えめに添える。 -->
+              <td class="list-timestamp" [attr.data-label]="$first ? '登録日付' : '更新日付'">
+                <time class="store-time" [attr.datetime]="at"><span class="store-time-date">{{
+                  at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
+                  at | date:'HH:mm:ss':'+0900' }}</span></time>
+              </td>
+            }
           }
           <td class="list-row-actions">
             <div class="list-action-buttons">

@@ -140,13 +140,13 @@ tbody tr.store-row-disabled {
 
 .store-visit {
   text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 td.store-visit {
   color: var(--visit-color, var(--color-text));
   font-size: 1.25rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 
 td.store-visit-zero {
@@ -154,15 +154,12 @@ td.store-visit-zero {
   font-weight: 500;
 }
 
-.store-visit-ratio {
-  font-variant-numeric: tabular-nums;
-}
-
 // 女性比率の数値の右に、同じ割合の棒を添える。
 .female-ratio {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
 
   > span {
     flex: none;
@@ -393,10 +390,10 @@ td.store-visit-zero {
     .list-row-actions {
       display: none;
     }
-  }
 
-  .female-ratio {
-    display: block;
+    .female-ratio {
+      display: block;
+    }
   }
 
   // カードでは選択中の線をセルではなくカード全体の左端に引く。
