@@ -1,3 +1,4 @@
+import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
 import { isNewerNo } from './post-fields.ts';
@@ -31,6 +32,21 @@ export interface PagedBbs {
   firstPage: number;
   fetchPage: (page: number) => Promise<string>;
   summarize: (page: string) => PageSummary;
+}
+
+/**
+ * 取得日付を指定した場合はその日の投稿があるページ、登録済みの最大の投稿Noを指定した場合はそれに届くまでのページ、
+ * どちらもない場合は最新のページを返す。取得中に新しい投稿が増えるとページがずれるため、同じ投稿が重複することがある。
+ * pagesPerDay は1日に増えるおおよそのページ数で、取得日付のページを探し始める位置の見当に使う。
+ */
+export async function fetchPagesInRange(
+  bbs: PagedBbs,
+  { targetDate, latestSavedNo }: AnalysisRange,
+  pagesPerDay: number,
+): Promise<string[]> {
+  if (latestSavedNo) return fetchPagesUntil(bbs, latestSavedNo);
+  const latest = await bbs.fetchPage(bbs.firstPage);
+  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, pagesPerDay) : [latest];
 }
 
 /**

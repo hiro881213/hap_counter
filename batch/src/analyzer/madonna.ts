@@ -1,8 +1,8 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { loadBbsHtml, paragraphsText } from './html-page.ts';
-import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
+import { lastPageNo, loadBbsHtml, paragraphsText } from './html-page.ts';
+import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 1ページは10件で、1日に6ページほど増えるため、日数の差から探し始めるページの見当をつける。 */
@@ -18,19 +18,14 @@ export function madonnaPageUrl(url: URL, page: number): string {
   return pageUrl.href;
 }
 
-/**
- * 取得日付を指定した場合はその日の投稿があるページ、登録済みの最大の投稿Noを指定した場合はそれに届くまでのページ、
- * どちらもない場合は最新のページを返す。取得中に新しい投稿が増えるとページがずれるため、同じ投稿が重複することがある。
- */
-export async function fetchMadonna(url: URL, access: AccessBbs, { targetDate, latestSavedNo }: AnalysisRange) {
+/** 解析する範囲の投稿があるページを返す。 */
+export async function fetchMadonna(url: URL, access: AccessBbs, range: AnalysisRange) {
   const bbs: PagedBbs = {
     firstPage: 1,
     fetchPage: page => access(madonnaPageUrl(url, page)),
     summarize: pageInfo,
   };
-  if (latestSavedNo) return fetchPagesUntil(bbs, latestSavedNo);
-  const latest = await bbs.fetchPage(bbs.firstPage);
-  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, pagesPerDay) : [latest];
+  return fetchPagesInRange(bbs, range, pagesPerDay);
 }
 
 /** 来店予告を表示順に返す。同じ `article.list` を使うイベント情報は `#bbs` の外にあるため含まない。 */
@@ -45,17 +40,8 @@ function pageInfo(html: string): PageSummary {
     articles($)
       .toArray()
       .map(element => readArticleInfo($(element))),
-    lastPage($),
+    lastPageNo($, '#pager a'),
   );
-}
-
-/** ページ送りの最大の番号を返す。ページ送りがない場合は 1 ページだけとみなす。 */
-function lastPage($: CheerioAPI): number {
-  const pageNos = $('#pager a')
-    .toArray()
-    .map(element => Number($(element).text().trim()))
-    .filter(pageNo => Number.isSafeInteger(pageNo));
-  return Math.max(1, ...pageNos);
 }
 
 /** 「投稿日： 2026-12-24 23:51:35 | 記事番号：63241」から、投稿Noと日本時間の投稿日時を読む。 */

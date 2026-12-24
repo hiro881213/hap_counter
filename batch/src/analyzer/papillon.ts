@@ -2,7 +2,7 @@ import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, businessDateRange } from '../shared/business-date.ts';
-import { loadBbsHtml, paragraphsText } from './html-page.ts';
+import { lastPageNo, loadBbsHtml, paragraphsText } from './html-page.ts';
 import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseInternalNo } from './post-fields.ts';
 
 /** 1 を最新とするページ番号から、そのページのURL（`?page=<番号>`）を返す。 */
@@ -41,7 +41,7 @@ export async function fetchPapillon(url: URL, access: AccessBbs, { targetDate, l
       if (saved?.postedAt) oldestDate ??= businessDate(saved.postedAt);
     }
     if (posts.some(({ shownDate }) => shownDate && oldestDate && shownDate < oldestDate)) break;
-    last = lastPage($);
+    last = lastPageNo($, '.pagination .page-link');
   }
   return pages.filter(({ dates }) => !targetDate || dates.includes(targetDate)).map(({ html }) => html);
 }
@@ -50,15 +50,6 @@ type Message = ReturnType<CheerioAPI>;
 
 /** 来店予告を表示順に返す。店舗の返信（`reply-comment`）は含まない。 */
 const messages = ($: CheerioAPI) => $('#message-content div.main-comment.message');
-
-/** ページ送りの最大の番号を返す。ページ送りがない場合は 1 ページだけとみなす。 */
-function lastPage($: CheerioAPI): number {
-  const pageNos = $('.pagination .page-link')
-    .toArray()
-    .map(element => Number($(element).text().trim()))
-    .filter(pageNo => Number.isSafeInteger(pageNo));
-  return Math.max(1, ...pageNos);
-}
 
 interface MessageInfo extends Pick<BbsPost, 'internalNo' | 'postedAt'> {
   /** 掲示板に表示された日付（YYYY-MM-DD、0:00区切り）。日時が読めない場合は省略する。 */

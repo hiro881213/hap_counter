@@ -118,6 +118,8 @@ test('登録された掲示板URLの page だけを置き換えて、ページ�
   assert.equal(madonnaPageUrl(bbsUrl, 1), bbsUrl.href);
   assert.equal(madonnaPageUrl(bbsUrl, 3237), 'https://madonna-bbs.site/?page=3237&month=12');
   assert.equal(madonnaPageUrl(new URL('https://madonna-bbs.site/'), 1), 'https://madonna-bbs.site/?page=1');
+  // 古いページのURLを登録していても、最新のページから取得する。
+  assert.equal(madonnaPageUrl(new URL('https://madonna-bbs.site/?page=5'), 1), 'https://madonna-bbs.site/?page=1');
 });
 
 /** 1日に postsPerDay 件ずつ投稿され、最新の投稿が 2026-12-20 05:30 の掲示板を、新しい順に10件ずつのページに分ける。 */
@@ -150,6 +152,25 @@ test('登録済みの投稿Noに届くまで順に遡り、範囲の指定がな
   const latest = fakeBbs(100, 60);
   assert.equal((await fetchMadonna(bbsUrl, latest.access, {})).length, 1);
   assert.deepEqual(latest.requested, [1]);
+});
+
+test('登録済みの投稿が削除されていても、それより古い番号が現れたページで止める', async () => {
+  const pages = [
+    page(9, article(50, '2026-12-20 05:30:00'), article(48, '2026-12-20 05:20:00')),
+    page(9, article(46, '2026-12-20 05:10:00'), article(40, '2026-12-20 05:00:00')),
+  ];
+  const requested: string[] = [];
+  const range = { latestSavedNo: '44' };
+  const fetched = await fetchMadonna(
+    bbsUrl,
+    async href => (requested.push(href), pages[requested.length - 1] ?? page(9)),
+    range,
+  );
+  assert.equal(requested.length, 2);
+  assert.deepEqual(
+    fetched.flatMap(html => parseMadonna(html, [], range)).map(({ internalNo }) => internalNo),
+    ['50', '48', '46'],
+  );
 });
 
 test('登録済みの投稿Noが現れないまま最後のページに届いたら止める', async () => {

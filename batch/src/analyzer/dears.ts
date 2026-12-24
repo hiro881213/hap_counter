@@ -2,7 +2,7 @@ import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { loadBbsHtml, paragraphsText, wordPressPageUrl } from './html-page.ts';
-import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
+import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 1ページは15件の投稿と店舗の返信で、1日に2ページほど増えるため、日数の差から探し始めるページの見当をつける。 */
@@ -14,12 +14,11 @@ export function dearsPageUrl(url: URL, pageNo: number): string {
 }
 
 /**
- * 取得日付を指定した場合はその日の投稿があるページ、登録済みの最大の投稿Noを指定した場合はそれに届くまでのページ、
- * どちらもない場合は最新のページを返す。
+ * 解析する範囲の投稿があるページを返す。
  * 掲示板のページ番号は最古の 1 から振られ、掲示板URLは最大の番号（最新）のページを表示するため、
  * 最新のページの番号を読み取ってから、番号を1ずつ減らして古いページをめくる。
  */
-export async function fetchDears(url: URL, access: AccessBbs, { targetDate, latestSavedNo }: AnalysisRange) {
+export async function fetchDears(url: URL, access: AccessBbs, range: AnalysisRange) {
   const latest = await access(url.href);
   const latestPageNo = currentPageNo(loadBbsHtml(latest));
   const bbs: PagedBbs = {
@@ -28,8 +27,7 @@ export async function fetchDears(url: URL, access: AccessBbs, { targetDate, late
     fetchPage: page => (page ? access(dearsPageUrl(url, latestPageNo - page)) : Promise.resolve(latest)),
     summarize: html => pageInfo(html, latestPageNo - 1),
   };
-  if (latestSavedNo) return fetchPagesUntil(bbs, latestSavedNo);
-  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, pagesPerDay) : [latest];
+  return fetchPagesInRange(bbs, range, pagesPerDay);
 }
 
 /** 表示中のページ番号を返す。ページが1つだけでページ送りがない場合は 1 とする。 */

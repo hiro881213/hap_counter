@@ -22,6 +22,15 @@ export function wordPressPageUrl(url: URL, path: string): string {
   return new URL(path, base).href;
 }
 
+/** ページ送りのリンク（セレクター）から最大のページ番号（3桁区切りも可）を返す。ページ送りがない場合は 1 ページだけとみなす。 */
+export function lastPageNo($: CheerioAPI, links: string): number {
+  const pageNos = $(links)
+    .toArray()
+    .map(element => Number($(element).text().replace(/,/g, '').trim()))
+    .filter(pageNo => Number.isSafeInteger(pageNo));
+  return Math.max(1, ...pageNos);
+}
+
 /** 本文の br を、原文の改行と区別して残すための目印（私用領域の文字）。 */
 const lineBreak = '\uE000';
 
