@@ -2,7 +2,7 @@ import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { MatButtonToggleGroupHarness } from '@angular/material/button-toggle/testing';
+import { MatButtonToggleGroupHarness, MatButtonToggleHarness } from '@angular/material/button-toggle/testing';
 import { MatCheckboxHarness } from '@angular/material/checkbox/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipHarness } from '@angular/material/tooltip/testing';
@@ -542,7 +542,13 @@ describe('StoreListComponent', () => {
     const { page, fixture, http } = mount();
     const store = { ...analyzableStore, locationId: district.identifierId };
     http.expectOne(storesUrl).flush([
-      { ...store, id: 'a', name: 'A', bbsAnalyticsStatus: 'SUCCESS', bbsAnalyticsLastExecutedAt: '2026-12-22T15:36:00Z' },
+      {
+        ...store,
+        id: 'a',
+        name: 'A',
+        bbsAnalyticsStatus: 'SUCCESS',
+        bbsAnalyticsLastExecutedAt: '2026-12-22T15:36:00Z',
+      },
       { ...store, id: 'b', name: 'B', bbsAnalyticsStatus: 'ERROR', bbsAnalyticsLastExecutedAt: '2026-12-21T15:36:00Z' },
       { ...store, id: 'c', name: 'C', bbsAnalysisEnabled: false, bbsAnalyticsStatus: 'ERROR' },
     ]);
@@ -557,6 +563,142 @@ describe('StoreListComponent', () => {
       '最後の解析00:362026/12/23',
     ]);
     expect(page.querySelector('.overview-alert')?.textContent).toContain('失敗');
+  });
+
+  describe('visitor counts', () => {
+    const liveUrl = '/api/admin/visit-summaries/live';
+    const stores = [
+      { ...analyzableStore, id: 'a', name: 'A', bbsAnalyticsStatus: 'SUCCESS' },
+      { ...analyzableStore, id: 'b', name: 'B' },
+      { ...analyzableStore, id: 'c', name: 'C', bbsAnalysisEnabled: false },
+    ];
+    const visits = [{ storeId: 'a', visitDate: '2026-12-24', maleCount: 25, femaleCount: 11, unknownGenderCount: 2 }];
+    const text = (element: Element) => element.textContent?.replace(/\s+/g, '');
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    async function openVisits(now = '2026-12-25T05:00:00+09:00', { bars = stores, places = [] as object[] } = {}) {
+      vi.setSystemTime(new Date(now));
+      const mounted = mount();
+      const { page, fixture, http } = mounted;
+      http.expectOne(storesUrl).flush(bars);
+      http.expectOne(locationsUrl).flush(places);
+      fixture.detectChanges();
+      const select = async (name: string) => {
+        const loader = TestbedHarnessEnvironment.loader(fixture);
+        await (await loader.getHarness(MatButtonToggleHarness.with({ text: name }))).check();
+      };
+      await select('人数');
+      const live = () => http.expectOne(request => request.url === liveUrl);
+      const rows = () => {
+        fixture.detectChanges();
+        return Array.from(page.querySelectorAll('tbody tr'), row => [
+          row.querySelector('.store-detail-link')?.textContent,
+          ...Array.from(row.querySelectorAll('.store-visit, .store-visit-ratio'), text),
+        ]);
+      };
+      return { ...mounted, select, live, rows };
+    }
+
+    it('shows the counts in the table instead of the places, links, and dates, and switches back', async () => {
+      const { page, select, live, rows } = await openVisits();
+      const headings = () => Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim());
+      expect(rows()).toEqual(['A', 'B', 'C'].map(name => [name, '-', '-', '-', '-', '-']));
+      live().flush(visits);
+      // 女性比率は不明を除いて計算する。
+      // 来店情報がない店舗は0人とし、BBS解析が無効な店舗は人数を表示しない。
+      expect(rows()).toEqual([
+        ['A', '25', '11', '2', '38', '31%'],
+        ['B', '0', '0', '0', '0', '-'],
+        ['C', '-', '-', '-', '-', '-'],
+      ]);
+      expect(headings()).toEqual(['', '店舗名', '男性', '女性', '不明', '合計', '女性比率', '直近のBBS解析', '']);
+      expect(page.querySelector('.store-place, .store-links, .list-timestamp')).toBeNull();
+      expect(Array.from(page.querySelectorAll('.overview-tile'), text)).toEqual([
+        '今日の合計38人2026/12/25・関西の2店舗',
+        '男性25人',
+        '女性11人',
+        '不明2人',
+      ]);
+
+      await select('一覧');
+      expect(headings()).toEqual(['', '店舗名', '場所', '直近のBBS解析', 'リンク', '登録日付', '更新日付', '']);
+      expect(page.querySelector('.store-visit')).toBeNull();
+    });
+
+    it.each([
+      ['2026-12-25T04:59:59+09:00', '2026-12-24'],
+      ['2026-12-25T05:00:00+09:00', '2026-12-25'],
+    ])('requests the counts of the business day at %s', async (now, date) => {
+      const { live } = await openVisits(now);
+      const request = live();
+      expect(request.request.params.get('date')).toBe(date);
+      request.flush([]);
+    });
+
+    it('loads the counts again when the list is refreshed and reports a failure without hiding the stores', async () => {
+      const { page, http, live, rows } = await openVisits();
+      live().flush(visits);
+      page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
+      http.expectOne(storesUrl).flush(stores);
+      http.expectOne(locationsUrl).flush([]);
+      live().flush(null, { status: 500, statusText: 'Server Error' });
+      expect(rows().map(([name, male]) => [name, male])).toEqual(['A', 'B', 'C'].map(name => [name, '-']));
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('来店人数を取得できませんでした');
+    });
+
+    it('totals only the stores in the selected region', async () => {
+      const kanto = { ...stores[0], id: 'kanto', name: '関東の店舗', locationId: district.identifierId };
+      const { page, live, rows } = await openVisits(undefined, {
+        bars: [stores[0], kanto],
+        places: [region, prefecture, district],
+      });
+      live().flush([...visits, { ...visits[0], storeId: 'kanto', maleCount: 1, femaleCount: 3 }]);
+      const total = () => text(page.querySelector('.overview-total .overview-value')!);
+      expect(rows().map(([name]) => name)).toEqual(['A']);
+      expect(total()).toBe('38人');
+
+      // 場所が分からない店舗は、どちらの地方でも表示して合計に含める。
+      selectRegion(page, '関東');
+      expect(rows().map(([name]) => name)).toEqual(['関東の店舗', 'A']);
+      expect(total()).toBe('44人');
+    });
+
+    it('cancels an unfinished request when the counts are opened again', async () => {
+      const { select, live, rows } = await openVisits();
+      const first = live();
+      await select('一覧');
+      await select('人数');
+      expect(first.cancelled).toBe(true);
+      live().flush(visits);
+      expect(rows()[0]).toEqual(['A', '25', '11', '2', '38', '31%']);
+    });
+
+    it('loads the counts again after a bulk analysis', async () => {
+      const { page, fixture, http, live, rows } = await openVisits();
+      live().flush([]);
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      await (await loader.getHarness(MatCheckboxHarness.with({ ancestor: 'tbody' }))).check();
+      page.querySelector<HTMLButtonElement>('.bulk-analysis-button')!.click();
+      http.expectOne('/batch-api/analyze-bbs').flush({ html: '' });
+      http.expectOne('/batch-api/analyze-visitors').flush(null);
+      http.expectOne(storesUrl).flush(stores);
+      http.expectOne(locationsUrl).flush([]);
+      live().flush(visits);
+      expect(rows()[0]).toEqual(['A', '25', '11', '2', '38', '31%']);
+    });
+
+    it('shares the selection for the bulk analysis with the list', async () => {
+      const { page, fixture, live, select } = await openVisits();
+      live().flush(visits);
+      const loader = TestbedHarnessEnvironment.loader(fixture);
+      const [all, storeA] = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'table' }));
+      await storeA.check();
+      expect(await all.isIndeterminate()).toBe(true);
+      await select('一覧');
+      expect(page.querySelectorAll('.store-row-selected')).toHaveLength(1);
+    });
   });
 
   it('shows the latest BBS analysis status and only shows the execution time after an analysis', () => {

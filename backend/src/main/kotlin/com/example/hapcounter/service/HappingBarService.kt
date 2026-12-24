@@ -43,6 +43,8 @@ internal class HappingBarService(
 
     fun visitSummaries(from: LocalDate, to: LocalDate) = database.transaction { stores.visitSummaries(from, to) }
 
+    fun liveVisits(date: LocalDate) = database.transaction { stores.liveVisits(date) }
+
     /** 指定した店舗の来店人数を集計した後、前日までに来店した投稿を来店履歴に登録して削除する。途中で失敗したら、すべて元に戻す。 */
     fun aggregateVisits(
         from: LocalDate,

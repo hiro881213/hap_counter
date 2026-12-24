@@ -12,6 +12,11 @@
   (add)="openStoreDialog()"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
+  <mat-button-toggle-group listAction aria-label="表示の切り替え" hideSingleSelectionIndicator
+    [value]="view()" (change)="selectView($event.value)">
+    <mat-button-toggle value="LIST">一覧</mat-button-toggle>
+    <mat-button-toggle value="VISITS">人数</mat-button-toggle>
+  </mat-button-toggle-group>
   <button mat-flat-button listAction type="button" class="bulk-analysis-button"
     [disabled]="list.busy() || bulkAnalyzing() || !selectedIds().size" (click)="runBulkAnalysis()">
     <span class="bulk-analysis-label">
@@ -22,7 +27,26 @@
     </span>
   </button>
 
-  @if (analysisOverview(); as overview) {
+  @if (visitsFailed()) {
+    <p listSummary class="visits-error" role="alert">来店人数を取得できませんでした。一覧を更新してください。</p>
+  }
+  @if (visitOverview(); as overview) {
+    <section listSummary class="overview" aria-label="今日の来店人数の概要">
+      <dl class="overview-tiles">
+        <div class="overview-tile overview-total">
+          <dt>今日の合計</dt>
+          <dd class="overview-value">{{ overview.total ?? '—' }}<small>人</small></dd>
+          <dd class="overview-note">{{ visitDate() | date: 'yyyy/MM/dd' }}・{{ region() }}の{{ overview.storeCount }}店舗</dd>
+        </div>
+        @for (group of visitGroups; track group.key) {
+          <div class="overview-tile">
+            <dt>{{ group.label }}</dt>
+            <dd class="overview-value">{{ overview.counts?.[group.key] ?? '—' }}<small>人</small></dd>
+          </div>
+        }
+      </dl>
+    </section>
+  } @else if (analysisOverview(); as overview) {
     <section listSummary class="overview" aria-label="BBS解析の概要">
       <dl class="overview-tiles">
         <div class="overview-tile overview-total">
@@ -53,14 +77,20 @@
 </app-admin-list>
 
 <ng-template #table>
-  <table aria-label="店舗一覧">
+  <table aria-label="店舗一覧" [class.visits-table]="view() === 'VISITS'">
     <colgroup>
       <col class="list-select-column" />
       <col class="store-name-column" />
-      <col />
-      <col class="store-analysis-column" />
-      <col class="store-links-column" />
-      <col class="list-timestamp-column" span="2" />
+      @if (view() === 'VISITS') {
+        <col class="store-visit-column" [attr.span]="visitGroups.length + 1" />
+        <col />
+        <col class="store-analysis-column" />
+      } @else {
+        <col />
+        <col class="store-analysis-column" />
+        <col class="store-links-column" />
+        <col class="list-timestamp-column" span="2" />
+      }
       <col class="list-actions-column" />
     </colgroup>
     <thead>
@@ -70,11 +100,20 @@
             [disabled]="!selectableIds().size" (change)="toggleAllStores($event.checked)" />
         </th>
         <th scope="col">店舗名</th>
-        <th scope="col">場所</th>
-        <th scope="col">直近のBBS解析</th>
-        <th scope="col">リンク</th>
-        <th scope="col">登録日付</th>
-        <th scope="col">更新日付</th>
+        @if (view() === 'VISITS') {
+          @for (group of visitGroups; track group.key) {
+            <th scope="col" class="store-visit">{{ group.label }}</th>
+          }
+          <th scope="col" class="store-visit">合計</th>
+          <th scope="col">女性比率</th>
+          <th scope="col">直近のBBS解析</th>
+        } @else {
+          <th scope="col">場所</th>
+          <th scope="col">直近のBBS解析</th>
+          <th scope="col">リンク</th>
+          <th scope="col">登録日付</th>
+          <th scope="col">更新日付</th>
+        }
         <th scope="col" aria-label="操作"></th>
       </tr>
     </thead>
@@ -110,27 +149,49 @@
               </div>
             </div>
           </td>
-          <td class="store-place" data-label="場所">
-            @if (placePath(bar.locationId); as path) {
-              <span class="store-place-path">
-                <svg class="store-place-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"
-                  fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
-                  <circle cx="12" cy="10" r="2.5" />
-                </svg>
-                @for (name of path; track $index; let first = $first) {
-                  <span class="store-place-step">
-                    @if (!first) {
-                      <span class="store-place-separator" aria-hidden="true">›</span>
-                    }
-                    <span class="store-place-name">{{ name }}</span>
-                  </span>
-                }
-              </span>
-            } @else {
-              -
+          @if (view() === 'VISITS') {
+            @let counts = bar.bbsAnalysisEnabled ? storeVisits(bar.id) : null;
+            @for (group of visitGroups; track group.key) {
+              <td class="store-visit" [attr.data-group]="group.key" [attr.data-label]="group.label"
+                [class.store-visit-zero]="!counts?.[group.key]">{{ counts?.[group.key] ?? '-' }}</td>
             }
-          </td>
+            <td class="store-visit store-visit-total">{{ counts ? visitTotal(counts) : '-' }}</td>
+            @let ratio = counts && femaleRatio(counts);
+            <td class="store-visit-ratio" data-label="女性比率">
+              @if (ratio !== null) {
+                <div class="female-ratio">
+                  <span>{{ ratio | percent }}</span>
+                  <div class="visit-bar" aria-hidden="true">
+                    <span data-group="femaleCount" [style.flex-grow]="ratio"></span>
+                  </div>
+                </div>
+              } @else {
+                -
+              }
+            </td>
+          } @else {
+            <td class="store-place" data-label="場所">
+              @if (placePath(bar.locationId); as path) {
+                <span class="store-place-path">
+                  <svg class="store-place-icon" aria-hidden="true" viewBox="0 0 24 24" width="14" height="14"
+                    fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                  @for (name of path; track $index; let first = $first) {
+                    <span class="store-place-step">
+                      @if (!first) {
+                        <span class="store-place-separator" aria-hidden="true">›</span>
+                      }
+                      <span class="store-place-name">{{ name }}</span>
+                    </span>
+                  }
+                </span>
+              } @else {
+                -
+              }
+            </td>
+          }
           <td class="store-analysis" data-label="直近のBBS解析">
             <app-analysis-status [status]="status" />
             @if (status !== 'PENDING' && bar.bbsAnalyticsLastExecutedAt; as executedAt) {
@@ -139,44 +200,46 @@
               }}</time>
             }
           </td>
-          <td class="store-links" data-label="リンク">
-            <div class="store-link-list">
-              @for (link of storeLinks; track link.field) {
-                @if (bar[link.field]; as url) {
-                  <a class="store-link" [href]="url" target="_blank" rel="noopener noreferrer"
-                    [attr.aria-label]="bar.name + 'の' + link.label + 'を新しいタブで開く'"
-                    [matTooltip]="url">
-                    <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"
-                      fill="none" stroke="currentColor" stroke-width="1.6">
-                      @switch (link.field) {
-                        @case ('hpHomeUrl') {
-                          <circle cx="12" cy="12" r="9" />
-                          <ellipse cx="12" cy="12" rx="4" ry="9" />
-                          <path d="M3 12h18" />
+          @if (view() === 'LIST') {
+            <td class="store-links" data-label="リンク">
+              <div class="store-link-list">
+                @for (link of storeLinks; track link.field) {
+                  @if (bar[link.field]; as url) {
+                    <a class="store-link" [href]="url" target="_blank" rel="noopener noreferrer"
+                      [attr.aria-label]="bar.name + 'の' + link.label + 'を新しいタブで開く'"
+                      [matTooltip]="url">
+                      <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"
+                        fill="none" stroke="currentColor" stroke-width="1.6">
+                        @switch (link.field) {
+                          @case ('hpHomeUrl') {
+                            <circle cx="12" cy="12" r="9" />
+                            <ellipse cx="12" cy="12" rx="4" ry="9" />
+                            <path d="M3 12h18" />
+                          }
+                          @case ('hpBbsUrl') {
+                            <rect x="2" y="4" width="20" height="16" rx="1.5" />
+                            <path d="M6 9h5v7H6zM14 9h4v5h-4zM8.5 8v2m7.5-2v2"
+                              stroke-linejoin="round" stroke-linecap="round" />
+                          }
                         }
-                        @case ('hpBbsUrl') {
-                          <rect x="2" y="4" width="20" height="16" rx="1.5" />
-                          <path d="M6 9h5v7H6zM14 9h4v5h-4zM8.5 8v2m7.5-2v2"
-                            stroke-linejoin="round" stroke-linecap="round" />
-                        }
-                      }
-                    </svg>
-                    {{ link.label }}
-                  </a>
+                      </svg>
+                      {{ link.label }}
+                    </a>
+                  }
                 }
-              }
-              @if (!bar.hpHomeUrl && !bar.hpBbsUrl) {
-                -
-              }
-            </div>
-          </td>
-          @for (at of [bar.createdAt, bar.updatedAt]; track $index) {
-            <!-- 日付を主に見せ、時刻は控えめに添える。 -->
-            <td class="list-timestamp" [attr.data-label]="$first ? '登録日付' : '更新日付'">
-              <time class="store-time" [attr.datetime]="at"><span class="store-time-date">{{
-                at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
-                at | date:'HH:mm:ss':'+0900' }}</span></time>
+                @if (!bar.hpHomeUrl && !bar.hpBbsUrl) {
+                  -
+                }
+              </div>
             </td>
+            @for (at of [bar.createdAt, bar.updatedAt]; track $index) {
+              <!-- 日付を主に見せ、時刻は控えめに添える。 -->
+              <td class="list-timestamp" [attr.data-label]="$first ? '登録日付' : '更新日付'">
+                <time class="store-time" [attr.datetime]="at"><span class="store-time-date">{{
+                  at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
+                  at | date:'HH:mm:ss':'+0900' }}</span></time>
+              </td>
+            }
           }
           <td class="list-row-actions">
             <div class="list-action-buttons">

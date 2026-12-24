@@ -1,29 +1,12 @@
 @use '../../shared/overview-tiles';
 
-// 店舗別人数集計と店舗来店人数詳細で共通の、男女比を含む概要のカード。
-@mixin tiles {
-  @include overview-tiles.tiles;
-
+// 男性・女性・不明の色と、割合を示す細い棒。
+@mixin visit-bar {
   :host {
     // 棒と凡例の色。色覚によらず男女を見分けられる組み合わせにする。
     --visit-male: #3b7fd4;
     --visit-female: #d64f86;
     --visit-unknown: #8a94a0;
-  }
-
-  .overview-ratio {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 0.5rem;
-    padding-block: 0.375rem;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-meta);
-
-    b {
-      color: var(--color-text);
-      font-size: var(--font-size-body);
-    }
   }
 
   [data-group='maleCount'] {
@@ -50,11 +33,33 @@
       flex: 0 1 0;
       background: var(--visit-color);
     }
+  }
+}
 
-    .overview-tile & {
-      block-size: 0.5rem;
-      margin-block-end: 0.25rem;
+// 店舗別人数集計と店舗来店人数詳細で共通の、男女比を含む概要のカード。
+@mixin tiles {
+  @include overview-tiles.tiles;
+
+  @include visit-bar;
+
+  .overview-ratio {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 0.5rem;
+    padding-block: 0.375rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-meta);
+
+    b {
+      color: var(--color-text);
+      font-size: var(--font-size-body);
     }
+  }
+
+  .overview-tile .visit-bar {
+    block-size: 0.5rem;
+    margin-block-end: 0.25rem;
   }
 }
 

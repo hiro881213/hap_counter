@@ -249,6 +249,26 @@ paths:
                   $ref: '#/components/schemas/StoreVisitorInfo'
         '404':
           description: Happing bar not found
+  /api/admin/visit-summaries/live:
+    get:
+      tags: [AdminHappingBars]
+      operationId: listLiveStoreVisits
+      summary: Totals the saved visitor counts of all stores for a visit date without waiting for the aggregation
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: Visit date to total
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Current counts by store. Stores without visits on the date are omitted.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StoreVisitSummaryInfo'
   /api/admin/visit-summaries:
     get:
       tags: [AdminHappingBars]

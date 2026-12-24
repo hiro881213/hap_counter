@@ -1,25 +1,30 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDialog } from '@angular/material/dialog';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, type Subscription, switchMap, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListEditButtonComponent } from '../../shared/admin-list/list-edit-button';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
+import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { Toast } from '../../shared/toast';
+import { loadLiveVisits } from '../store-visitor-summary/store-visit-summary';
+import { femaleRatio, noVisitors, sumVisits, visitTotal } from '../store-visitor-summary/visit-totals';
 import { closeAnalysisProgress, openAnalysisProgress, type AnalysisProgressStep } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors } from './bbs-analysis-api';
 import type { AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent } from './analysis-status';
+import { visitGroups, type VisitGroupCounts } from './post-avatars';
 import { assignAvatarTones, storeInitial } from './store-avatar';
 import { StoreDialogComponent, type StoreDialogData, type StoreDialogResult } from './store-dialog/store-dialog';
 import { loadStoreLocations, storesInRegion, type StoreLocations } from './store-locations';
@@ -36,8 +41,10 @@ import { loadStoreRegion } from './store-region';
     ListDeleteButtonComponent,
     ListEditButtonComponent,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
     MatTooltipModule,
+    PercentPipe,
     RegionToggleComponent,
     RouterLink,
   ],
@@ -59,15 +66,23 @@ export class StoreListComponent {
   private readonly bulkProgress = signal<readonly AnalysisProgressStep[]>([]);
   protected readonly storeLocations = signal<StoreLocations | null>(null);
   protected readonly hasDistrict = computed(() => this.storeLocations()?.hasDistrict ?? null);
-  protected readonly list = createAdminListState(() =>
-    forkJoin({
+  /** LIST は店舗の管理用の一覧、VISITS は場所や日付の代わりに今日の男女の人数を並べた一覧。 */
+  protected readonly view = signal<'LIST' | 'VISITS'>('LIST');
+  /** 店舗ID→今日の来店人数。取得中は undefined、取得に失敗したら null にする。 */
+  protected readonly visits = signal<ReadonlyMap<string, VisitGroupCounts> | null | undefined>(undefined);
+  protected readonly visitDate = signal(currentPostDate());
+  private visitsRequest?: Subscription;
+  protected readonly list = createAdminListState(() => {
+    // 一覧の更新や一括BBS解析の後は、表示中の人数も取得し直す。
+    if (this.view() === 'VISITS') this.loadVisits();
+    return forkJoin({
       bars: this.http.get<readonly HappingBar[]>(happingBarsUrl),
       locations: loadStoreLocations(this.http),
     }).pipe(
       tap(({ locations }) => this.storeLocations.set(locations)),
       map(({ bars }) => bars),
-    ),
-  );
+    );
+  });
 
   // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
   protected readonly region = signal(loadStoreRegion());
@@ -77,10 +92,21 @@ export class StoreListComponent {
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
-  /** 表示中の地方の、BBS解析が有効な店舗の状況。一覧を表示しない間は null にする。 */
+  protected readonly visitsFailed = computed(() => this.view() === 'VISITS' && this.visits() === null);
+  /** 人数の表示の、表示中の店舗を合わせた今日の人数。取得できていない間は counts を null にする。 */
+  protected readonly visitOverview = computed(() => {
+    if (this.view() !== 'VISITS' || this.list.busy()) return null;
+    // BBS解析が無効な店舗は人数を数えていないため、合計にも含めない。
+    const stores = this.regionRecords()?.filter(bar => bar.bbsAnalysisEnabled);
+    if (!stores?.length) return null;
+    const counts = this.visits() ? sumVisits(stores.map(({ id }) => this.storeVisits(id) ?? noVisitors)) : null;
+    return { storeCount: stores.length, counts, total: counts && visitTotal(counts) };
+  });
+
+  /** 一覧の表示の、表示中の地方でBBS解析が有効な店舗の状況。一覧を表示しない間は null にする。 */
   protected readonly analysisOverview = computed(() => {
     const stores = this.regionRecords();
-    if (!stores?.length || this.list.busy()) return null;
+    if (this.view() !== 'LIST' || !stores?.length || this.list.busy()) return null;
     const enabled = stores.filter(bar => bar.bbsAnalysisEnabled);
     const countStatus = (status: HappingBar['bbsAnalyticsStatus']) =>
       enabled.filter(bar => bar.bbsAnalyticsStatus === status).length;
@@ -100,6 +126,9 @@ export class StoreListComponent {
   // 頭文字アイコンの色は、表示中の店舗どうしで重ならないように決める。
   private readonly avatarTones = computed(() => assignAvatarTones(this.regionRecords() ?? []));
   protected readonly initial = storeInitial;
+  protected readonly visitGroups = visitGroups;
+  protected readonly visitTotal = visitTotal;
+  protected readonly femaleRatio = femaleRatio;
 
   protected avatarTone(bar: HappingBar): number {
     return this.avatarTones().get(bar.id) ?? 0;
@@ -125,6 +154,32 @@ export class StoreListComponent {
     return count > 0 && this.selectedIds().size === count;
   });
   protected readonly someSelected = computed(() => this.selectedIds().size > 0 && !this.allSelected());
+
+  protected selectView(view: 'LIST' | 'VISITS'): void {
+    this.view.set(view);
+    if (view === 'VISITS') this.loadVisits();
+  }
+
+  /** 来店情報がない店舗は0人とする。人数を取得できていない間は null を返す。 */
+  protected storeVisits(id: string): VisitGroupCounts | null {
+    const visits = this.visits();
+    return visits ? (visits.get(id) ?? noVisitors) : null;
+  }
+
+  private loadVisits(): void {
+    // 先に始めた取得が後から終わっても、新しい人数を上書きしないようにする。
+    this.visitsRequest?.unsubscribe();
+    const date = currentPostDate();
+    this.visitDate.set(date);
+    this.visits.set(undefined);
+    this.visitsRequest = loadLiveVisits(this.http, date)
+      .pipe(
+        map(visits => new Map(visits.map(visit => [visit.storeId, visit]))),
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(visits => this.visits.set(visits));
+  }
 
   protected toggleStore(id: string, checked: boolean): void {
     const ids = new Set(this.selectedIds());

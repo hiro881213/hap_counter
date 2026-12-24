@@ -23,9 +23,7 @@ import { type HappingBar, happingBarsUrl } from '../store-list/store-record';
 import { loadStoreRegion } from '../store-list/store-region';
 import { aggregateVisits, loadVisitSummaries, summaryDates, weekday } from './store-visit-summary';
 import { dateCategory, visitBarOptions } from './visit-chart';
-import { averageVisits, maleRatio, sumVisits, visitCell, visitTotal } from './visit-totals';
-
-const noVisitors: VisitGroupCounts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
+import { averageVisits, maleRatio, noVisitors, sumVisits, visitCell, visitTotal } from './visit-totals';
 
 @Component({
   selector: 'app-store-visitor-summary',

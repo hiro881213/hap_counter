@@ -257,6 +257,41 @@ class AdminApiTest {
     }
 
     @Test
+    fun `live visits total the saved counts of every store for the visit date without aggregation`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        createStore("来店なし")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.insertPost(id, 1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 9, 9")
+                sql.insertPost(id, 2, "'2026-12-05', 3, 0, 4")
+                sql.insertPost(other, 3, "'2026-12-05', 7, 6, 5")
+                // 集計テーブルに残っている古い人数は使わない。
+                sql.executeUpdate("""
+                    INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
+                    VALUES ('$id', '2026-12-05', 99, 99, 99)
+                """.trimIndent())
+            }
+        }
+        fun live(date: String): Set<List<Any>> = JsonPath.parse(
+            mvc.perform(get("/api/admin/visit-summaries/live?date=$date"))
+                .andExpect(status().isOk).andReturn().response.contentAsString,
+        ).read<List<Map<String, Any>>>("$").map { row ->
+            listOf("storeId", "visitDate", "maleCount", "femaleCount", "unknownGenderCount").map(row::getValue)
+        }.toSet()
+
+        val onFifth = setOf(listOf<Any>(id, "2026-12-05", 4, 2, 4), listOf<Any>(other, "2026-12-05", 7, 6, 5))
+        assertEquals(onFifth, live("2026-12-05"))
+        // 集計で投稿が来店履歴に移って削除されても、人数は変わらない。
+        mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05&storeId=$id"))
+            .andExpect(status().isNoContent)
+        assertEquals(onFifth, live("2026-12-05"))
+        assertEquals(emptySet<List<Any>>(), live("2026-12-07"))
+        mvc.perform(get("/api/admin/visit-summaries/live")).andExpect(status().isBadRequest)
+        mvc.perform(get("/api/admin/visit-summaries/live?date=invalid")).andExpect(status().isBadRequest)
+    }
+
+    @Test
     fun `store visit summaries return the rows saved in the visitor summary table within the date range`() {
         val id = createStore("店舗").read<String>("$.id")
         val other = createStore("別店舗").read<String>("$.id")

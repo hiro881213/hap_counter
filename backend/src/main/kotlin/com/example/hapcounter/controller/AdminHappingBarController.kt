@@ -15,6 +15,7 @@ import com.example.hapcounter.api.model.StoreVisitorInfo
 import com.example.hapcounter.model.BbsVisit
 import com.example.hapcounter.model.HappingBar
 import com.example.hapcounter.model.HappingBarFields
+import com.example.hapcounter.model.StoreVisitSummary
 import com.example.hapcounter.service.HappingBarService
 import jakarta.validation.Validator
 import java.time.LocalDate
@@ -62,10 +63,10 @@ internal class AdminHappingBarController(
         })
 
     override fun listStoreVisitSummaries(from: LocalDate, to: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
-        ResponseEntity.ok(service.visitSummaries(from, to).map { (storeId, visit) ->
-            StoreVisitSummaryInfo().storeId(storeId).visitDate(visit.visitDate)
-                .maleCount(visit.maleCount).femaleCount(visit.femaleCount).unknownGenderCount(visit.unknownGenderCount)
-        })
+        ResponseEntity.ok(service.visitSummaries(from, to).map(::storeVisitInfo))
+
+    override fun listLiveStoreVisits(date: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
+        ResponseEntity.ok(service.liveVisits(date).map(::storeVisitInfo))
 
     override fun aggregateStoreVisits(from: LocalDate, to: LocalDate, storeId: List<UUID>): ResponseEntity<Void> {
         service.aggregateVisits(from, to, storeId)
@@ -148,6 +149,13 @@ internal class AdminHappingBarController(
         .maleCount(visit.maleCount)
         .femaleCount(visit.femaleCount)
         .unknownGenderCount(visit.unknownGenderCount)
+
+    private fun storeVisitInfo(summary: StoreVisitSummary): StoreVisitSummaryInfo = StoreVisitSummaryInfo()
+        .storeId(summary.storeId)
+        .visitDate(summary.visit.visitDate)
+        .maleCount(summary.visit.maleCount)
+        .femaleCount(summary.visit.femaleCount)
+        .unknownGenderCount(summary.visit.unknownGenderCount)
 
     private fun storeInfo(model: HappingBar): HappingBarInfo = HappingBarInfo()
         .id(model.id)
