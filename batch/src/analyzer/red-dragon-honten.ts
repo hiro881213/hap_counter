@@ -2,7 +2,7 @@ import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { loadBbsHtml } from './html-page.ts';
-import { fetchPagesOfDate, fetchPagesUntil, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
+import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseInternalNo } from './post-fields.ts';
 
 /** 1ページの投稿数。`pg` には表示を始める投稿の位置を指定する。 */
@@ -22,23 +22,14 @@ export function redDragonHontenPageUrl(url: URL, page: number): string {
   return pageUrl.href;
 }
 
-/**
- * 取得日付を指定した場合はその日の投稿があるページ、登録済みの最大の投稿Noを指定した場合はそれに届くまでのページ、
- * どちらもない場合は最新のページを返す。取得中に新しい投稿が増えるとページがずれるため、同じ投稿が重複することがある。
- */
-export async function fetchRedDragonHonten(
-  url: URL,
-  access: AccessBbs,
-  { targetDate, latestSavedNo }: AnalysisRange,
-): Promise<string[]> {
+/** 解析する範囲の投稿があるページを返す。 */
+export async function fetchRedDragonHonten(url: URL, access: AccessBbs, range: AnalysisRange): Promise<string[]> {
   const bbs: PagedBbs = {
     firstPage: 0,
     fetchPage: page => access(redDragonHontenPageUrl(url, page)),
     summarize: pageInfo,
   };
-  if (latestSavedNo) return fetchPagesUntil(bbs, latestSavedNo);
-  const latest = await bbs.fetchPage(bbs.firstPage);
-  return targetDate ? fetchPagesOfDate(bbs, latest, targetDate, pagesPerDay) : [latest];
+  return fetchPagesInRange(bbs, range, pagesPerDay);
 }
 
 /** 除外する投稿者も含め、ページ内の全投稿の番号と日付を返す。投稿のないページは掲示板の最後より後とみなす。 */
