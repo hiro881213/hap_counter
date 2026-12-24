@@ -1,8 +1,10 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/admin-table';
 @use '../../shared/overview-tiles';
+@use '../store-visitor-summary/visit-overview';
 
 @include overview-tiles.tiles;
+@include visit-overview.visit-bar;
 @include admin-page.toggle-group;
 
 :host {
@@ -96,6 +98,85 @@ tbody tr.store-row-disabled {
 
 .store-analysis-column {
   inline-size: 10rem;
+}
+
+.store-visit-column {
+  inline-size: 6rem;
+}
+
+// 人数の表示では、多くの店舗を1画面で見比べられるように列と行を詰める。
+.visits-table {
+  min-inline-size: 60rem;
+
+  td {
+    padding-block: 0.375rem;
+  }
+
+  .store-analysis-column {
+    inline-size: 15rem;
+  }
+
+  .store-identity-text .list-subtext {
+    display: none;
+  }
+
+  .store-avatar {
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0.625rem;
+  }
+
+  .store-analysis-time {
+    display: inline;
+    margin-inline-start: 0.5rem;
+  }
+}
+
+.visits-error {
+  flex: none;
+  margin: 0 0 1rem;
+  color: var(--color-danger);
+}
+
+.store-visit {
+  text-align: end;
+}
+
+td.store-visit {
+  color: var(--visit-color, var(--color-text));
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+td.store-visit-zero {
+  color: var(--color-text-subtle);
+  font-weight: 500;
+}
+
+.store-visit-ratio {
+  font-variant-numeric: tabular-nums;
+}
+
+// 女性比率の数値の右に、同じ割合の棒を添える。
+.female-ratio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  > span {
+    flex: none;
+    min-inline-size: 2.75rem;
+    font-size: var(--font-size-body);
+    font-weight: 700;
+    text-align: end;
+  }
+
+  .visit-bar {
+    flex: 1;
+    block-size: 0.5rem;
+    background: var(--color-line);
+  }
 }
 
 .store-links-column {
@@ -279,6 +360,43 @@ tbody tr.store-row-disabled {
   // カードでは店舗名の幅を優先し、頭文字は表示しない。
   .store-avatar {
     display: none;
+  }
+
+  // 人数の表示では、1店舗を1行に収めて縦に見比べられるようにする。
+  .visits-table {
+    min-inline-size: 0;
+
+    tbody tr {
+      grid-template-columns: auto minmax(0, 1fr) repeat(3, 2rem) 3.25rem;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.625rem 1rem 0.625rem 0.5rem;
+    }
+
+    td.store-visit,
+    td.store-visit-ratio {
+      display: block;
+      grid-column: auto;
+      font-size: 1.125rem;
+      line-height: 1.3;
+      text-align: end;
+
+      &::before {
+        display: block;
+        font-weight: 400;
+      }
+    }
+
+    td.store-visit-total,
+    .female-ratio .visit-bar,
+    .store-analysis,
+    .list-row-actions {
+      display: none;
+    }
+  }
+
+  .female-ratio {
+    display: block;
   }
 
   // カードでは選択中の線をセルではなくカード全体の左端に引く。

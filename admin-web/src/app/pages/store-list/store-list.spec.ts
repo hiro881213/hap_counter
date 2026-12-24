@@ -591,30 +591,30 @@ describe('StoreListComponent', () => {
       };
       await select('人数');
       const live = () => http.expectOne(request => request.url === liveUrl);
-      const cards = () => {
+      const rows = () => {
         fixture.detectChanges();
-        return Array.from(page.querySelectorAll('app-store-visit-cards li'), card => [
-          card.querySelector('a')?.textContent,
-          ...Array.from(card.querySelectorAll('dl > div'), text),
+        return Array.from(page.querySelectorAll('tbody tr'), row => [
+          row.querySelector('.store-detail-link')?.textContent,
+          ...Array.from(row.querySelectorAll('.store-visit, .store-visit-ratio'), text),
         ]);
       };
-      return { ...mounted, select, live, cards };
+      return { ...mounted, select, live, rows };
     }
 
-    it('shows the counts of every analyzed store at once and switches back to the list', async () => {
-      const { page, select, live, cards } = await openVisits();
-      expect(cards()).toEqual([
-        ['A', '男性—人', '女性—人'],
-        ['B', '男性—人', '女性—人'],
-      ]);
+    it('shows the counts in the table instead of the places, links, and dates, and switches back', async () => {
+      const { page, select, live, rows } = await openVisits();
+      const headings = () => Array.from(page.querySelectorAll('th'), cell => cell.textContent?.trim());
+      expect(rows()).toEqual(['A', 'B', 'C'].map(name => [name, '-', '-', '-', '-', '-']));
       live().flush(visits);
-      // 来店情報がない店舗は0人とし、不明は人数があるときだけ表示する。
-      expect(cards()).toEqual([
-        ['A', '男性25人', '女性11人', '不明2人'],
-        ['B', '男性0人', '女性0人'],
+      // 女性比率は不明を除いて計算する。
+      // 来店情報がない店舗は0人とし、BBS解析が無効な店舗は人数を表示しない。
+      expect(rows()).toEqual([
+        ['A', '25', '11', '2', '38', '31%'],
+        ['B', '0', '0', '0', '0', '-'],
+        ['C', '-', '-', '-', '-', '-'],
       ]);
-      expect(page.querySelector('.list-count')?.textContent).toBe('2件');
-      expect(page.querySelector('table')).toBeNull();
+      expect(headings()).toEqual(['', '店舗名', '男性', '女性', '不明', '合計', '女性比率', '直近のBBS解析', '']);
+      expect(page.querySelector('.store-place, .store-links, .list-timestamp')).toBeNull();
       expect(Array.from(page.querySelectorAll('.overview-tile'), text)).toEqual([
         '今日の合計38人2026/12/25・関西の2店舗',
         '男性25人',
@@ -623,8 +623,8 @@ describe('StoreListComponent', () => {
       ]);
 
       await select('一覧');
-      expect(page.querySelectorAll('tbody tr')).toHaveLength(3);
-      expect(page.querySelector('app-store-visit-cards')).toBeNull();
+      expect(headings()).toEqual(['', '店舗名', '場所', '直近のBBS解析', 'リンク', '登録日付', '更新日付', '']);
+      expect(page.querySelector('.store-visit')).toBeNull();
     });
 
     it.each([
@@ -638,16 +638,13 @@ describe('StoreListComponent', () => {
     });
 
     it('loads the counts again when the list is refreshed and reports a failure without hiding the stores', async () => {
-      const { page, http, live, cards } = await openVisits();
+      const { page, http, live, rows } = await openVisits();
       live().flush(visits);
       page.querySelector<HTMLButtonElement>('button[aria-label="店舗一覧を更新"]')!.click();
       http.expectOne(storesUrl).flush(stores);
       http.expectOne(locationsUrl).flush([]);
       live().flush(null, { status: 500, statusText: 'Server Error' });
-      expect(cards().map(([name, male]) => [name, male])).toEqual([
-        ['A', '男性—人'],
-        ['B', '男性—人'],
-      ]);
+      expect(rows().map(([name, male]) => [name, male])).toEqual(['A', 'B', 'C'].map(name => [name, '-']));
       expect(page.querySelector('[role="alert"]')?.textContent).toContain('来店人数を取得できませんでした');
     });
 
@@ -655,9 +652,7 @@ describe('StoreListComponent', () => {
       const { page, fixture, live, select } = await openVisits();
       live().flush(visits);
       const loader = TestbedHarnessEnvironment.loader(fixture);
-      const [all, storeA] = await loader.getAllHarnesses(
-        MatCheckboxHarness.with({ ancestor: 'app-store-visit-cards' }),
-      );
+      const [all, storeA] = await loader.getAllHarnesses(MatCheckboxHarness.with({ ancestor: 'table' }));
       await storeA.check();
       expect(await all.isIndeterminate()).toBe(true);
       await select('一覧');

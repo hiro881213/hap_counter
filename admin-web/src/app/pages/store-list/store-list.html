@@ -5,11 +5,10 @@
   [addDisabledHint]="hasDistrict() === false ? '地区が登録されていません' : ''"
   refreshLabel="店舗一覧を更新"
   [showCount]="true"
-  [emptyMessage]="(view() === 'VISITS' ? 'BBS解析が有効な' : '登録済みの') + region() + 'の店舗はありません。'"
+  [emptyMessage]="'登録済みの' + region() + 'の店舗はありません。'"
   [state]="regionList"
-  [table]="view() === 'VISITS' ? visitCards : table"
+  [table]="table"
   [scrollBody]="true"
-  [cards]="view() === 'VISITS'"
   (add)="openStoreDialog()"
 >
   <app-region-toggle listHeadingAction [(region)]="region" />
@@ -28,6 +27,9 @@
     </span>
   </button>
 
+  @if (view() === 'VISITS' && visits() === null) {
+    <p listSummary class="visits-error" role="alert">来店人数を取得できませんでした。一覧を更新してください。</p>
+  }
   @if (visitOverview(); as overview) {
     <section listSummary class="overview" aria-label="今日の来店人数の概要">
       <dl class="overview-tiles">
@@ -74,21 +76,21 @@
   }
 </app-admin-list>
 
-<ng-template #visitCards>
-  <app-store-visit-cards [stores]="shownRecords() ?? []" [visits]="visits()" [selectedIds]="selectedIds()"
-    [allSelected]="allSelected()" [someSelected]="someSelected()"
-    (selectStore)="toggleStore($event.id, $event.checked)" (selectAll)="toggleAllStores($event)" />
-</ng-template>
-
 <ng-template #table>
-  <table aria-label="店舗一覧">
+  <table aria-label="店舗一覧" [class.visits-table]="view() === 'VISITS'">
     <colgroup>
       <col class="list-select-column" />
       <col class="store-name-column" />
-      <col />
-      <col class="store-analysis-column" />
-      <col class="store-links-column" />
-      <col class="list-timestamp-column" span="2" />
+      @if (view() === 'VISITS') {
+        <col class="store-visit-column" [attr.span]="visitGroups.length + 1" />
+        <col />
+        <col class="store-analysis-column" />
+      } @else {
+        <col />
+        <col class="store-analysis-column" />
+        <col class="store-links-column" />
+        <col class="list-timestamp-column" span="2" />
+      }
       <col class="list-actions-column" />
     </colgroup>
     <thead>
@@ -98,11 +100,20 @@
             [disabled]="!selectableIds().size" (change)="toggleAllStores($event.checked)" />
         </th>
         <th scope="col">店舗名</th>
-        <th scope="col">場所</th>
-        <th scope="col">直近のBBS解析</th>
-        <th scope="col">リンク</th>
-        <th scope="col">登録日付</th>
-        <th scope="col">更新日付</th>
+        @if (view() === 'VISITS') {
+          @for (group of visitGroups; track group.key) {
+            <th scope="col" class="store-visit">{{ group.label }}</th>
+          }
+          <th scope="col" class="store-visit">合計</th>
+          <th scope="col">女性比率</th>
+          <th scope="col">直近のBBS解析</th>
+        } @else {
+          <th scope="col">場所</th>
+          <th scope="col">直近のBBS解析</th>
+          <th scope="col">リンク</th>
+          <th scope="col">登録日付</th>
+          <th scope="col">更新日付</th>
+        }
         <th scope="col" aria-label="操作"></th>
       </tr>
     </thead>
@@ -138,6 +149,27 @@
               </div>
             </div>
           </td>
+          @if (view() === 'VISITS') {
+            @let counts = bar.bbsAnalysisEnabled ? storeVisits(bar.id) : null;
+            @for (group of visitGroups; track group.key) {
+              <td class="store-visit" [attr.data-group]="group.key" [attr.data-label]="group.label"
+                [class.store-visit-zero]="!counts?.[group.key]">{{ counts?.[group.key] ?? '-' }}</td>
+            }
+            <td class="store-visit store-visit-total">{{ counts ? visitTotal(counts) : '-' }}</td>
+            @let ratio = counts && femaleRatio(counts);
+            <td class="store-visit-ratio" data-label="女性比率">
+              @if (ratio !== null) {
+                <div class="female-ratio">
+                  <span>{{ ratio | percent }}</span>
+                  <div class="visit-bar" aria-hidden="true">
+                    <span data-group="femaleCount" [style.flex-grow]="ratio"></span>
+                  </div>
+                </div>
+              } @else {
+                -
+              }
+            </td>
+          } @else {
           <td class="store-place" data-label="場所">
             @if (placePath(bar.locationId); as path) {
               <span class="store-place-path">
@@ -159,6 +191,7 @@
               -
             }
           </td>
+          }
           <td class="store-analysis" data-label="直近のBBS解析">
             <app-analysis-status [status]="status" />
             @if (status !== 'PENDING' && bar.bbsAnalyticsLastExecutedAt; as executedAt) {
@@ -167,6 +200,7 @@
               }}</time>
             }
           </td>
+          @if (view() === 'LIST') {
           <td class="store-links" data-label="リンク">
             <div class="store-link-list">
               @for (link of storeLinks; track link.field) {
@@ -205,6 +239,7 @@
                 at | date:'yy/MM/dd ':'+0900' }}</span><span class="store-time-clock">{{
                 at | date:'HH:mm:ss':'+0900' }}</span></time>
             </td>
+          }
           }
           <td class="list-row-actions">
             <div class="list-action-buttons">
