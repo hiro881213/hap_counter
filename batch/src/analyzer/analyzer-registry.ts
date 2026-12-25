@@ -15,6 +15,7 @@ import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 import { fetchRomantic, parseRomantic } from './romantic.ts';
+import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
@@ -109,6 +110,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchGently,
       parse: parseGently,
+      join: pages => pages.join('\n'),
+    },
+  ],
+  [
+    'SECOND_NANBA',
+    {
+      fetch: fetchSecondNanba,
+      parse: parseSecondNanba,
       join: pages => pages.join('\n'),
     },
   ],

@@ -290,6 +290,7 @@ test('PAPILLON は投稿Noまでの解析で、投稿Noが古い事前の来店�
 for (const [identifier, hpBbsUrl] of [
   ['MADONNA', 'https://madonna-bbs.site/?page=1&month=12'],
   ['GENTLY', 'https://nasty-osaka.com/bbs'],
+  ['SECOND_NANBA', 'https://second-bbs.com/'],
 ]) {
   test(`${identifier} は投稿Noまでの解析で、スタッフと除外投稿者を除いて新しい投稿だけを保存する`, async t => {
     const article = (no: number, author: string, gender: string) => `<article class="list got">

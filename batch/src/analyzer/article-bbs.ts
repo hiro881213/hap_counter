@@ -6,7 +6,7 @@ import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } fr
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /**
- * MADONNA・GENTLY など同じ仕組みの来店予告掲示板（`article.list`、1ページ10件）の取得と解析を作る。
+ * MADONNA・GENTLY・SECOND_NANBA など同じ仕組みの来店予告掲示板（`article.list`、1ページ10件）の取得と解析を作る。
  * pagesPerDay は1日に増えるおおよそのページ数で、取得日付のページを探し始める位置の見当に使う。
  */
 export function createArticleBbs(pagesPerDay: number) {
