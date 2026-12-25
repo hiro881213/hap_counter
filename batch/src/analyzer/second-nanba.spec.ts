@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { article, articlePager } from './article-bbs-testing.ts';
+import { article, articlePager, fakeArticleBbs } from './article-bbs-testing.ts';
 import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
 
 // ページの探し方や投稿の変換は article-bbs.spec.ts で確認する。
@@ -20,13 +20,7 @@ test('#bbs の外のイベント情報と、店舗が客の性別を選んで書
 });
 
 test('page を付けて取得し、取得日付のページは1日1ページの見当で探す', async () => {
-  // 1ページに1日分の投稿が入る掲示板。
-  const requested: string[] = [];
-  const access = async (href: string) => {
-    requested.push(href);
-    const pageNo = Number(new URL(href).searchParams.get('page'));
-    return `<section id="bbs">${article(100 - pageNo, `2026-12-${26 - pageNo} 20:00:00`)}${articlePager(20)}</section>`;
-  };
+  const { access, requested } = fakeArticleBbs(1);
   const range = { targetDate: '2026-12-22' };
   const pages = await fetchSecondNanba(new URL('https://second-bbs.com/'), access, range);
   assert.deepEqual(

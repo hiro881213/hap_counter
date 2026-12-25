@@ -26,6 +26,7 @@ interface BbsAnalyzer {
 }
 
 const joinJson = (pages: string[]) => `[${pages.join(',\n')}]`;
+const joinHtml = (pages: string[]) => pages.join('\n');
 
 const analyzers = new Map<string, BbsAnalyzer>([
   [
@@ -42,7 +43,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchRedDragonHonten,
       parse: parseRedDragonHonten,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -64,7 +65,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchDears,
       parse: parseDears,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -86,7 +87,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchRomantic,
       parse: parseRomantic,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -94,7 +95,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchPapillon,
       parse: parsePapillon,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -102,7 +103,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchMadonna,
       parse: parseMadonna,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -110,7 +111,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchGently,
       parse: parseGently,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -118,7 +119,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchSecondNanba,
       parse: parseSecondNanba,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -126,7 +127,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchBar440,
       parse: parseBar440,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
 ]);
