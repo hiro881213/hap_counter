@@ -12,7 +12,7 @@ const article = (no: number, time: string, author = '投稿者', gender = '男�
 <h3 class="list_name">
 
 
-<img class="bbs_icon" src="img/icon/masculine.png"　alt="男性アイコン">名前: ${author} (${gender})</h3>
+<img class="bbs_icon" src="img/icon/masculine.png"\u3000alt="男性アイコン">名前: ${author} (${gender})</h3>
 <h4 class="list_txt" style="color: #00a0e9">${body}<p class="days">投稿日： ${time} | 記事番号：${no}</p>
 </h4>
 <button class="reply_button" data-post-id="${no}">返信</button>

@@ -11,10 +11,10 @@ export function loadBbsHtml(html: string): CheerioAPI {
 }
 
 /**
- * WordPress の掲示板URL（クエリとフラグメントを除き、末尾を / にそろえる）からの相対パスで、別のページのURLを返す。
+ * 掲示板URL（クエリとフラグメントを除き、末尾を / にそろえる）からの相対パスで、別のページのURLを返す。
  * 例: `https://example.org/bbs?x=1` と `page/2/` から `https://example.org/bbs/page/2/` を返す。
  */
-export function wordPressPageUrl(url: URL, path: string): string {
+export function childPageUrl(url: URL, path: string): string {
   const base = new URL(url);
   base.search = '';
   base.hash = '';
