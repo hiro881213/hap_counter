@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fetchMadonna, madonnaPageUrl, parseMadonna } from './madonna.ts';
+import { articlePageUrl } from './article-bbs.ts';
+import { fetchMadonna, parseMadonna } from './madonna.ts';
 
 const bbsUrl = new URL('https://madonna-bbs.site/?page=1&month=12');
 
@@ -115,11 +116,11 @@ test('取得日付は日本時間の5:00で区切り、登録済みの投稿No�
 });
 
 test('登録された掲示板URLの page だけを置き換えて、ページのURLを作る', () => {
-  assert.equal(madonnaPageUrl(bbsUrl, 1), bbsUrl.href);
-  assert.equal(madonnaPageUrl(bbsUrl, 3237), 'https://madonna-bbs.site/?page=3237&month=12');
-  assert.equal(madonnaPageUrl(new URL('https://madonna-bbs.site/'), 1), 'https://madonna-bbs.site/?page=1');
+  assert.equal(articlePageUrl(bbsUrl, 1), bbsUrl.href);
+  assert.equal(articlePageUrl(bbsUrl, 3237), 'https://madonna-bbs.site/?page=3237&month=12');
+  assert.equal(articlePageUrl(new URL('https://madonna-bbs.site/'), 1), 'https://madonna-bbs.site/?page=1');
   // 古いページのURLを登録していても、最新のページから取得する。
-  assert.equal(madonnaPageUrl(new URL('https://madonna-bbs.site/?page=5'), 1), 'https://madonna-bbs.site/?page=1');
+  assert.equal(articlePageUrl(new URL('https://madonna-bbs.site/?page=5'), 1), 'https://madonna-bbs.site/?page=1');
 });
 
 /** 1日に postsPerDay 件ずつ投稿され、最新の投稿が 2026-12-20 05:30 の掲示板を、新しい順に10件ずつのページに分ける。 */

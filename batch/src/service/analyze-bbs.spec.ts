@@ -287,32 +287,37 @@ test('PAPILLON は投稿Noまでの解析で、投稿Noが古い事前の来店�
   );
 });
 
-test('MADONNA は投稿Noまでの解析で、スタッフと除外投稿者を除いて新しい投稿だけを保存する', async t => {
-  const article = (no: number, author: string, gender: string) => `<article class="list got">
+for (const [identifier, hpBbsUrl] of [
+  ['MADONNA', 'https://madonna-bbs.site/?page=1&month=12'],
+  ['GENTLY', 'https://nasty-osaka.com/bbs'],
+]) {
+  test(`${identifier} は投稿Noまでの解析で、スタッフと除外投稿者を除いて新しい投稿だけを保存する`, async t => {
+    const article = (no: number, author: string, gender: string) => `<article class="list got">
     <h3 class="list_name">名前: ${author} (${gender})</h3>
     <h4 class="list_txt">行きます<p class="days">投稿日： 2026-12-24 21:00:00 | 記事番号：${no}</p></h4></article>`;
-  const html = `<section id="bbs">${article(11, '投稿者', '男性')}${article(10, '店長', 'スタッフ')}
+    const html = `<section id="bbs">${article(11, '投稿者', '男性')}${article(10, '店長', 'スタッフ')}
     ${article(9, 'スタッフA', '女性')}${article(8, '二人', 'カップル')}${article(7, '登録済みの人', '男性')}</section>`;
-  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
-  const result = await analyzeBbs(id, {
-    findStore: async () => ({
-      ...store,
-      identifier: 'MADONNA',
-      hpBbsUrl: 'https://madonna-bbs.site/?page=1&month=12',
-      excludedAuthors: ['スタッフ'],
-      latestPostNo: '7',
-    }),
-    accessBbs: async () => html,
-    savePosts,
-    saveResult: async () => {},
-    untilSavedPost: true,
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+    const result = await analyzeBbs(id, {
+      findStore: async () => ({
+        ...store,
+        identifier,
+        hpBbsUrl,
+        excludedAuthors: ['スタッフ'],
+        latestPostNo: '7',
+      }),
+      accessBbs: async () => html,
+      savePosts,
+      saveResult: async () => {},
+      untilSavedPost: true,
+    });
+    assert.equal(result, html);
+    assert.deepEqual(
+      savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+      [['11', '8']],
+    );
   });
-  assert.equal(result, html);
-  assert.deepEqual(
-    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
-    [['11', '8']],
-  );
-});
+}
 
 test('440 は投稿Noまでの解析で、店舗のお知らせ・返信・除外投稿者を除いて新しい投稿だけを保存する', async t => {
   const thread = (no: number, author: string, reply = '') => `<article class="txt layer_pop">
