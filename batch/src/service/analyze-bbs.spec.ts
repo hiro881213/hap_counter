@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { analyzeBbs } from './analyze-bbs.ts';
 
@@ -290,6 +291,7 @@ test('PAPILLON は投稿Noまでの解析で、投稿Noが古い事前の来店�
 for (const [identifier, hpBbsUrl] of [
   ['MADONNA', 'https://madonna-bbs.site/?page=1&month=12'],
   ['GENTLY', 'https://nasty-osaka.com/bbs'],
+  ['SECOND_NANBA', 'https://second-bbs.com/'],
 ]) {
   test(`${identifier} は投稿Noまでの解析で、スタッフと除外投稿者を除いて新しい投稿だけを保存する`, async t => {
     const article = (no: number, author: string, gender: string) => `<article class="list got">
@@ -315,6 +317,30 @@ for (const [identifier, hpBbsUrl] of [
     assert.deepEqual(
       savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
       [['11', '8']],
+    );
+  });
+
+  test(`${identifier} は取得日付の投稿が複数ページにある場合、全ページの投稿をまとめて保存し、原文を改行でつなぐ`, async t => {
+    const { access } = fakeArticleBbs(2);
+    const fetched: string[] = [];
+    const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+    const result = await analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier, hpBbsUrl }),
+      accessBbs: async href => {
+        const html = await access(href);
+        fetched.push(html);
+        return html;
+      },
+      savePosts,
+      saveResult: async () => {},
+      targetDate: '2026-12-25',
+    });
+    // 3ページ目は前日の投稿のため、結果に含めない。
+    assert.equal(fetched.length, 3);
+    assert.equal(result, fetched.slice(0, 2).join('\n'));
+    assert.deepEqual(
+      savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+      [['99', '98']],
     );
   });
 }

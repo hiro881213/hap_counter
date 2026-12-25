@@ -1,4 +1,4 @@
-// MADONNA・GENTLY と同じ仕組みの掲示板のテストで使う補助処理。テストファイルではないため、テストとしては実行されない。
+// MADONNA・GENTLY・SECOND_NANBA と同じ仕組みの掲示板のテストで使う補助処理。テストファイルではないため、テストとしては実行されない。
 
 /** 投稿への返信。店舗だけでなく、投稿者本人が返信することもある。 */
 const reply = (author: string) => `<div class="reply">
@@ -27,3 +27,15 @@ ${reply(author)}
 /** 最後のページ番号までのページ送り。 */
 export const articlePager = (last: number) =>
   `<ul id="pager" class="clearfix"><li><a href="?page=1&month=12" class="current">1</a></li><li>…</li><li><a href="?page=${last}&month=12">${last}</a></li><li><a href="?page=2&month=12">次へ &raquo;</a></li></ul>`;
+
+/** 2026-12-25 から1日に pagesPerDay ページずつ遡る、1ページ1件・全20ページの掲示板。投稿Noは 100 からページ番号を引いた値にする。 */
+export function fakeArticleBbs(pagesPerDay: number) {
+  const requested: string[] = [];
+  const access = async (href: string) => {
+    requested.push(href);
+    const index = Number(new URL(href).searchParams.get('page')) - 1;
+    const time = `2026-12-${25 - Math.floor(index / pagesPerDay)} ${20 - (index % pagesPerDay)}:00:00`;
+    return `<section id="bbs">${article(99 - index, time)}${articlePager(20)}</section>`;
+  };
+  return { access, requested };
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { article, articlePager } from './article-bbs-testing.ts';
+import { article, articlePager, fakeArticleBbs } from './article-bbs-testing.ts';
 import { fetchGently, parseGently } from './gently.ts';
 
 // ページの探し方や投稿の変換は article-bbs.spec.ts で確認する。
@@ -20,15 +20,7 @@ test('#bbs の中にあるイベント情報と、スタッフの営業案内・
 });
 
 test('page を付けて取得し、取得日付のページは1日2ページの見当で探す', async () => {
-  // 1ページに1日の半分ずつ投稿が入る掲示板。
-  const requested: string[] = [];
-  const access = async (href: string) => {
-    requested.push(href);
-    const pageNo = Number(new URL(href).searchParams.get('page'));
-    const day = 25 - Math.floor((pageNo - 1) / 2);
-    const post = article(100 - pageNo, `2026-12-${day} ${pageNo % 2 ? '20' : '10'}:00:00`);
-    return `<section id="bbs">${post}${articlePager(20)}</section>`;
-  };
+  const { access, requested } = fakeArticleBbs(2);
   const range = { targetDate: '2026-12-22' };
   const pages = await fetchGently(new URL('https://nasty-osaka.com/bbs'), access, range);
   assert.deepEqual(

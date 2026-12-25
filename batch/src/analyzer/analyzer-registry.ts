@@ -15,6 +15,7 @@ import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 import { fetchRomantic, parseRomantic } from './romantic.ts';
+import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
 
 interface BbsAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
@@ -25,6 +26,7 @@ interface BbsAnalyzer {
 }
 
 const joinJson = (pages: string[]) => `[${pages.join(',\n')}]`;
+const joinHtml = (pages: string[]) => pages.join('\n');
 
 const analyzers = new Map<string, BbsAnalyzer>([
   [
@@ -41,7 +43,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchRedDragonHonten,
       parse: parseRedDragonHonten,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -63,7 +65,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchDears,
       parse: parseDears,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -85,7 +87,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchRomantic,
       parse: parseRomantic,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -93,7 +95,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchPapillon,
       parse: parsePapillon,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -101,7 +103,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchMadonna,
       parse: parseMadonna,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
   [
@@ -109,7 +111,15 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchGently,
       parse: parseGently,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
+    },
+  ],
+  [
+    'SECOND_NANBA',
+    {
+      fetch: fetchSecondNanba,
+      parse: parseSecondNanba,
+      join: joinHtml,
     },
   ],
   [
@@ -117,7 +127,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchBar440,
       parse: parseBar440,
-      join: pages => pages.join('\n'),
+      join: joinHtml,
     },
   ],
 ]);
