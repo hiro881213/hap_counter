@@ -314,6 +314,34 @@ test('MADONNA は投稿Noまでの解析で、スタッフと除外投稿者を�
   );
 });
 
+test('440 は投稿Noまでの解析で、店舗のお知らせ・返信・除外投稿者を除いて新しい投稿だけを保存する', async t => {
+  const thread = (no: number, author: string, reply = '') => `<article class="txt layer_pop">
+    <div id="no${no}" class="threadTitle"><h2>無題</h2></div><div class="user-name">${author}</div>
+    <div class="user-meta">2026/12/25 21:00 No.${no}</div><span class="mainText">行きます</span>${reply}</article>`;
+  const reply = `<div class="res_waku"><div class="rwi" id="no12"><div class="user-name">440</div>
+    <div class="user-meta">2026/12/25 21:30 No.12</div><span class="mainText">いらっしゃいませ。</span></div></div>`;
+  const html = `${thread(11, 'な♀', reply)}${thread(10, '440')}${thread(9, '宣伝')}${thread(8, 'かずや')}${thread(7, '登録済み')}`;
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({
+      ...store,
+      identifier: '440',
+      hpBbsUrl: 'https://rara.jp/bar440/',
+      excludedAuthors: ['宣伝'],
+      latestPostNo: '7',
+    }),
+    accessBbs: async () => html,
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, html);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['11', '8']],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。

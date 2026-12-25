@@ -1,7 +1,7 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { lastPageNo, loadBbsHtml, paragraphsText, wordPressPageUrl } from './html-page.ts';
+import { lastPageNo, loadBbsHtml, paragraphsText, childPageUrl } from './html-page.ts';
 import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseInternalNo } from './post-fields.ts';
 
@@ -12,7 +12,7 @@ const pagesPerDay = 3;
 export function romanticPageUrl(url: URL, page: number): string {
   // 最新のページは、登録された掲示板URLをそのまま取得する。
   if (!page) return url.href;
-  return wordPressPageUrl(url, `page/${page + 1}/`);
+  return childPageUrl(url, `page/${page + 1}/`);
 }
 
 /** 解析する範囲の投稿があるページを返す。 */

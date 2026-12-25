@@ -1,7 +1,7 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { loadBbsHtml, paragraphsText, wordPressPageUrl } from './html-page.ts';
+import { loadBbsHtml, paragraphsText, childPageUrl } from './html-page.ts';
 import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
@@ -10,7 +10,7 @@ const pagesPerDay = 2;
 
 /** 掲示板のページ番号（1 が最古）から、そのページのURLを返す。 */
 export function dearsPageUrl(url: URL, pageNo: number): string {
-  return wordPressPageUrl(url, `comment-page-${pageNo}/`);
+  return childPageUrl(url, `comment-page-${pageNo}/`);
 }
 
 /**
