@@ -1,7 +1,7 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { loadBbsHtml, paragraphsText, childPageUrl } from './html-page.ts';
+import { childPageUrl, loadBbsHtml, paragraphsText } from './html-page.ts';
 import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
 import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 

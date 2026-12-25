@@ -110,8 +110,9 @@ test('投稿No・投稿者名・本文が読めないときは失敗し、存在
   const html = page(thread(1, '2026/12/24 21:00', { replies: [reply] }));
   for (const [broken, reason] of [
     [html.replace('id="no1"', 'id="x"'), /掲示板内番号/],
-    [html.replace('> 投稿者<', '> <').replace('</i> 投稿者', '</i> '), /投稿者名/],
-    // 返信の本文を、スレッドの本文として読まない。
+    [html.replace('</i> 投稿者', '</i> '), /投稿者名/],
+    // 返信の投稿者名と本文を、スレッドのものとして読まない。
+    [html.replace('class="user-name"', 'class="other"'), /投稿者名/],
     [html.replace('class="mainText"', 'class="other"'), /本文/],
     ['  ', /HTMLが空/],
   ] as const) {
@@ -210,6 +211,15 @@ test('取得日付を指定すると、翌日に返信された投稿も含め�
     assert.ok(fetched.every(html => parseBar440(html, [], range).length));
     assert.ok(requested.length < 40, `${requested.length} pages`);
   }
+});
+
+test('取得日付の投稿が店舗のお知らせだけのページは返さない', async () => {
+  const pages = [
+    page(thread(4, '2026/12/20 12:00'), thread(3, '2026/12/19 20:00')),
+    page(thread(2, '2026/12/19 12:00', { author: '440' }), thread(1, '2026/12/18 12:00')),
+  ];
+  const range = { targetDate: '2026-12-19' };
+  assert.deepEqual(await fetchBar440(bbsUrl, fakeBbs(pages).access, range, 0), [pages[0]]);
 });
 
 test('未来の日付や、最古の投稿より前の日付では、ページを返さない', async () => {

@@ -2,10 +2,10 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate, dayMs } from '../shared/business-date.ts';
+import { dayMs } from '../shared/business-date.ts';
 import { childPageUrl, loadBbsHtml, paragraphsText } from './html-page.ts';
-import { fetchPagesInRange, type PagedBbs, type PageSummary } from './paging.ts';
-import { eligibleAuthor, isInRange, japanTime, parseInternalNo } from './post-fields.ts';
+import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
+import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseInternalNo } from './post-fields.ts';
 
 /**
  * 1ページは7件で、1日に6ページほど増える。ページ送りから最後のページが分からないため、
@@ -44,9 +44,8 @@ export async function fetchBar440(
     summarize: pageInfo,
   };
   const pages = await fetchPagesInRange(bbs, range, pagesPerDay);
-  const { targetDate } = range;
-  // pageInfo は翌日の返信のページも対象日に含めるため、その日の投稿があるページだけを残す。
-  return targetDate ? pages.filter(html => hasPostOf(html, targetDate)) : pages;
+  // pageInfo は翌日の返信のページも対象日に含めるため、その日の来店予告があるページだけを残す。
+  return range.targetDate ? pages.filter(html => parseBar440(html, [], range).length) : pages;
 }
 
 type Element = ReturnType<CheerioAPI>;
@@ -64,15 +63,11 @@ function pageInfo(html: string): PageSummary {
   const latest = threads($)
     .toArray()
     .map(element => latestInfo($, $(element)));
-  const dates = latest.flatMap(({ postedAt }) =>
-    postedAt ? [businessDate(postedAt), businessDate(new Date(postedAt.getTime() - dayMs))] : [],
-  );
-  return {
-    internalNos: latest.map(({ internalNo }) => internalNo),
-    dates: [...new Set(dates)].sort(),
-    // 投稿のないページは掲示板の最後より後とみなす。
-    lastPage: latest.length ? lastPage : -1,
-  };
+  const dayBefore = latest.map(({ internalNo, postedAt }) => ({
+    internalNo,
+    postedAt: postedAt && new Date(postedAt.getTime() - dayMs),
+  }));
+  return summarizePosts([...latest, ...dayBefore], lastPage);
 }
 
 /** スレッドの投稿と返信のうち、番号が最も大きいものを返す。 */
@@ -82,16 +77,9 @@ function latestInfo($: CheerioAPI, thread: Element): PostInfo {
     .toArray()
     .map(element => readInfo($(element), $(element)))
     .reduce(
-      (latest, reply) => (BigInt(reply.internalNo) > BigInt(latest.internalNo) ? reply : latest),
+      (latest, reply) => (isNewerNo(reply.internalNo, latest.internalNo) ? reply : latest),
       readThreadInfo(thread),
     );
-}
-
-function hasPostOf(html: string, targetDate: string): boolean {
-  const $ = loadBbsHtml(html);
-  return threads($)
-    .toArray()
-    .some(element => isInRange(readThreadInfo($(element)), { targetDate }));
 }
 
 const readThreadInfo = (thread: Element) => readInfo(thread.find('.threadTitle').first(), thread);
@@ -113,17 +101,18 @@ function readInfo(numbered: Element, post: Element): PostInfo {
  */
 export function parseBar440(html: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
   const $ = loadBbsHtml(html);
+  // 返信にも同じクラスで投稿者名や本文が入っているため、先に取り除く。
+  $('.res_waku').remove();
   const posts: BbsPost[] = [];
   for (const element of threads($)) {
     const thread = $(element);
-    // 投稿者名・本文は返信にも同じクラスで入っているため、先頭にあるスレッドの投稿だけを読む。
     const authorName = eligibleAuthor(thread.find('.user-name').first().text().trim(), excludedAuthors);
     if (!authorName || authorName === staffName) continue;
 
     const info = readThreadInfo(thread);
     if (!isInRange(info, range)) continue;
 
-    const body = thread.find('.mainText').not('.res_waku .mainText').first();
+    const body = thread.find('.mainText').first();
     if (!body.length) throw new Error('掲示板の本文が取得できません。');
     posts.push({
       ...info,
