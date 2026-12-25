@@ -6,6 +6,7 @@ import { fetchBar440, parseBar440 } from './bar-440.ts';
 import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchEve, parseEve } from './eve.ts';
+import { fetchGently, parseGently } from './gently.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { fetchMadonna, parseMadonna } from './madonna.ts';
@@ -100,6 +101,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchMadonna,
       parse: parseMadonna,
+      join: pages => pages.join('\n'),
+    },
+  ],
+  [
+    'GENTLY',
+    {
+      fetch: fetchGently,
+      parse: parseGently,
       join: pages => pages.join('\n'),
     },
   ],
