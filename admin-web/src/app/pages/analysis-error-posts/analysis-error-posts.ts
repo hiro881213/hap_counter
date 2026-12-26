@@ -93,8 +93,8 @@ export class AnalysisErrorPostsComponent {
   });
   /** 投稿ごとの来店年月日と人数の入力。来店年月日は5:00起点の当日を初期値とし、一覧を取得し直すと初期状態に戻す。 */
   protected readonly editors = computed(() => {
-    const today = currentPostDate();
-    return new Map((this.list.records() ?? []).map(post => [post.id, new VisitEditor([], undefined, today)]));
+    const defaultDate = currentPostDate();
+    return new Map((this.list.records() ?? []).map(post => [post.id, new VisitEditor([], { defaultDate })]));
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionPosts };
   protected readonly emptyMessage = computed(

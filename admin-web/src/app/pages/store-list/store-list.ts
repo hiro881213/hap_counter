@@ -86,9 +86,11 @@ export class StoreListComponent {
 
   // 選んだ地方の地区にある店舗だけを一覧に表示し、件数や選択の対象もその店舗に絞る。
   protected readonly region = signal(loadStoreRegion());
+  // 人数の表示では、人数を取得できたら合計人数順に並べ替える。
   protected readonly regionRecords = computed(() => {
     const records = this.list.records();
-    return records && storesInRegion(records, this.storeLocations(), this.region());
+    const stores = records && storesInRegion(records, this.storeLocations(), this.region());
+    return stores && this.view() === 'VISITS' && this.visits() ? this.sortByVisitTotal(stores) : stores;
   });
   protected readonly regionList: AdminListViewState = { ...this.list, records: this.regionRecords };
 
@@ -164,6 +166,13 @@ export class StoreListComponent {
   protected storeVisits(id: string): VisitGroupCounts | null {
     const visits = this.visits();
     return visits ? (visits.get(id) ?? noVisitors) : null;
+  }
+
+  /** 今日の合計人数の多い順に並べる。同じ人数なら元の順を保ち、人数を数えていないBBS解析が無効な店舗は最後にする。 */
+  private sortByVisitTotal(stores: readonly HappingBar[]): readonly HappingBar[] {
+    const total = (bar: HappingBar) =>
+      bar.bbsAnalysisEnabled ? visitTotal(this.storeVisits(bar.id) ?? noVisitors) : -1;
+    return [...stores].sort((a, b) => total(b) - total(a));
   }
 
   private loadVisits(): void {

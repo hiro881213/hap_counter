@@ -150,7 +150,7 @@ export class StoreBbsDetailComponent {
             items.map(post => ({
               ...post,
               analysisStatus: signal(post.analysisStatus),
-              editor: new VisitEditor(post.visits, visitDate),
+              editor: new VisitEditor(post.visits, { preferredDate: visitDate }),
             })),
           ),
         );

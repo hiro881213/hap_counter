@@ -7,6 +7,13 @@ type Counts = Omit<Visit, 'visitDate'>;
 
 const emptyCounts: Counts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 0 };
 
+interface VisitEditorOptions {
+  /** 登録済みの来店情報が複数あるとき、最初に表示する来店年月日 */
+  readonly preferredDate?: string;
+  /** 来店情報がないときと、入力を取り消したときの来店年月日 */
+  readonly defaultDate?: Date | null;
+}
+
 export class VisitEditor {
   readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
@@ -17,14 +24,11 @@ export class VisitEditor {
     const { maleCount, femaleCount, unknownGenderCount } = this.counts();
     return !!this.date() && maleCount + femaleCount + unknownGenderCount > 0;
   });
+  private readonly defaultDate: Date | null;
   private readonly saved = new Map<string, Visit>();
 
-  /** @param defaultDate 来店情報がないときと、入力を取り消したときの来店年月日。 */
-  constructor(
-    visits: Visit[] = [],
-    preferredDate?: string,
-    private readonly defaultDate: Date | null = null,
-  ) {
+  constructor(visits: Visit[] = [], { preferredDate, defaultDate = null }: VisitEditorOptions = {}) {
+    this.defaultDate = defaultDate;
     this.date = signal(defaultDate);
     for (const visit of visits) this.saved.set(visit.visitDate, visit);
     const initial = visits.find(visit => visit.visitDate === preferredDate) ?? visits[0];
@@ -45,7 +49,7 @@ export class VisitEditor {
     }
   }
 
-  /** 来店年月日と人数を入力前の状態に戻す。 */
+  /** 来店年月日を初期値に、人数を0に戻す。 */
   reset(): void {
     this.date.set(this.defaultDate);
     this.counts.set(emptyCounts);
