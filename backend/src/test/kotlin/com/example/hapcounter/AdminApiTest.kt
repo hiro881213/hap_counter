@@ -152,6 +152,16 @@ class AdminApiTest {
     }
 
     @Test
+    fun `database columns list enum values in definition order and leave other types empty`() {
+        val response = mvc.perform(get("/api/admin/db-tables/single_bbs_info/columns"))
+            .andExpect(status().isOk).andReturn().response
+        val values = JsonPath.parse(response.contentAsString).read<List<Map<String, Any?>>>("$")
+            .associate { it["name"] to it["enumValues"] }
+        assertEquals(listOf("MAN", "WOMAN", "CAPPLE", "OTHER"), values["author_type"])
+        assertEquals(emptyList<String>(), values["author_name"])
+    }
+
+    @Test
     fun `database columns are not found for unknown tables and the migration history`() {
         for (table in listOf("unknown", "flyway_schema_history", "pg_tables")) {
             mvc.perform(get("/api/admin/db-tables/$table/columns")).andExpect(status().isNotFound)

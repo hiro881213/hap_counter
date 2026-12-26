@@ -514,10 +514,14 @@ components:
   schemas:
     DbColumnInfo:
       type: object
-      required: [name, type, nullable]
+      required: [name, type, enumValues, nullable]
       properties:
         name: { type: string }
         type: { type: string }
+        enumValues:
+          type: array
+          description: Values of an enum type in the order they are defined; empty for other types
+          items: { type: string }
         length:
           type: integer
           description: Maximum number of characters or decimal digits; absent for types without a defined length

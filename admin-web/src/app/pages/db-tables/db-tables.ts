@@ -30,6 +30,11 @@ export class DbTablesComponent {
   protected readonly selection = new Subject<string>();
   protected readonly selected = toSignal(this.selection.pipe(switchMap(table => this.loadColumns(table))));
 
+  /** Enum では、型名の後ろに値を並べる。 */
+  protected typeLabel({ type, enumValues }: DbColumnInfo): string {
+    return enumValues.length ? `${type}（${enumValues.join(', ')}）` : type;
+  }
+
   private loadColumns(table: string): Observable<SelectedTable> {
     return this.http.get<readonly DbColumnInfo[]>(`${dbTablesUrl}/${encodeURIComponent(table)}/columns`).pipe(
       catchError(() => of(null)),

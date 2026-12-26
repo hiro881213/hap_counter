@@ -51,15 +51,16 @@ describe('DbTablesComponent', () => {
     TestBed.inject(HttpTestingController).expectOne(`${dbTablesUrl}/location_master/columns`).flush([]);
   });
 
-  it('選んだテーブルの項目名・型・桁数・NULLABLEを表示し、選び直すと入れ替える', async () => {
+  it('選んだテーブルの項目名・型（Enumは値も）・桁数・NULLABLEを表示し、選び直すと入れ替える', async () => {
     const { fixture, page, columnsRequest, rows } = await mountWithTables();
     expect(page.querySelector('table')).toBeNull();
 
     const stores = await columnsRequest('happing_bar_info');
     expect(page.querySelector('[role="status"]')?.textContent).toBe('読み込み中…');
     stores.flush([
-      { name: 'id', type: 'uuid', nullable: false },
-      { name: 'identifier', type: 'character varying', length: 32, nullable: true },
+      { name: 'id', type: 'uuid', enumValues: [], nullable: false },
+      { name: 'identifier', type: 'character varying', length: 32, enumValues: [], nullable: true },
+      { name: 'author_type', type: 'bbs_author_type', enumValues: ['MAN', 'WOMAN'], nullable: false },
     ]);
     fixture.detectChanges();
     expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent)).toEqual([
@@ -71,11 +72,12 @@ describe('DbTablesComponent', () => {
     expect(rows()).toEqual([
       ['id', 'uuid', '—', 'NO'],
       ['identifier', 'character varying', '32', 'YES'],
+      ['author_type', 'bbs_author_type（MAN, WOMAN）', '—', 'NO'],
     ]);
 
     const locations = await columnsRequest('location_master');
     expect(page.querySelector('table')).toBeNull();
-    locations.flush([{ name: 'name', type: 'character varying', length: 64, nullable: false }]);
+    locations.flush([{ name: 'name', type: 'character varying', length: 64, enumValues: [], nullable: false }]);
     fixture.detectChanges();
     expect(rows()).toEqual([['name', 'character varying', '64', 'NO']]);
   });
@@ -86,7 +88,7 @@ describe('DbTablesComponent', () => {
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')?.textContent).toBe('項目を取得できませんでした。');
 
-    (await columnsRequest('location_master')).flush([{ name: 'name', type: 'text', nullable: false }]);
+    (await columnsRequest('location_master')).flush([{ name: 'name', type: 'text', enumValues: [], nullable: false }]);
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')).toBeNull();
     expect(rows()).toEqual([['name', 'text', '—', 'NO']]);

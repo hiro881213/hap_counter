@@ -32,7 +32,7 @@
             @for (column of columns; track column.name) {
               <tr>
                 <td class="list-heading-cell">{{ column.name }}</td>
-                <td data-label="型">{{ column.type }}</td>
+                <td data-label="型">{{ typeLabel(column) }}</td>
                 <td data-label="桁数">{{ column.length ?? '—' }}</td>
                 <td data-label="NULLABLE">{{ column.nullable ? 'YES' : 'NO' }}</td>
               </tr>

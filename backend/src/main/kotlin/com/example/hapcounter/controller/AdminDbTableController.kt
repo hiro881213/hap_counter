@@ -19,6 +19,7 @@ internal class AdminDbTableController(private val service: DbTableService) : Adm
     private fun columnInfo(model: DbColumn): DbColumnInfo = DbColumnInfo()
         .name(model.name)
         .type(model.type)
+        .enumValues(model.enumValues)
         .length(model.length)
         .nullable(model.nullable)
 }
