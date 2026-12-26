@@ -54,6 +54,7 @@ describe('DbTablesComponent', () => {
   it('選んだテーブルの項目名・型（Enumは値も）・桁数・NULLABLEを表示し、選び直すと入れ替える', async () => {
     const { fixture, page, columnsRequest, rows } = await mountWithTables();
     expect(page.querySelector('table')).toBeNull();
+    expect(page.querySelector('.message')?.textContent).toContain('テーブルを選ぶと、項目の一覧を表示します。');
 
     const stores = await columnsRequest('happing_bar_info');
     expect(page.querySelector('[role="status"]')?.textContent).toBe('読み込み中…');
@@ -73,6 +74,18 @@ describe('DbTablesComponent', () => {
       ['id', 'uuid', '—', 'NO'],
       ['identifier', 'character varying', '32', 'YES'],
       ['author_type', 'bbs_author_type（MAN, WOMAN）', '—', 'NO'],
+    ]);
+
+    expect(Array.from(page.querySelectorAll('.overview-tile'), tile => tile.textContent)).toEqual([
+      '項目数3件',
+      '必須2件',
+      'NULL可1件',
+      'Enum1件',
+    ]);
+    expect(Array.from(page.querySelectorAll('tbody .column-icon'), icon => icon.getAttribute('data-kind'))).toEqual([
+      'id',
+      'text',
+      'enum',
     ]);
 
     const locations = await columnsRequest('location_master');
