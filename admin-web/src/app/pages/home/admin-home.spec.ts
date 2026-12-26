@@ -48,6 +48,7 @@ describe('AdminHomeComponent', () => {
       '/stores',
       '/analysis-error-posts',
       '/locations',
+      '/db-tables',
     ]);
     expect(overview('/stores')).toBe('—読み込み中…');
     for (const request of Object.values(requests)) request.flush([]);
@@ -118,6 +119,6 @@ describe('AdminHomeComponent', () => {
     expect(page.querySelector('.visits-message')?.textContent).toBe('来店人数を取得できませんでした。');
     expect(overview('/stores')).toBe('—取得できませんでした');
     expect(overview('/locations')).toBe('1地区登録済みの地区');
-    expect(page.querySelectorAll('nav a')).toHaveLength(4);
+    expect(page.querySelectorAll('nav a')).toHaveLength(5);
   });
 });

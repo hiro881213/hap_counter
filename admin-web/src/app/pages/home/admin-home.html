@@ -59,6 +59,19 @@
         <ng-container [ngTemplateOutlet]="arrow" />
       </section>
     }
+
+    <section class="home-card menu-card">
+      <span class="card-icon">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6a8 3 0 0 1 16 0 8 3 0 0 1-16 0zM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0" />
+        </svg>
+      </span>
+      <div class="menu-text">
+        <h2><a class="card-link" routerLink="/db-tables">DBテーブル管理</a></h2>
+        <p>データベースのテーブルの管理</p>
+      </div>
+      <ng-container [ngTemplateOutlet]="arrow" />
+    </section>
   </nav>
 </main>
 

@@ -32,7 +32,7 @@ h2 {
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
   gap: 0.875rem;
 
   @media (max-width: 60rem) {
