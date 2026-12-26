@@ -339,8 +339,8 @@ export interface components {
             type: string;
             /** @description Values of an enum type in the order they are defined; empty for other types */
             enumValues: string[];
-            /** @description Maximum number of characters or decimal digits; absent for types without a defined length */
-            length?: number;
+            /** @description Maximum number of characters or decimal digits, null for types without a defined length */
+            length?: number | null;
             nullable: boolean;
         };
         BbsAuthorOptions: {

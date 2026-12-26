@@ -41,7 +41,7 @@ describe('AdminHomeComponent', () => {
   }
 
   it('全画面へのリンクを、件数の取得を待たずに表示する', () => {
-    const { page, requests, overview } = mount();
+    const { page, requests, card, overview } = mount();
     expect(page.querySelector('h1')?.textContent).toBe('管理ホーム');
     expect(Array.from(page.querySelectorAll('nav a'), link => link.getAttribute('href'))).toEqual([
       '/store-visitor-summary',
@@ -51,6 +51,9 @@ describe('AdminHomeComponent', () => {
       '/db-tables',
     ]);
     expect(overview('/stores')).toBe('—読み込み中…');
+    expect(card('/stores')?.getAttribute('aria-busy')).toBe('true');
+    expect(card('/db-tables')?.querySelector('.menu-overview')).toBeNull();
+    expect(card('/db-tables')?.getAttribute('aria-busy')).toBe('false');
     for (const request of Object.values(requests)) request.flush([]);
   });
 

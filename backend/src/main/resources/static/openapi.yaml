@@ -524,7 +524,8 @@ components:
           items: { type: string }
         length:
           type: integer
-          description: Maximum number of characters or decimal digits; absent for types without a defined length
+          nullable: true
+          description: Maximum number of characters or decimal digits, null for types without a defined length
         nullable: { type: boolean }
     BbsAuthorOptions:
       type: object

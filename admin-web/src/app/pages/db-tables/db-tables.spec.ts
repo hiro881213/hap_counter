@@ -95,6 +95,16 @@ describe('DbTablesComponent', () => {
     expect(rows()).toEqual([['name', 'character varying', '64', 'NO']]);
   });
 
+  it('取得中に別のテーブルを選び直すと、前のテーブルの取得を取りやめる', async () => {
+    const { fixture, columnsRequest, rows } = await mountWithTables();
+    const stores = await columnsRequest('happing_bar_info');
+    const locations = await columnsRequest('location_master');
+    expect(stores.cancelled).toBe(true);
+    locations.flush([{ name: 'name', type: 'text', enumValues: [], nullable: false }]);
+    fixture.detectChanges();
+    expect(rows()).toEqual([['name', 'text', '—', 'NO']]);
+  });
+
   it('項目の取得に失敗しても、別のテーブルを選び直せる', async () => {
     const { fixture, page, columnsRequest, rows } = await mountWithTables();
     (await columnsRequest('happing_bar_info')).flush(null, { status: 500, statusText: 'Server Error' });

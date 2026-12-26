@@ -55,6 +55,13 @@ export class AdminHomeComponent {
       unit: '地区',
       overview: this.locations(),
     },
+    // 件数を表示しない画面では、unit と overview を省く。
+    {
+      title: 'DBテーブル管理',
+      url: '/db-tables',
+      description: 'データベースのテーブルの管理',
+      icon: 'M4 6a8 3 0 0 1 16 0 8 3 0 0 1-16 0zM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+    },
   ]);
 }
 
