@@ -207,8 +207,11 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
 
     const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
-    expect(await visitDate.getValue()).toBe('');
+    expect(await visitDate.getValue()).toBe('2026/12/21');
 
+    // 人数を入力した投稿は編集中になるため、取り消してから削除設定する。
+    button('新宿の店舗の投稿No.12の編集を取り消す').click();
+    fixture.detectChanges();
     // 削除設定した投稿は入力できない。
     firstCard.querySelector<HTMLButtonElement>('.post-row-action')!.click();
     fixture.detectChanges();
@@ -216,7 +219,30 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(firstCard.querySelector('app-visit-counts')?.hasAttribute('inert')).toBe(true);
   });
 
-  it('shows the editing icon and an undo button once a visit date and any count are entered', async () => {
+  it.each([
+    ['2026-12-22T04:59:59+09:00', '2026-12-21'],
+    ['2026-12-22T05:00:00+09:00', '2026-12-22'],
+  ])('defaults the visit date to the current date switching at 5:00 Japan time (%s)', async (now, today) => {
+    vi.setSystemTime(new Date(now));
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { page, fixture, http, loader, respond } = mount();
+    respond(today, []);
+    // 過去の投稿日付を表示しても、投稿日付ではなく当日を初期値にする。
+    await (await loader.getHarness(MatDatepickerInputHarness)).setValue('2026/12/15');
+    await (await loader.getHarness(MatButtonHarness.with({ text: '表示' }))).click();
+    respond('2026-12-15', [kantoPost]);
+
+    // 来店年月日を選ばなくても、人数を入力すれば初期値の日付で登録できる。
+    page.querySelector<HTMLButtonElement>('button[aria-label="男性を1人増やす"]')!.click();
+    fixture.detectChanges();
+    await (await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }))).click();
+    const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
+    expect(put.request.body).toEqual({ visitDate: today, maleCount: 1, femaleCount: 0, unknownGenderCount: 0 });
+    put.flush(null);
+    respond('2026-12-15', []);
+  });
+
+  it('shows the editing icon and an undo button once any count is entered', async () => {
     localStorage.setItem(storeRegionStorageKey, '関東');
     const { page, fixture, loader, respond } = mount();
     respond('2026-12-21', [kantoPost, unknownRegionPost]);
@@ -234,16 +260,16 @@ describe('AnalysisErrorPostsComponent', () => {
       MatDatepickerInputHarness.with({ selector: '.visit-date input' }),
     );
 
-    // 人数だけ、来店年月日だけでは編集中にしない。
-    click(firstCard, '女性を1人増やす');
+    // 来店年月日を選び直しただけでは編集中にしない。
     await secondDate.setValue('2026/12/20');
     expect(statuses()).toEqual([
       ['NONE', '未設定'],
       ['NONE', '未設定'],
     ]);
 
-    // 来店年月日といずれかの人数がそろうと編集中にする。
-    await firstDate.setValue('2026/12/20');
+    // 来店年月日には初期値があるため、いずれかの人数を入力すると編集中にする。
+    expect(await firstDate.getValue()).toBe('2026/12/21');
+    click(firstCard, '女性を1人増やす');
     click(secondCard, '不明を1人増やす');
     expect(statuses()).toEqual([
       ['EDIT', '編集中'],
@@ -261,10 +287,10 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(statuses()[0]).toEqual(['NONE', '未設定']);
     expect(cardActions()[0]).toBe('新宿の店舗の投稿No.12を削除');
 
-    // 取り消すと来店年月日と人数を入力前に戻し、削除できるようにする。
+    // 取り消すと来店年月日を初期値、人数を0に戻し、削除できるようにする。
     click(secondCard, '地区未設定の店舗の投稿No.3の編集を取り消す');
     expect(statuses()[1]).toEqual(['NONE', '未設定']);
-    expect(await secondDate.getValue()).toBe('');
+    expect(await secondDate.getValue()).toBe('2026/12/21');
     expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
     expect(cardActions()[1]).toBe('地区未設定の店舗の投稿No.3を削除');
   });

@@ -1,5 +1,5 @@
 import { formatDate } from '@angular/common';
-import { computed, signal } from '@angular/core';
+import { computed, signal, type WritableSignal } from '@angular/core';
 import type { BbsPost } from './store-record';
 
 type Visit = BbsPost['visits'][number];
@@ -10,7 +10,7 @@ const emptyCounts: Counts = { maleCount: 0, femaleCount: 0, unknownGenderCount: 
 export class VisitEditor {
   readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
-  readonly date = signal<Date | null>(null);
+  readonly date: WritableSignal<Date | null>;
   readonly counts = signal<Counts>(emptyCounts);
   /** 来店年月日と、男性・女性・不明のいずれかの人数を入力しているか。 */
   readonly filled = computed(() => {
@@ -19,7 +19,13 @@ export class VisitEditor {
   });
   private readonly saved = new Map<string, Visit>();
 
-  constructor(visits: Visit[] = [], preferredDate?: string) {
+  /** @param defaultDate 来店情報がないときと、入力を取り消したときの来店年月日。 */
+  constructor(
+    visits: Visit[] = [],
+    preferredDate?: string,
+    private readonly defaultDate: Date | null = null,
+  ) {
+    this.date = signal(defaultDate);
     for (const visit of visits) this.saved.set(visit.visitDate, visit);
     const initial = visits.find(visit => visit.visitDate === preferredDate) ?? visits[0];
     if (initial) this.select(new Date(initial.visitDate + 'T00:00:00'));
@@ -41,7 +47,7 @@ export class VisitEditor {
 
   /** 来店年月日と人数を入力前の状態に戻す。 */
   reset(): void {
-    this.date.set(null);
+    this.date.set(this.defaultDate);
     this.counts.set(emptyCounts);
     this.state.set('idle');
   }
