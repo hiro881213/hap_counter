@@ -8,11 +8,42 @@
   } @else {
     <mat-form-field class="table-select" appearance="outline" subscriptSizing="dynamic">
       <mat-label>テーブル名</mat-label>
-      <mat-select [disabled]="!tables()">
+      <mat-select [disabled]="!tables()" (selectionChange)="selection.next($event.value)">
         @for (table of tables(); track table) {
           <mat-option [value]="table">{{ table }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
+  }
+
+  @if (selected(); as selected) {
+    @if (selected.columns; as columns) {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="項目一覧">
+        <table [attr.aria-label]="selected.table + 'の項目一覧'">
+          <thead>
+            <tr>
+              <th scope="col">項目名</th>
+              <th scope="col">型</th>
+              <th scope="col" class="length-column">桁数</th>
+              <th scope="col" class="nullable-column">NULLABLE</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (column of columns; track column.name) {
+              <tr>
+                <td class="list-heading-cell">{{ column.name }}</td>
+                <td data-label="型">{{ column.type }}</td>
+                <td data-label="桁数">{{ column.length ?? '—' }}</td>
+                <td data-label="NULLABLE">{{ column.nullable ? 'YES' : 'NO' }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (selected.columns === null) {
+      <p role="alert">項目を取得できませんでした。</p>
+    } @else {
+      <p role="status">読み込み中…</p>
+    }
   }
 </main>

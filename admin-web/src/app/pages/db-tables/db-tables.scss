@@ -1,12 +1,50 @@
+@use '../../shared/admin-list/admin-table';
 @use '../../shared/admin-page';
 
 @include admin-page.layout;
+@include admin-table.cards;
+
+:host {
+  --list-table-width: 60.5rem;
+}
 
 .table-select {
   inline-size: min(100%, 24rem);
+  margin-block-end: 1.25rem;
+}
+
+.table-scroll {
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+}
+
+// 行を押しても何も起きないため、押せる見た目にしない。
+tbody tr {
+  cursor: default;
+}
+
+.length-column {
+  inline-size: 7rem;
+}
+
+.nullable-column {
+  inline-size: 8rem;
+}
+
+[role='alert'],
+[role='status'] {
+  margin: 0;
+  color: var(--color-text-muted);
 }
 
 [role='alert'] {
-  margin: 0;
   color: var(--color-danger);
 }

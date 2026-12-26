@@ -488,8 +488,40 @@ paths:
                 type: array
                 items:
                   type: string
+  /api/admin/db-tables/{tableName}/columns:
+    get:
+      tags: [AdminDbTables]
+      operationId: listDbColumns
+      summary: Lists the column definitions of an application database table
+      parameters:
+        - name: tableName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Column definitions in the order they are defined in the table
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DbColumnInfo'
+        '404':
+          description: Table not found
 components:
   schemas:
+    DbColumnInfo:
+      type: object
+      required: [name, type, nullable]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        length:
+          type: integer
+          description: Maximum number of characters or decimal digits; absent for types without a defined length
+        nullable: { type: boolean }
     BbsAuthorOptions:
       type: object
       required: [selected, candidates]

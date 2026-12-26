@@ -313,10 +313,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/db-tables/{tableName}/columns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the column definitions of an application database table */
+        get: operations["listDbColumns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DbColumnInfo: {
+            name: string;
+            type: string;
+            /** @description Maximum number of characters or decimal digits; absent for types without a defined length */
+            length?: number;
+            nullable: boolean;
+        };
         BbsAuthorOptions: {
             selected: string[];
             candidates: string[];
@@ -1258,6 +1282,35 @@ export interface operations {
                 content: {
                     "application/json": string[];
                 };
+            };
+        };
+    };
+    listDbColumns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Column definitions in the order they are defined in the table */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbColumnInfo"][];
+                };
+            };
+            /** @description Table not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
