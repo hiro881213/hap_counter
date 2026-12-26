@@ -17,6 +17,23 @@ describe('VisitEditor', () => {
     expect(editor.filled()).toBe(false);
   });
 
+  it('starts with the default visit date when there are no visits and returns to it on reset', () => {
+    const defaultDate = new Date('2026-12-21T00:00:00');
+    const editor = new VisitEditor([], { defaultDate });
+    expect(editor.date()).toEqual(defaultDate);
+    expect(editor.filled()).toBe(false);
+
+    editor.select(new Date('2026-12-20T00:00:00'));
+    editor.change('maleCount', 1);
+    editor.reset();
+    expect(editor.date()).toEqual(defaultDate);
+    expect(editor.filled()).toBe(false);
+
+    // 登録済みの来店情報があれば、その来店年月日を優先する。
+    const visit = { visitDate: '2026-12-19', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
+    expect(new VisitEditor([visit], { defaultDate }).value()).toEqual(visit);
+  });
+
   it('resets the visit date, counts and failed state', () => {
     const editor = new VisitEditor([{ visitDate: '2026-12-20', maleCount: 2, femaleCount: 1, unknownGenderCount: 0 }]);
     editor.state.set('failed');

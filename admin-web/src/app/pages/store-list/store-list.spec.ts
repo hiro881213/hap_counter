@@ -661,8 +661,41 @@ describe('StoreListComponent', () => {
 
       // 場所が分からない店舗は、どちらの地方でも表示して合計に含める。
       selectRegion(page, '関東');
-      expect(rows().map(([name]) => name)).toEqual(['関東の店舗', 'A']);
+      expect(rows().map(([name]) => name)).toEqual(['A', '関東の店舗']);
       expect(total()).toBe('44人');
+    });
+
+    it('sorts the stores by the total count only while the counts are shown', async () => {
+      const bars = [
+        { ...stores[2], id: 'disabled', name: '無効' },
+        ...['少', '同数1', '0人', '同数2', '多'].map(name => ({ ...analyzableStore, id: name, name })),
+      ];
+      const { page, select, live, rows } = await openVisits(undefined, { bars });
+      const names = () => rows().map(([name]) => name);
+      const placeOrder = ['少', '同数1', '0人', '同数2', '多', '無効'];
+      // 人数を取得するまでは、一覧と同じ順にする。
+      expect(names()).toEqual(placeOrder);
+
+      const visit = (storeId: string, maleCount: number, femaleCount: number, unknownGenderCount: number) => ({
+        storeId,
+        visitDate: '2026-12-25',
+        maleCount,
+        femaleCount,
+        unknownGenderCount,
+      });
+      // 男女だけでなく不明も含めた合計で比べ、同じ人数なら一覧の順を保つ。無効な店舗は人数があっても最後にする。
+      live().flush([
+        visit('少', 2, 0, 0),
+        visit('同数1', 3, 0, 0),
+        visit('同数2', 0, 1, 2),
+        visit('多', 1, 1, 8),
+        visit('disabled', 50, 0, 0),
+      ]);
+      expect(names()).toEqual(['多', '同数1', '同数2', '少', '0人', '無効']);
+      expect(Array.from(page.querySelectorAll('.store-visit-total'), text)).toEqual(['10', '3', '3', '2', '0', '-']);
+
+      await select('一覧');
+      expect(names()).toEqual(placeOrder);
     });
 
     it('cancels an unfinished request when the counts are opened again', async () => {

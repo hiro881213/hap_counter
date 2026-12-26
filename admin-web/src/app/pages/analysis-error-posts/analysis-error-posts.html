@@ -30,7 +30,7 @@
       @let deleted = deletedIds().has(post.id);
       @let postName = post.storeName + 'の投稿No.' + post.internalNo;
       @let editor = editors().get(post.id)!;
-      <!-- 来店年月日といずれかの人数を入力した投稿を編集中とする。 -->
+      <!-- 来店年月日には初期値があるため、いずれかの人数を入力した投稿を編集中とする。 -->
       @let action = deleted ? 'DELETE' : editor.filled() ? 'EDIT' : 'NONE';
       <li class="post-card" [class.post-deleted]="deleted" [attr.data-action]="action">
         <header class="post-card-header">
