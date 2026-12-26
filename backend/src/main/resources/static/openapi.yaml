@@ -474,6 +474,20 @@ paths:
           description: Location not found
         '409':
           description: Location has child categories or is assigned to a store
+  /api/admin/db-tables:
+    get:
+      tags: [AdminDbTables]
+      operationId: listDbTables
+      summary: Lists the names of the application database tables
+      responses:
+        '200':
+          description: Table names in ascending order, without the migration history table
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
 components:
   schemas:
     BbsAuthorOptions:

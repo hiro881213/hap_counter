@@ -109,7 +109,7 @@ describe('AdminAppComponent', () => {
       '/store-visitor-summary',
       ['/api/admin/happing-bars', '/api/admin/locations', '/api/admin/visit-summaries'],
     ],
-    ['DBテーブル管理', '/db-tables', []],
+    ['DBテーブル管理', '/db-tables', ['/api/admin/db-tables']],
   ])('navigates to %s from the menu and omits it while open', async (title, url, requests) => {
     const fixture = TestBed.createComponent(AdminAppComponent);
     fixture.detectChanges();

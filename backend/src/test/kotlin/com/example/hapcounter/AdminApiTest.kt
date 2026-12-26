@@ -111,6 +111,25 @@ class AdminApiTest {
     }
 
     @Test
+    fun `database table list returns only the application tables of the current schema in name order`() {
+        val response = mvc.perform(get("/api/admin/db-tables")).andExpect(status().isOk).andReturn().response
+        assertEquals(
+            listOf(
+                "bbs_analytics_result",
+                "bbs_author_visit_history",
+                "bbs_excluded_author",
+                "bbs_processed_visit",
+                "bbs_visit_info",
+                "happing_bar_info",
+                "location_master",
+                "single_bbs_info",
+                "store_visitor_summary",
+            ),
+            JsonPath.parse(response.contentAsString).read<List<String>>("$"),
+        )
+    }
+
+    @Test
     fun `requests reuse one connection without leaving transaction settings or failed changes behind`() {
         fun session() = pool.connection.use { connection ->
             connection.createStatement().use { sql ->

@@ -1,3 +1,12 @@
 @use '../../shared/admin-page';
 
 @include admin-page.layout;
+
+.table-select {
+  inline-size: min(100%, 24rem);
+}
+
+[role='alert'] {
+  margin: 0;
+  color: var(--color-danger);
+}
