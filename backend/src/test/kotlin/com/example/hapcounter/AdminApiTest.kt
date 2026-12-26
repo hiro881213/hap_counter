@@ -111,6 +111,58 @@ class AdminApiTest {
     }
 
     @Test
+    fun `database table list returns only the application tables of the current schema in name order`() {
+        val response = mvc.perform(get("/api/admin/db-tables")).andExpect(status().isOk).andReturn().response
+        assertEquals(
+            listOf(
+                "bbs_analytics_result",
+                "bbs_author_visit_history",
+                "bbs_excluded_author",
+                "bbs_processed_visit",
+                "bbs_visit_info",
+                "happing_bar_info",
+                "location_master",
+                "single_bbs_info",
+                "store_visitor_summary",
+            ),
+            JsonPath.parse(response.contentAsString).read<List<String>>("$"),
+        )
+    }
+
+    @Test
+    fun `database columns are listed in definition order with type, length and nullability`() {
+        fun columns(table: String) = databaseColumns(table)
+            .associate { it["name"] to listOf(it["type"], it["length"], it["nullable"]) }
+        val stores = columns("happing_bar_info")
+        assertEquals(listOf("id", "name"), stores.keys.take(2))
+        assertEquals(listOf("uuid", null, false), stores["id"])
+        assertEquals(listOf("character varying", 64, false), stores["name"])
+        assertEquals(listOf("character varying", 32, true), stores["identifier"])
+        assertEquals(listOf("boolean", null, false), stores["bbs_analysis_enabled"])
+        assertEquals(listOf("timestamp with time zone", null, false), stores["created_at"])
+        assertEquals(listOf("numeric", 16, false), columns("single_bbs_info")["bbs_internal_no"])
+        assertEquals(listOf("integer", null, false), columns("store_visitor_summary")["male_count"])
+        val histories = columns("bbs_author_visit_history")
+        assertEquals(listOf("date[]", null, false), histories["visit_dates"])
+        assertEquals(listOf("bbs_author_type", null, false), histories["author_type"])
+    }
+
+    @Test
+    fun `database columns list enum values in definition order and leave other types empty`() {
+        val values = databaseColumns("single_bbs_info").associate { it["name"] to it["enumValues"] }
+        assertEquals(listOf("MAN", "WOMAN", "CAPPLE", "OTHER"), values["author_type"])
+        assertEquals(listOf("ERROR", "AUTO_AI", "MANUAL", "AUTO_RULE"), values["analysis_status"])
+        assertEquals(emptyList<String>(), values["author_name"])
+    }
+
+    @Test
+    fun `database columns are not found for unknown tables and the migration history`() {
+        for (table in listOf("unknown", "flyway_schema_history", "pg_tables")) {
+            mvc.perform(get("/api/admin/db-tables/$table/columns")).andExpect(status().isNotFound)
+        }
+    }
+
+    @Test
     fun `requests reuse one connection without leaving transaction settings or failed changes behind`() {
         fun session() = pool.connection.use { connection ->
             connection.createStatement().use { sql ->
@@ -1551,6 +1603,12 @@ class AdminApiTest {
             .andExpect(status().isCreated)
             .andReturn().response.getContentAsString(Charsets.UTF_8))
     }
+
+    private fun databaseColumns(table: String): List<Map<String, Any?>> = JsonPath.read(
+        mvc.perform(get("/api/admin/db-tables/$table/columns"))
+            .andExpect(status().isOk).andReturn().response.contentAsString,
+        "$",
+    )
 
     private fun listedLocations(): List<Map<String, Any>> = JsonPath.read(
         mvc.perform(get(locations)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),

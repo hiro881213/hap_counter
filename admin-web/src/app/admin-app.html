@@ -48,6 +48,14 @@
           店舗別人数集計
         </a>
       }
+      @if (!dbTablesActive()) {
+        <a mat-menu-item routerLink="/db-tables">
+          <svg class="navigation-icon" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 6a8 3 0 0 1 16 0 8 3 0 0 1-16 0zM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0" />
+          </svg>
+          DBテーブル管理
+        </a>
+      }
     </mat-menu>
   </header>
 }

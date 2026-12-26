@@ -7,7 +7,9 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 
-@RestControllerAdvice(assignableTypes = [AdminHappingBarController::class, AdminLocationController::class])
+@RestControllerAdvice(
+    assignableTypes = [AdminDbTableController::class, AdminHappingBarController::class, AdminLocationController::class],
+)
 internal class AdminExceptionHandler {
     @ExceptionHandler(AdminNotFound::class)
     fun notFound(): ResponseEntity<Void> = ResponseEntity.notFound().build()

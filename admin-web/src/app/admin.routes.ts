@@ -45,4 +45,9 @@ export const adminRoutes: Routes = [
     data: { hideHeader: true, fitViewport: true },
     title: '店舗来店人数詳細 | hap_counter 管理',
   },
+  {
+    path: 'db-tables',
+    loadComponent: () => import('./pages/db-tables/db-tables').then(m => m.DbTablesComponent),
+    title: 'DBテーブル管理 | hap_counter 管理',
+  },
 ];

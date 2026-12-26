@@ -1,0 +1,108 @@
+<main>
+  <header class="page-header">
+    <h1>DBテーブル管理</h1>
+  </header>
+
+  @if (tables() === null) {
+    <div class="message">
+      <ng-container [ngTemplateOutlet]="databaseIcon" />
+      <p role="alert">テーブル名を取得できませんでした。</p>
+    </div>
+  } @else {
+    <section class="table-picker" aria-labelledby="table-select-label">
+      <ng-container [ngTemplateOutlet]="databaseIcon" />
+      <div class="table-field">
+        <span id="table-select-label">テーブル名</span>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-select aria-labelledby="table-select-label" placeholder="テーブルを選択" [disabled]="!tables()"
+            (selectionChange)="selection.next($event.value)">
+            @for (table of tables(); track table) {
+              <mat-option [value]="table">{{ table }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+      @if (tables(); as tables) {
+        <p class="table-count">{{ tables.length }}<small>テーブル</small></p>
+      }
+    </section>
+
+    @if (selected(); as selected) {
+      @if (selected.columns; as columns) {
+        <section class="overview" aria-label="項目の概要">
+          <dl class="overview-tiles">
+            @for (item of columnOverview(columns); track item.label) {
+              <div class="overview-tile" [class.overview-total]="$first">
+                <dt>{{ item.label }}</dt>
+                <dd class="overview-value">{{ item.count }}<small>件</small></dd>
+              </div>
+            }
+          </dl>
+        </section>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="項目一覧">
+          <table [attr.aria-label]="selected.table + 'の項目一覧'">
+            <thead>
+              <tr>
+                <th scope="col">項目名</th>
+                <th scope="col" class="type-column">型</th>
+                <th scope="col" class="length-column">桁数</th>
+                <th scope="col" class="nullable-column">NULLABLE</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (column of columns; track column.name) {
+                @let kind = columnKind(column);
+                <tr>
+                  <td class="list-heading-cell">
+                    <div class="column-heading">
+                      <span class="column-icon" [attr.data-kind]="kind">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                          <path [attr.d]="columnIcons[kind]" />
+                        </svg>
+                      </span>
+                      <span class="column-name">{{ column.name }}</span>
+                    </div>
+                  </td>
+                  <td data-label="型">
+                    <div>
+                      <span class="column-type">{{ column.type }}</span>
+                      @if (column.enumValues.length) {
+                        <span class="enum-values">（{{ column.enumValues.join(', ') }}）</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="column-length" data-label="桁数">{{ column.length ?? '—' }}</td>
+                  <td data-label="NULLABLE">
+                    <span class="nullable" [class.nullable-yes]="column.nullable">{{ column.nullable ? 'YES' : 'NO' }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="message">
+          <ng-container [ngTemplateOutlet]="databaseIcon" />
+          @if (selected.columns === null) {
+            <p role="alert">項目を取得できませんでした。</p>
+          } @else {
+            <p role="status">読み込み中…</p>
+          }
+        </div>
+      }
+    } @else {
+      <div class="message">
+        <ng-container [ngTemplateOutlet]="databaseIcon" />
+        <p>テーブルを選ぶと、項目の一覧を表示します。</p>
+      </div>
+    }
+  }
+</main>
+
+<ng-template #databaseIcon>
+  <span class="database-icon">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 6a8 3 0 0 1 16 0 8 3 0 0 1-16 0zM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0" />
+    </svg>
+  </span>
+</ng-template>

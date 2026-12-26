@@ -474,8 +474,59 @@ paths:
           description: Location not found
         '409':
           description: Location has child categories or is assigned to a store
+  /api/admin/db-tables:
+    get:
+      tags: [AdminDbTables]
+      operationId: listDbTables
+      summary: Lists the names of the application database tables
+      responses:
+        '200':
+          description: Table names in ascending order, without the migration history table
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /api/admin/db-tables/{tableName}/columns:
+    get:
+      tags: [AdminDbTables]
+      operationId: listDbColumns
+      summary: Lists the column definitions of an application database table
+      parameters:
+        - name: tableName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Column definitions in the order they are defined in the table
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DbColumnInfo'
+        '404':
+          description: Table not found
 components:
   schemas:
+    DbColumnInfo:
+      type: object
+      required: [name, type, enumValues, nullable]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        enumValues:
+          type: array
+          description: Values of an enum type in the order they are defined; empty for other types
+          items: { type: string }
+        length:
+          type: integer
+          nullable: true
+          description: Maximum number of characters or decimal digits, null for types without a defined length
+        nullable: { type: boolean }
     BbsAuthorOptions:
       type: object
       required: [selected, candidates]
