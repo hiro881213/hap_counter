@@ -139,6 +139,7 @@ class AdminApiTest {
         assertEquals(listOf("character varying", 64, false), stores["name"])
         assertEquals(listOf("character varying", 32, true), stores["identifier"])
         assertEquals(listOf("boolean", null, false), stores["bbs_analysis_enabled"])
+        assertEquals(listOf("bbs_post_type", null, false), stores["post_type"])
         assertEquals(listOf("timestamp with time zone", null, false), stores["created_at"])
         assertEquals(listOf("numeric", 16, false), columns("single_bbs_info")["bbs_internal_no"])
         assertEquals(listOf("integer", null, false), columns("store_visitor_summary")["male_count"])
@@ -153,6 +154,33 @@ class AdminApiTest {
         assertEquals(listOf("MAN", "WOMAN", "CAPPLE", "OTHER"), values["author_type"])
         assertEquals(listOf("ERROR", "AUTO_AI", "MANUAL", "AUTO_RULE"), values["analysis_status"])
         assertEquals(emptyList<String>(), values["author_name"])
+        val stores = databaseColumns("happing_bar_info").associate { it["name"] to it["enumValues"] }
+        assertEquals(listOf("INDIVIDUAL", "REPLY"), stores["post_type"])
+    }
+
+    @Test
+    fun `adding the post type registers existing and new stores as individual`() {
+        val upgradeSchema = "${schema}_upgrade"
+        val flyway = configureFlyway(dataSource).schemas(upgradeSchema)
+        try {
+            flyway.target("22").load().migrate()
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { sql ->
+                    fun insertStore(name: String) = sql.executeUpdate(
+                        "INSERT INTO $upgradeSchema.happing_bar_info (id, name) VALUES (gen_random_uuid(), '$name')",
+                    )
+                    insertStore("existing")
+                    flyway.target("23").load().migrate()
+                    insertStore("new")
+                    val postTypes = sql.executeQuery("SELECT name, post_type FROM $upgradeSchema.happing_bar_info").use {
+                        buildMap { while (it.next()) put(it.getString(1), it.getString(2)) }
+                    }
+                    assertEquals(mapOf("existing" to "INDIVIDUAL", "new" to "INDIVIDUAL"), postTypes)
+                }
+            }
+        } finally {
+            database.transaction { SchemaUtils.dropSchema(Schema(upgradeSchema), cascade = true) }
+        }
     }
 
     @Test
