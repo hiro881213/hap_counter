@@ -120,6 +120,7 @@ class AdminApiTest {
                 "bbs_excluded_author",
                 "bbs_processed_visit",
                 "bbs_visit_info",
+                "event_thread",
                 "happing_bar_info",
                 "location_master",
                 "single_bbs_info",
@@ -1044,6 +1045,47 @@ class AdminApiTest {
 
                 mvc.perform(delete("$stores/$first")).andExpect(status().isNoContent)
                 sql.executeQuery("SELECT bar_id FROM store_visitor_summary").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(UUID.fromString(second), rows.getObject(1))
+                    assertFalse(rows.next())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `event threads require a store and visit date, track updates and are removed with the store`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String?, date: String?) = sql.executeUpdate(
+                    "INSERT INTO event_thread (bar_id, visit_date) " +
+                        "VALUES (${store?.let { "'$it'" }}, ${date?.let { "'$it'" }})",
+                )
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                insert(first, "2026/12/28")
+                insert(first, "2026/12/28")
+                insert(second, "2026/12/28")
+                expectError("23503") { insert(UUID.randomUUID().toString(), "2026/12/28") }
+                expectError("23502") { insert(null, "2026/12/28") }
+                expectError("23502") { insert(first, null) }
+
+                sql.executeUpdate("UPDATE event_thread SET visit_date = '2026/12/29' WHERE bar_id = '$second'")
+                sql.executeQuery("""
+                    SELECT thread_id, to_char(visit_date, 'YYYY/MM/DD'), updated_at > created_at
+                    FROM event_thread WHERE bar_id = '$second'
+                """.trimIndent()).use { rows ->
+                    assertTrue(rows.next())
+                    assertNotNull(rows.getObject(1))
+                    assertEquals("2026/12/29", rows.getString(2))
+                    assertTrue(rows.getBoolean(3))
+                }
+
+                mvc.perform(delete("$stores/$first")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT bar_id FROM event_thread").use { rows ->
                     assertTrue(rows.next())
                     assertEquals(UUID.fromString(second), rows.getObject(1))
                     assertFalse(rows.next())
