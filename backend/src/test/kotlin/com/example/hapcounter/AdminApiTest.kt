@@ -1016,6 +1016,69 @@ class AdminApiTest {
     }
 
     @Test
+    fun `each visit belongs to either a single post or a reply post and is removed with the reply post`() {
+        val store = createStore("店舗").read<String>("$.id")
+        val reply = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                val single = sql.insertPost(store, 1, "'2026-12-28', 1, 0, 0")
+                sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
+                    VALUES ('$reply', 1, '投稿者', '', '', '$store')
+                """.trimIndent())
+                fun insert(singleId: UUID?, replyId: UUID?, date: String) = sql.executeUpdate(
+                    "INSERT INTO bbs_visit_info (bbs_id, reply_bbs_id, visit_date) " +
+                        "VALUES (${singleId?.let { "'$it'" }}, ${replyId?.let { "'$it'" }}, '$date')",
+                )
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                insert(null, reply, "2026-12-28")
+                insert(null, reply, "2026-12-29")
+                expectError("23505") { insert(null, reply, "2026-12-28") }
+                expectError("23503") { insert(null, UUID.randomUUID(), "2026-12-28") }
+                expectError("23514") { insert(null, null, "2026-12-28") }
+                expectError("23514") { insert(single, reply, "2026-12-30") }
+
+                sql.executeUpdate("DELETE FROM reply_bbs_info WHERE bbs_id = '$reply'")
+                sql.executeQuery("SELECT bbs_id, reply_bbs_id FROM bbs_visit_info").use { rows ->
+                    assertTrue(rows.next())
+                    assertEquals(single, rows.getObject(1))
+                    assertEquals(null, rows.getObject(2))
+                    assertFalse(rows.next())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `linking visits to reply posts keeps the existing visits of single posts`() {
+        val upgradeSchema = "${schema}_upgrade"
+        val flyway = configureFlyway(dataSource).schemas(upgradeSchema)
+        try {
+            flyway.target("25").load().migrate()
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.executeUpdate("SET search_path TO $upgradeSchema")
+                    val store = UUID.randomUUID()
+                    sql.executeUpdate("INSERT INTO happing_bar_info (id, name) VALUES ('$store', '店舗')")
+                    val post = sql.insertPost("$store", 1, "'2026-12-27', 1, 2, 3", "'2026-12-28', 4, 5, 6")
+                    fun visits() = sql.executeQuery("""
+                        SELECT id, bbs_id, visit_date, male_count, female_count, unknown_gender_count
+                        FROM bbs_visit_info ORDER BY visit_date
+                    """.trimIndent()).use { buildList { while (it.next()) add((1..6).map(it::getObject)) } }
+                    val before = visits()
+                    assertEquals(listOf<Any?>(post, post), before.map { it[1] })
+                    flyway.target("26").load().migrate()
+                    assertEquals(before, visits())
+                }
+            }
+        } finally {
+            database.transaction { SchemaUtils.dropSchema(Schema(upgradeSchema), cascade = true) }
+        }
+    }
+
+    @Test
     fun `visitor summary allows one row per store and date with nonnegative counts and is removed with the store`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
