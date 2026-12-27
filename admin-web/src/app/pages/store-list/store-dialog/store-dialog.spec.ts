@@ -44,7 +44,9 @@ describe('StoreDialogComponent', () => {
 
     if (!store) await input.setValue('https://example.org/bbs');
     const save = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const message = () => page.querySelector('.bbs-url-status')?.textContent;
     expect(save.disabled).toBe(!store);
+    expect(message()).toBe(store ? '' : '疎通確認が必要です');
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-label')).toBe('疎通確認中');
@@ -54,6 +56,7 @@ describe('StoreDialogComponent', () => {
     first.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(button.classList.contains('bbs-url-success')).toBe(true);
+    expect(message()).toBe('接続できました');
     if (store) expect(save.disabled).toBe(false);
 
     button.click();
@@ -61,11 +64,13 @@ describe('StoreDialogComponent', () => {
     fixture.detectChanges();
     expect(button.classList.contains('bbs-url-error')).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認失敗');
+    expect(message()).toBe('接続できませんでした');
     expect(save.disabled).toBe(!store);
 
     await input.setValue('https://example.net/bbs');
     expect(save.disabled).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認');
+    expect(message()).toBe('疎通確認が必要です');
     expect(close).not.toHaveBeenCalled();
     http.verify();
   });

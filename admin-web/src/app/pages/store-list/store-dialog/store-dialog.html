@@ -1,109 +1,131 @@
-<h2 mat-dialog-title class="editor-dialog-title">{{ title }}</h2>
+<header class="store-dialog-header">
+  <span class="store-dialog-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"
+      stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 10v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M3 8l2-4h14l2 4a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Zm6 12v-5h6v5" />
+    </svg>
+  </span>
+  <div class="store-dialog-heading">
+    <h2 mat-dialog-title class="store-dialog-title">{{ title }}</h2>
+    <p>{{ subtitle }}</p>
+  </div>
+</header>
 <form class="editor-dialog-form" [formGroup]="form" (ngSubmit)="save()">
   <mat-dialog-content class="editor-dialog-content">
-    <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>店舗名</mat-label>
-      <input matInput required name="name" formControlName="name" />
-      <mat-hint>64文字以内</mat-hint>
-    </mat-form-field>
-    <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>識別子</mat-label>
-      <input matInput name="identifier" [maxLength]="identifierMaxLength"
-        formControlName="identifier" />
-      <mat-hint>任意・半角英数字・_・- を{{ identifierMaxLength }}文字以内</mat-hint>
-    </mat-form-field>
-    <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu"
-      [disabled]="!canSelectLocation">
-      <span class="location-picker-content">
-        <span class="location-picker-label">場所</span>
-        <span class="location-picker-value">{{ selectedPath() ?? '場所を選択' }}</span>
-        <span class="location-picker-arrow" aria-hidden="true"></span>
-      </span>
-    </button>
-    <mat-menu #locationMenu="matMenu" aria-label="地方">
-      <ng-template matMenuContent>
-        @for (region of regions; track region.location.identifierId) {
-          <button mat-menu-item type="button" [matMenuTriggerFor]="prefectureMenu"
-            [disabled]="region.children.length === 0">
-            {{ region.location.name }}
-          </button>
-          <mat-menu #prefectureMenu="matMenu" [aria-label]="region.location.name + 'の都道府県'">
-            <ng-template matMenuContent>
-              @for (prefecture of region.children; track prefecture.location.identifierId) {
-                <button mat-menu-item type="button" [matMenuTriggerFor]="districtMenu"
-                  [disabled]="prefecture.children.length === 0">
-                  {{ prefecture.location.name }}
-                </button>
-                <mat-menu #districtMenu="matMenu" [aria-label]="prefecture.location.name + 'の地区'">
-                  <ng-template matMenuContent>
-                    @for (district of prefecture.children; track district.location.identifierId) {
-                      <button mat-menu-item type="button" role="menuitemradio"
-                        [attr.aria-checked]="selectedDistrictId() === district.location.identifierId"
-                        (click)="selectedDistrictId.set(district.location.identifierId)">
-                        {{ district.location.name }}
-                      </button>
-                    }
-                  </ng-template>
-                </mat-menu>
-              }
-            </ng-template>
-          </mat-menu>
-        }
-      </ng-template>
-    </mat-menu>
-    <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
-      <mat-label>ホームページURL</mat-label>
-      <input matInput name="hpHomeUrl" inputmode="url" [maxLength]="urlMaxLength"
-        formControlName="hpHomeUrl" />
-      <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
-    </mat-form-field>
-    <div class="bbs-url-row">
+    <section class="store-section" aria-labelledby="store-basic-title">
+      <h3 id="store-basic-title">基本情報</h3>
+      <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>店舗名</mat-label>
+        <input matInput required name="name" formControlName="name" />
+        <mat-hint>64文字以内</mat-hint>
+      </mat-form-field>
+      <div class="store-field-pair">
+        <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+          <mat-label>識別子</mat-label>
+          <input matInput name="identifier" [maxLength]="identifierMaxLength"
+            formControlName="identifier" />
+          <mat-hint>任意・半角英数字と _ -</mat-hint>
+        </mat-form-field>
+        <button mat-stroked-button type="button" class="location-picker" [matMenuTriggerFor]="locationMenu"
+          [disabled]="!canSelectLocation">
+          <span class="location-picker-content">
+            <span class="location-picker-label">場所{{ creating ? ' *' : '' }}</span>
+            <span class="location-picker-value">{{ selectedPath() ?? '場所を選択' }}</span>
+            <span class="location-picker-arrow" aria-hidden="true"></span>
+          </span>
+        </button>
+      </div>
+      <mat-menu #locationMenu="matMenu" aria-label="地方">
+        <ng-template matMenuContent>
+          @for (region of regions; track region.location.identifierId) {
+            <button mat-menu-item type="button" [matMenuTriggerFor]="prefectureMenu"
+              [disabled]="region.children.length === 0">
+              {{ region.location.name }}
+            </button>
+            <mat-menu #prefectureMenu="matMenu" [aria-label]="region.location.name + 'の都道府県'">
+              <ng-template matMenuContent>
+                @for (prefecture of region.children; track prefecture.location.identifierId) {
+                  <button mat-menu-item type="button" [matMenuTriggerFor]="districtMenu"
+                    [disabled]="prefecture.children.length === 0">
+                    {{ prefecture.location.name }}
+                  </button>
+                  <mat-menu #districtMenu="matMenu" [aria-label]="prefecture.location.name + 'の地区'">
+                    <ng-template matMenuContent>
+                      @for (district of prefecture.children; track district.location.identifierId) {
+                        <button mat-menu-item type="button" role="menuitemradio"
+                          [attr.aria-checked]="selectedDistrictId() === district.location.identifierId"
+                          (click)="selectedDistrictId.set(district.location.identifierId)">
+                          {{ district.location.name }}
+                        </button>
+                      }
+                    </ng-template>
+                  </mat-menu>
+                }
+              </ng-template>
+            </mat-menu>
+          }
+        </ng-template>
+      </mat-menu>
+      <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
+        <mat-label>ホームページURL</mat-label>
+        <input matInput name="hpHomeUrl" inputmode="url" [maxLength]="urlMaxLength"
+          formControlName="hpHomeUrl" />
+        <mat-hint class="url-length" align="end">{{ form.controls.hpHomeUrl.value.length }} / {{ urlMaxLength }}</mat-hint>
+      </mat-form-field>
+    </section>
+    <section class="store-section" aria-labelledby="store-bbs-title">
+      <h3 id="store-bbs-title">掲示板</h3>
       <mat-form-field class="editor-field" appearance="outline" subscriptSizing="dynamic">
         <mat-label>BBS URL</mat-label>
         <input matInput name="hpBbsUrl" inputmode="url" [maxLength]="urlMaxLength"
           formControlName="hpBbsUrl" />
-        <mat-hint>{{ urlMaxLength }}文字以内</mat-hint>
+        <button mat-icon-button matSuffix type="button" class="bbs-url-check" disabledInteractive
+          [disabled]="!canCheckBbsUrl()"
+          [class.bbs-url-success]="bbsStatus() === 'success'" [class.bbs-url-error]="bbsStatus() === 'error'"
+          [attr.aria-label]="bbsStatusLabel()" [matTooltip]="bbsStatusLabel()" (click)="checkBbsUrl()">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
+            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            @if (bbsStatus() === 'success' || bbsStatus() === 'error') {
+              <circle cx="12" cy="12" r="9" />
+            }
+            @switch (bbsStatus()) {
+              @case ('success') {
+                <path d="m8 12 3 3 5-6" />
+              }
+              @case ('error') {
+                <path d="M12 7v6m0 4h.01" />
+              }
+              @case ('checking') {
+                <circle cx="12" cy="12" r="9" stroke-dasharray="14 6" />
+              }
+              @default {
+                <rect x="9" y="3" width="6" height="5" rx="1" />
+                <rect x="3" y="16" width="6" height="5" rx="1" />
+                <rect x="15" y="16" width="6" height="5" rx="1" />
+                <path d="M12 8v4m-6 4v-4h12v4" />
+              }
+            }
+          </svg>
+        </button>
+        <mat-hint>
+          <span class="bbs-url-status" role="status" [class.bbs-url-success]="bbsStatus() === 'success'"
+            [class.bbs-url-error]="bbsStatus() === 'error'">{{ bbsStatusMessage() }}</span>
+        </mat-hint>
+        <mat-hint class="url-length" align="end">{{ form.controls.hpBbsUrl.value.length }} / {{ urlMaxLength }}</mat-hint>
       </mat-form-field>
-      <button mat-icon-button type="button" class="bbs-url-check" disabledInteractive
-        [disabled]="!canCheckBbsUrl()"
-        [class.bbs-url-success]="bbsStatus() === 'success'" [class.bbs-url-error]="bbsStatus() === 'error'"
-        [attr.aria-label]="bbsStatusLabel()" [matTooltip]="bbsStatusLabel()" (click)="checkBbsUrl()">
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"
-          fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          @if (bbsStatus() === 'success' || bbsStatus() === 'error') {
-            <circle cx="12" cy="12" r="9" />
-          }
-          @switch (bbsStatus()) {
-            @case ('success') {
-              <path d="m8 12 3 3 5-6" />
-            }
-            @case ('error') {
-              <path d="M12 7v6m0 4h.01" />
-            }
-            @case ('checking') {
-              <circle cx="12" cy="12" r="9" stroke-dasharray="14 6" />
-            }
-            @default {
-              <rect x="9" y="3" width="6" height="5" rx="1" />
-              <rect x="3" y="16" width="6" height="5" rx="1" />
-              <rect x="15" y="16" width="6" height="5" rx="1" />
-              <path d="M12 8v4m-6 4v-4h12v4" />
-            }
-          }
-        </svg>
-      </button>
-      <span class="bbs-url-status" role="status">{{ bbsStatus() === 'idle' ? '' : bbsStatusLabel() }}</span>
-    </div>
-    <div class="editor-radio-field">
-      <span id="post-type-label" class="editor-radio-label">投稿タイプ</span>
-      <mat-radio-group class="editor-radio-group" aria-labelledby="post-type-label" formControlName="postType">
-        <mat-radio-button value="INDIVIDUAL">個別投稿型</mat-radio-button>
-        <mat-radio-button value="REPLY">返信投稿型</mat-radio-button>
-      </mat-radio-group>
-    </div>
-    <mat-slide-toggle class="bbs-analysis-toggle" name="bbsAnalysisEnabled" formControlName="bbsAnalysisEnabled">
-      BBS解析
-    </mat-slide-toggle>
+      <div class="editor-radio-field">
+        <span id="post-type-label" class="editor-radio-label">投稿タイプ</span>
+        <mat-radio-group class="editor-radio-group" aria-labelledby="post-type-label" formControlName="postType">
+          <mat-radio-button value="INDIVIDUAL">個別投稿型</mat-radio-button>
+          <mat-radio-button value="REPLY">返信投稿型</mat-radio-button>
+        </mat-radio-group>
+      </div>
+      <div class="bbs-analysis-setting" [class.enabled]="form.controls.bbsAnalysisEnabled.value">
+        <mat-slide-toggle name="bbsAnalysisEnabled" formControlName="bbsAnalysisEnabled"
+          aria-describedby="bbs-analysis-note">BBS解析</mat-slide-toggle>
+        <span id="bbs-analysis-note">有効にすると来店人数を集計します</span>
+      </div>
+    </section>
   </mat-dialog-content>
   <mat-dialog-actions class="editor-dialog-actions" align="end">
     <button mat-button type="button" mat-dialog-close>閉じる</button>

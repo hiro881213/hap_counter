@@ -60,13 +60,14 @@ export class StoreDialogComponent {
       })[this.bbsStatus()],
   );
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  private readonly creating = this.data.store === undefined;
+  protected readonly creating = this.data.store === undefined;
   private readonly initialIdentifier = this.data.store?.identifier ?? '';
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   private readonly initialBbsAnalysisEnabled = this.data.store?.bbsAnalysisEnabled ?? false;
   private readonly initialPostType = this.data.store?.postType ?? 'INDIVIDUAL';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
+  protected readonly subtitle = this.data.store?.name ?? '店舗の情報と掲示板の設定を登録します';
   protected readonly identifierMaxLength = 32;
   protected readonly urlMaxLength = 64;
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -80,6 +81,20 @@ export class StoreDialogComponent {
   private readonly values = formValues(this.form);
   private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl.trim());
   protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
+  /** 変更したBBS URLは、疎通確認に成功するまで保存できない。 */
+  private readonly needsBbsCheck = computed(() => {
+    const url = this.trimmedBbsUrl();
+    return url !== '' && url !== this.initialBbsUrl && this.bbsStatus() !== 'success';
+  });
+  protected readonly bbsStatusMessage = computed(
+    () =>
+      ({
+        idle: this.needsBbsCheck() ? '疎通確認が必要です' : '',
+        checking: '接続を確認しています…',
+        success: '接続できました',
+        error: '接続できませんでした',
+      })[this.bbsStatus()],
+  );
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -96,7 +111,7 @@ export class StoreDialogComponent {
     if (this.form.invalid || (this.creating && !district)) return null;
     const homeUrl = hpHomeUrl.trim();
     const hpBbsUrl = this.trimmedBbsUrl();
-    if (hpBbsUrl && hpBbsUrl !== this.initialBbsUrl && this.bbsStatus() !== 'success') return null;
+    if (this.needsBbsCheck()) return null;
 
     return {
       name: name.trim(),

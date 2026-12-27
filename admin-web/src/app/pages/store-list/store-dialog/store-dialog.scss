@@ -1,5 +1,93 @@
 @use '../../../shared/dialogs/record-editor';
 
+.store-dialog-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.25rem var(--editor-gutter);
+  border-block-end: 1px solid var(--color-line);
+}
+
+.store-dialog-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  border-radius: 1rem;
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
+  color: #fff;
+}
+
+.store-dialog-heading {
+  min-inline-size: 0;
+
+  p {
+    margin: 0;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.store-dialog-title {
+  margin: 0;
+  padding: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-section-title);
+  font-weight: 600;
+  line-height: 1.35;
+
+  &::before {
+    display: none;
+  }
+}
+
+.editor-dialog-content.mat-mdc-dialog-content {
+  padding-block: 1rem;
+  background: var(--color-canvas);
+
+  @media (max-width: 30rem) {
+    padding-inline: 0.75rem;
+  }
+}
+
+.editor-dialog-actions {
+  background: var(--color-surface);
+}
+
+.store-section {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+
+  @media (max-width: 30rem) {
+    padding-inline: 0.875rem;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: var(--font-size-control);
+    font-weight: 600;
+  }
+}
+
+.store-field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
 .location-picker {
   display: block;
   inline-size: 100%;
@@ -41,19 +129,13 @@
   transform: rotate(45deg);
 }
 
-.bbs-url-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-
-  .editor-field {
-    min-inline-size: 0;
-  }
+.url-length {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .bbs-url-check {
-  flex: none;
-  margin-block-start: 0.5rem;
+  margin-inline-end: 0.25rem;
 }
 
 .bbs-url-success {
@@ -64,10 +146,23 @@
   color: var(--color-danger);
 }
 
-.bbs-url-status {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+.bbs-analysis-setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.625rem 1rem 0.625rem 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.875rem;
+
+  &.enabled {
+    border-color: var(--color-accent-line);
+    background: var(--color-accent-soft);
+  }
+
+  span {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+  }
 }
