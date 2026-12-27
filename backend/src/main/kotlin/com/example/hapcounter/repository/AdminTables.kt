@@ -17,6 +17,7 @@ internal object Stores : Table("happing_bar_info") {
     val hpHomeUrl = varchar("hp_home_url", 64).nullable()
     val hpBbsUrl = varchar("hp_bbs_url", 64).nullable()
     val bbsAnalysisEnabled = bool("bbs_analysis_enabled")
+    val postType = registerColumn("post_type", PostgresEnumColumnType("bbs_post_type"))
     val createdAt = timestampWithTimeZone("created_at").databaseGenerated()
     val updatedAt = timestampWithTimeZone("updated_at").databaseGenerated()
     override val primaryKey = PrimaryKey(id)

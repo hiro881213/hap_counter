@@ -94,6 +94,13 @@
       </button>
       <span class="bbs-url-status" role="status">{{ bbsStatus() === 'idle' ? '' : bbsStatusLabel() }}</span>
     </div>
+    <div class="editor-radio-field">
+      <span id="post-type-label" class="editor-radio-label">投稿タイプ</span>
+      <mat-radio-group class="editor-radio-group" aria-labelledby="post-type-label" formControlName="postType">
+        <mat-radio-button value="INDIVIDUAL">個別投稿型</mat-radio-button>
+        <mat-radio-button value="REPLY">返信投稿型</mat-radio-button>
+      </mat-radio-group>
+    </div>
     <mat-slide-toggle class="bbs-analysis-toggle" name="bbsAnalysisEnabled" formControlName="bbsAnalysisEnabled">
       BBS解析
     </mat-slide-toggle>

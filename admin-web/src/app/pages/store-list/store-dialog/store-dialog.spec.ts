@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { district, prefecture, region } from '../../../testing/location-fixtures';
@@ -229,6 +230,32 @@ describe('StoreDialogComponent', () => {
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).toHaveBeenLastCalledWith({ name: '更新店舗', identifier: 'Store_B-02' });
   });
+
+  it('投稿タイプを追加時と更新時に選択し、更新では変更したときだけ送信する', async () => {
+    const adding = mount({ locations: buildStoreLocations([region, prefecture, district]) });
+    const addTypes = await adding.loader.getHarness(MatRadioGroupHarness);
+    const labels = await Promise.all((await addTypes.getRadioButtons()).map(button => button.getLabelText()));
+    expect(labels).toEqual(['個別投稿型', '返信投稿型']);
+    expect(await addTypes.getCheckedValue()).toBe('INDIVIDUAL');
+    await (await adding.loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue('新店舗');
+    await (
+      await adding.loader.getHarness(MatMenuHarness)
+    ).clickItem({ text: '関東' }, { text: '東京都' }, { text: '新宿' });
+    await addTypes.checkRadioButton({ label: '返信投稿型' });
+    adding.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(adding.close).toHaveBeenCalledWith(expect.objectContaining({ name: '新店舗', postType: 'REPLY' }));
+    TestBed.resetTestingModule();
+
+    const editing = mount({ locations: null, store: { name: '既存店舗', postType: 'REPLY' } });
+    const editTypes = await editing.loader.getHarness(MatRadioGroupHarness);
+    expect(await editTypes.getCheckedValue()).toBe('REPLY');
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗' });
+    await editTypes.checkRadioButton({ label: '個別投稿型' });
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗', postType: 'INDIVIDUAL' });
+  });
+
   it('sends the BBS analysis toggle when adding and only when it changes when editing', async () => {
     const adding = mount({ locations: buildStoreLocations([region, prefecture, district]) });
     const addToggle = await adding.loader.getHarness(MatSlideToggleHarness);

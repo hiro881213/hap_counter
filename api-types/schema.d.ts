@@ -423,6 +423,8 @@ export interface components {
              * @default false
              */
             bbsAnalysisEnabled: boolean;
+            /** @description Defaults to INDIVIDUAL when omitted. */
+            postType?: components["schemas"]["BbsPostType"];
         };
         SaveHappingBarRequest: {
             name: string;
@@ -439,6 +441,8 @@ export interface components {
             hpBbsUrl?: string;
             /** @description Whether BBS analysis runs for the store. Omit to keep the current setting. */
             bbsAnalysisEnabled?: boolean;
+            /** @description Omit to keep the current post type. */
+            postType?: components["schemas"]["BbsPostType"];
         };
         BbsVisitInfo: {
             /** Format: date */
@@ -463,6 +467,11 @@ export interface components {
             /** @description Distinct visit dates in descending order */
             visitDates: string[];
         };
+        /**
+         * @description How visits are posted on the store's BBS, as individual posts or as replies.
+         * @enum {string}
+         */
+        BbsPostType: "INDIVIDUAL" | "REPLY";
         /**
          * @default POSTED
          * @enum {string}
@@ -520,6 +529,7 @@ export interface components {
             hpBbsUrl?: string | null;
             /** @description Whether BBS analysis runs for the store. */
             bbsAnalysisEnabled: boolean;
+            postType: components["schemas"]["BbsPostType"];
             /**
              * @description Latest BBS analysis status, included in the store list response.
              * @enum {string}

@@ -839,6 +839,39 @@ class AdminApiTest {
     }
 
     @Test
+    fun `post type defaults to individual, is saved on create and update, and is kept when omitted`() {
+        fun postType(id: String): String = JsonPath.read<List<String>>(
+            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+            "$[?(@.id == '$id')].postType",
+        ).single()
+        fun update(id: String, vararg fields: Pair<String, Any>): String = JsonPath.read(
+            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
+                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+            "$.postType",
+        )
+
+        val individual = createStore("店舗A")
+        assertEquals("INDIVIDUAL", individual.read<String>("$.postType"))
+        val individualId = individual.read<String>("$.id")
+        val reply = JsonPath.parse(
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗B", "postType" to "REPLY"))
+                .andExpect(status().isCreated).andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
+        assertEquals("REPLY", reply.read<String>("$.postType"))
+        assertEquals("REPLY", postType(reply.read("$.id")))
+
+        assertEquals("REPLY", update(individualId, "postType" to "REPLY"))
+        assertEquals("REPLY", update(individualId))
+        assertEquals("REPLY", postType(individualId))
+        assertEquals("INDIVIDUAL", update(individualId, "postType" to "INDIVIDUAL"))
+        assertEquals("INDIVIDUAL", postType(individualId))
+
+        mvc.perform(jsonRequest(put("$stores/$individualId"), "name" to "店舗", "postType" to "UNKNOWN"))
+            .andExpect(status().isBadRequest)
+        assertEquals("INDIVIDUAL", postType(individualId))
+    }
+
+    @Test
     fun `manual visit saves are scoped to the store and overwrite the existing visit even when the date changes`() {
         val store = createStore("店舗A").read<String>("$.id")
         val other = createStore("店舗B").read<String>("$.id")
