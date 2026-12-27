@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatMenuHarness } from '@angular/material/menu/testing';
+import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import { MatSlideToggleHarness } from '@angular/material/slide-toggle/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { district, prefecture, region } from '../../../testing/location-fixtures';
@@ -43,16 +44,20 @@ describe('StoreDialogComponent', () => {
 
     if (!store) await input.setValue('https://example.org/bbs');
     const save = page.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const message = () => page.querySelector('.bbs-url-status')?.textContent;
     expect(save.disabled).toBe(!store);
+    expect(message()).toBe(store ? '' : '疎通確認が必要です');
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-label')).toBe('疎通確認中');
+    expect(message()).toBe('接続を確認しています…');
     const first = http.expectOne('/batch-api/check-bbs-url');
     expect(first.request.method).toBe('POST');
     expect(first.request.body).toEqual({ url: 'https://example.org/bbs' });
     first.flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
     expect(button.classList.contains('bbs-url-success')).toBe(true);
+    expect(message()).toBe('接続できました');
     if (store) expect(save.disabled).toBe(false);
 
     button.click();
@@ -60,11 +65,13 @@ describe('StoreDialogComponent', () => {
     fixture.detectChanges();
     expect(button.classList.contains('bbs-url-error')).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認失敗');
+    expect(message()).toBe('接続できませんでした');
     expect(save.disabled).toBe(!store);
 
     await input.setValue('https://example.net/bbs');
     expect(save.disabled).toBe(true);
     expect(button.getAttribute('aria-label')).toBe('疎通確認');
+    expect(message()).toBe('疎通確認が必要です');
     expect(close).not.toHaveBeenCalled();
     http.verify();
   });
@@ -92,6 +99,24 @@ describe('StoreDialogComponent', () => {
     expect(reopened.form.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe(fullName);
     expect(reopened.form.querySelector<HTMLInputElement>('[name="hpHomeUrl"]')!.value).toBe('https://example.org');
     expect(reopened.form.querySelector('.location-picker-value')?.textContent?.trim()).toBe('関東 / 東京都 / 新宿');
+  });
+
+  it('見出しに追加時は説明を、更新時は店舗名を表示し、場所の必須の印は追加時だけ付ける', () => {
+    const texts = (page: HTMLElement) =>
+      ['h2', '.store-dialog-heading p', '.location-picker-label'].map(selector =>
+        page.querySelector(selector)?.textContent?.trim(),
+      );
+    expect(texts(mount({ locations: null }).page)).toEqual([
+      '店舗追加',
+      '店舗の情報と掲示板の設定を登録します',
+      '場所 *',
+    ]);
+    TestBed.resetTestingModule();
+    expect(texts(mount({ locations: null, store: { name: '既存店舗' } }).page)).toEqual([
+      '店舗更新',
+      '既存店舗',
+      '場所',
+    ]);
   });
 
   it('cancels the pending check when the URL changes', async () => {
@@ -229,6 +254,32 @@ describe('StoreDialogComponent', () => {
     form.dispatchEvent(new Event('submit', { cancelable: true }));
     expect(close).toHaveBeenLastCalledWith({ name: '更新店舗', identifier: 'Store_B-02' });
   });
+
+  it('投稿タイプを追加時と更新時に選択し、更新では変更したときだけ送信する', async () => {
+    const adding = mount({ locations: buildStoreLocations([region, prefecture, district]) });
+    const addTypes = await adding.loader.getHarness(MatRadioGroupHarness);
+    const labels = await Promise.all((await addTypes.getRadioButtons()).map(button => button.getLabelText()));
+    expect(labels).toEqual(['個別投稿型', '返信投稿型']);
+    expect(await addTypes.getCheckedValue()).toBe('INDIVIDUAL');
+    await (await adding.loader.getHarness(MatInputHarness.with({ selector: '[name="name"]' }))).setValue('新店舗');
+    await (
+      await adding.loader.getHarness(MatMenuHarness)
+    ).clickItem({ text: '関東' }, { text: '東京都' }, { text: '新宿' });
+    await addTypes.checkRadioButton({ label: '返信投稿型' });
+    adding.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(adding.close).toHaveBeenCalledWith(expect.objectContaining({ name: '新店舗', postType: 'REPLY' }));
+    TestBed.resetTestingModule();
+
+    const editing = mount({ locations: null, store: { name: '既存店舗', postType: 'REPLY' } });
+    const editTypes = await editing.loader.getHarness(MatRadioGroupHarness);
+    expect(await editTypes.getCheckedValue()).toBe('REPLY');
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗' });
+    await editTypes.checkRadioButton({ label: '個別投稿型' });
+    editing.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(editing.close).toHaveBeenLastCalledWith({ name: '既存店舗', postType: 'INDIVIDUAL' });
+  });
+
   it('sends the BBS analysis toggle when adding and only when it changes when editing', async () => {
     const adding = mount({ locations: buildStoreLocations([region, prefecture, district]) });
     const addToggle = await adding.loader.getHarness(MatSlideToggleHarness);

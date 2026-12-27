@@ -6,6 +6,7 @@ import com.example.hapcounter.api.model.AuthorExclusionRequest
 import com.example.hapcounter.api.model.BbsAuthorOptions
 import com.example.hapcounter.api.model.BbsPostDateType
 import com.example.hapcounter.api.model.BbsPostInfo
+import com.example.hapcounter.api.model.BbsPostType
 import com.example.hapcounter.api.model.BbsVisitInfo
 import com.example.hapcounter.api.model.CreateHappingBarRequest
 import com.example.hapcounter.api.model.HappingBarInfo
@@ -104,7 +105,7 @@ internal class AdminHappingBarController(
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(
             request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
-            request.bbsAnalysisEnabled,
+            request.bbsAnalysisEnabled, request.postType,
         )
         return ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(service.create(fields)))
     }
@@ -112,7 +113,7 @@ internal class AdminHappingBarController(
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(
             request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
-            request.bbsAnalysisEnabled, allowClearingIdentifier = true,
+            request.bbsAnalysisEnabled, request.postType, allowClearingIdentifier = true,
         )
         return ResponseEntity.ok(storeInfo(service.update(id, fields)))
     }
@@ -129,12 +130,14 @@ internal class AdminHappingBarController(
         homeUrl: String?,
         bbsUrl: String?,
         bbsAnalysisEnabled: Boolean?,
+        postType: BbsPostType?,
         allowClearingIdentifier: Boolean = false,
     ): HappingBarFields {
         if (!allowClearingIdentifier && identifier == "") throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         return validator.checked(
             HappingBarFields(
                 name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim(), bbsAnalysisEnabled,
+                postType?.name,
             ),
         )
     }
@@ -165,6 +168,7 @@ internal class AdminHappingBarController(
         .hpHomeUrl(model.hpHomeUrl)
         .hpBbsUrl(model.hpBbsUrl)
         .bbsAnalysisEnabled(model.bbsAnalysisEnabled)
+        .postType(BbsPostType.valueOf(model.postType))
         .createdAt(model.createdAt)
         .updatedAt(model.updatedAt)
         .bbsAnalyticsStatus(model.bbsAnalyticsStatus?.let { HappingBarInfo.BbsAnalyticsStatusEnum.valueOf(it.name) })

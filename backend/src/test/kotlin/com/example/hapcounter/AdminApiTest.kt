@@ -139,6 +139,7 @@ class AdminApiTest {
         assertEquals(listOf("character varying", 64, false), stores["name"])
         assertEquals(listOf("character varying", 32, true), stores["identifier"])
         assertEquals(listOf("boolean", null, false), stores["bbs_analysis_enabled"])
+        assertEquals(listOf("bbs_post_type", null, false), stores["post_type"])
         assertEquals(listOf("timestamp with time zone", null, false), stores["created_at"])
         assertEquals(listOf("numeric", 16, false), columns("single_bbs_info")["bbs_internal_no"])
         assertEquals(listOf("integer", null, false), columns("store_visitor_summary")["male_count"])
@@ -153,6 +154,33 @@ class AdminApiTest {
         assertEquals(listOf("MAN", "WOMAN", "CAPPLE", "OTHER"), values["author_type"])
         assertEquals(listOf("ERROR", "AUTO_AI", "MANUAL", "AUTO_RULE"), values["analysis_status"])
         assertEquals(emptyList<String>(), values["author_name"])
+        val stores = databaseColumns("happing_bar_info").associate { it["name"] to it["enumValues"] }
+        assertEquals(listOf("INDIVIDUAL", "REPLY"), stores["post_type"])
+    }
+
+    @Test
+    fun `adding the post type registers existing and new stores as individual`() {
+        val upgradeSchema = "${schema}_upgrade"
+        val flyway = configureFlyway(dataSource).schemas(upgradeSchema)
+        try {
+            flyway.target("22").load().migrate()
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { sql ->
+                    fun insertStore(name: String) = sql.executeUpdate(
+                        "INSERT INTO $upgradeSchema.happing_bar_info (id, name) VALUES (gen_random_uuid(), '$name')",
+                    )
+                    insertStore("existing")
+                    flyway.target("23").load().migrate()
+                    insertStore("new")
+                    val postTypes = sql.executeQuery("SELECT name, post_type FROM $upgradeSchema.happing_bar_info").use {
+                        buildMap { while (it.next()) put(it.getString(1), it.getString(2)) }
+                    }
+                    assertEquals(mapOf("existing" to "INDIVIDUAL", "new" to "INDIVIDUAL"), postTypes)
+                }
+            }
+        } finally {
+            database.transaction { SchemaUtils.dropSchema(Schema(upgradeSchema), cascade = true) }
+        }
     }
 
     @Test
@@ -775,14 +803,9 @@ class AdminApiTest {
 
     @Test
     fun `BBS analysis flag defaults to disabled, is saved on create and update, and is kept when omitted`() {
-        fun enabledInList(id: String): Boolean = JsonPath.read<List<Boolean>>(
-            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-            "$[?(@.id == '$id')].bbsAnalysisEnabled",
-        ).single()
-        fun update(id: String, vararg fields: Pair<String, Any>) = JsonPath.parse(
-            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
-                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-        ).read<Boolean>("$.bbsAnalysisEnabled")
+        fun enabledInList(id: String): Boolean = listedStoreField(id, "bbsAnalysisEnabled")
+        fun update(id: String, vararg fields: Pair<String, Any>): Boolean =
+            updateStore(id, *fields).read("$.bbsAnalysisEnabled")
 
         val disabled = createStore("店舗A")
         assertEquals(false, disabled.read<Boolean>("$.bbsAnalysisEnabled"))
@@ -808,6 +831,33 @@ class AdminApiTest {
                 assertEquals("23502", failure.sqlState)
             }
         }
+    }
+
+    @Test
+    fun `post type defaults to individual, is saved on create and update, and is kept when omitted`() {
+        fun postType(id: String): String = listedStoreField(id, "postType")
+        fun update(id: String, vararg fields: Pair<String, Any>): String = updateStore(id, *fields).read("$.postType")
+
+        val individual = createStore("店舗A")
+        assertEquals("INDIVIDUAL", individual.read<String>("$.postType"))
+        val individualId = individual.read<String>("$.id")
+        val reply = JsonPath.parse(
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗B", "postType" to "REPLY"))
+                .andExpect(status().isCreated).andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
+        assertEquals("REPLY", reply.read<String>("$.postType"))
+        assertEquals("REPLY", postType(reply.read("$.id")))
+
+        assertEquals("REPLY", update(individualId, "postType" to "REPLY"))
+        assertEquals("REPLY", update(individualId))
+        assertEquals("REPLY", postType(individualId))
+        assertEquals("INDIVIDUAL", update(individualId, "postType" to "INDIVIDUAL"))
+        assertEquals("INDIVIDUAL", postType(individualId))
+
+        for (request in listOf(post(stores), put("$stores/$individualId"))) {
+            mvc.perform(jsonRequest(request, "name" to "店舗", "postType" to "UNKNOWN")).andExpect(status().isBadRequest)
+        }
+        assertEquals("INDIVIDUAL", postType(individualId))
     }
 
     @Test
@@ -1603,6 +1653,16 @@ class AdminApiTest {
             .andExpect(status().isCreated)
             .andReturn().response.getContentAsString(Charsets.UTF_8))
     }
+
+    private fun updateStore(id: String, vararg fields: Pair<String, Any>): DocumentContext = JsonPath.parse(
+        mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
+            .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+    )
+
+    private fun <T> listedStoreField(id: String, field: String): T = JsonPath.read<List<T>>(
+        mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        "$[?(@.id == '$id')].$field",
+    ).single()
 
     private fun databaseColumns(table: String): List<Map<String, Any?>> = JsonPath.read(
         mvc.perform(get("/api/admin/db-tables/$table/columns"))

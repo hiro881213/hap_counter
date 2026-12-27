@@ -93,6 +93,7 @@ internal class HappingBarRepository {
             it[Stores.hpHomeUrl] = fields.hpHomeUrl?.ifEmpty { null }
             it[Stores.hpBbsUrl] = fields.hpBbsUrl?.ifEmpty { null }
             it[Stores.bbsAnalysisEnabled] = fields.bbsAnalysisEnabled ?: false
+            it[Stores.postType] = fields.postType ?: "INDIVIDUAL"
         }.single().let(::storeInfo)
 
     fun update(id: UUID, fields: HappingBarFields): HappingBar? =
@@ -103,6 +104,7 @@ internal class HappingBarRepository {
             fields.hpHomeUrl?.let { value -> it[Stores.hpHomeUrl] = value.ifEmpty { null } }
             fields.hpBbsUrl?.let { value -> it[Stores.hpBbsUrl] = value.ifEmpty { null } }
             fields.bbsAnalysisEnabled?.let { value -> it[Stores.bbsAnalysisEnabled] = value }
+            fields.postType?.let { value -> it[Stores.postType] = value }
         }.singleOrNull()?.let(::storeInfo)
 
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
@@ -424,6 +426,7 @@ internal class HappingBarRepository {
         hpHomeUrl = row[Stores.hpHomeUrl],
         hpBbsUrl = row[Stores.hpBbsUrl],
         bbsAnalysisEnabled = row[Stores.bbsAnalysisEnabled],
+        postType = row[Stores.postType],
         createdAt = row[Stores.createdAt],
         updatedAt = row[Stores.updatedAt],
     )

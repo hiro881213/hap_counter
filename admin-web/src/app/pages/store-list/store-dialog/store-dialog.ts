@@ -7,6 +7,7 @@ import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/materia
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatMenuModule } from '@angular/material/menu';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import type { Subscription } from 'rxjs';
@@ -18,7 +19,7 @@ export type StoreDetails = Pick<
   components['schemas']['HappingBarInfo'],
   'name' | 'identifier' | 'locationId' | 'hpHomeUrl' | 'hpBbsUrl'
 > &
-  Partial<Pick<components['schemas']['HappingBarInfo'], 'bbsAnalysisEnabled'>>;
+  Partial<Pick<components['schemas']['HappingBarInfo'], 'bbsAnalysisEnabled' | 'postType'>>;
 
 export interface StoreDialogData {
   readonly locations: StoreLocations | null;
@@ -26,6 +27,11 @@ export interface StoreDialogData {
 }
 
 export type StoreDialogResult = components['schemas']['SaveHappingBarRequest'];
+
+/** 変更していない項目は undefined にして送信せず、サーバーの値を維持する。 */
+function ifChanged<T>(value: T, initial: T): T | undefined {
+  return value === initial ? undefined : value;
+}
 
 @Component({
   selector: 'app-store-dialog',
@@ -36,6 +42,7 @@ export type StoreDialogResult = components['schemas']['SaveHappingBarRequest'];
     MatFormFieldModule,
     MatInputModule,
     MatMenuModule,
+    MatRadioModule,
     MatSlideToggleModule,
     MatTooltipModule,
   ],
@@ -58,12 +65,14 @@ export class StoreDialogComponent {
       })[this.bbsStatus()],
   );
   private readonly data = inject<StoreDialogData>(MAT_DIALOG_DATA);
-  private readonly creating = this.data.store === undefined;
+  protected readonly creating = this.data.store === undefined;
   private readonly initialIdentifier = this.data.store?.identifier ?? '';
   private readonly initialHomeUrl = this.data.store?.hpHomeUrl ?? '';
   private readonly initialBbsUrl = this.data.store?.hpBbsUrl ?? '';
   private readonly initialBbsAnalysisEnabled = this.data.store?.bbsAnalysisEnabled ?? false;
+  private readonly initialPostType = this.data.store?.postType ?? 'INDIVIDUAL';
   protected readonly title = this.creating ? '店舗追加' : '店舗更新';
+  protected readonly subtitle = this.data.store?.name ?? '店舗の情報と掲示板の設定を登録します';
   protected readonly identifierMaxLength = 32;
   protected readonly urlMaxLength = 64;
   protected readonly form = inject(NonNullableFormBuilder).group({
@@ -71,11 +80,26 @@ export class StoreDialogComponent {
     identifier: [this.initialIdentifier, Validators.pattern(/^[A-Za-z0-9_-]{1,32}$/)],
     hpHomeUrl: [this.initialHomeUrl, Validators.maxLength(this.urlMaxLength)],
     hpBbsUrl: [this.initialBbsUrl, Validators.maxLength(this.urlMaxLength)],
+    postType: [this.initialPostType],
     bbsAnalysisEnabled: [this.initialBbsAnalysisEnabled],
   });
   private readonly values = formValues(this.form);
   private readonly trimmedBbsUrl = computed(() => this.values().hpBbsUrl.trim());
   protected readonly canCheckBbsUrl = computed(() => this.trimmedBbsUrl() !== '' && this.bbsStatus() !== 'checking');
+  /** 変更したBBS URLは、疎通確認に成功するまで保存できない。 */
+  private readonly needsBbsCheck = computed(() => {
+    const url = this.trimmedBbsUrl();
+    return url !== '' && url !== this.initialBbsUrl && this.bbsStatus() !== 'success';
+  });
+  protected readonly bbsStatusMessage = computed(
+    () =>
+      ({
+        idle: this.needsBbsCheck() ? '疎通確認が必要です' : '',
+        checking: '接続を確認しています…',
+        success: '接続できました',
+        error: '接続できませんでした',
+      })[this.bbsStatus()],
+  );
   private readonly locations = this.data.locations;
   protected readonly regions = this.locations?.regions ?? [];
   protected readonly canSelectLocation = (this.locations?.districtPaths.size ?? 0) > 0;
@@ -87,20 +111,20 @@ export class StoreDialogComponent {
   });
   protected readonly selectedPath = computed(() => this.selectedDistrict()?.path.join(' / '));
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
-    const { name, identifier, hpHomeUrl, bbsAnalysisEnabled } = this.values();
+    const { name, identifier, hpHomeUrl, postType, bbsAnalysisEnabled } = this.values();
     const district = this.selectedDistrict();
-    if (this.form.invalid || (this.creating && !district)) return null;
+    if (this.form.invalid || this.needsBbsCheck() || (this.creating && !district)) return null;
     const homeUrl = hpHomeUrl.trim();
     const hpBbsUrl = this.trimmedBbsUrl();
-    if (hpBbsUrl && hpBbsUrl !== this.initialBbsUrl && this.bbsStatus() !== 'success') return null;
 
     return {
       name: name.trim(),
       ...(identifier !== this.initialIdentifier ? { identifier } : {}),
       locationId: district?.id,
-      hpHomeUrl: homeUrl === this.initialHomeUrl ? undefined : homeUrl,
-      hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
-      bbsAnalysisEnabled: bbsAnalysisEnabled === this.initialBbsAnalysisEnabled ? undefined : bbsAnalysisEnabled,
+      hpHomeUrl: ifChanged(homeUrl, this.initialHomeUrl),
+      hpBbsUrl: ifChanged(hpBbsUrl, this.initialBbsUrl),
+      postType: ifChanged(postType, this.initialPostType),
+      bbsAnalysisEnabled: ifChanged(bbsAnalysisEnabled, this.initialBbsAnalysisEnabled),
     };
   });
 

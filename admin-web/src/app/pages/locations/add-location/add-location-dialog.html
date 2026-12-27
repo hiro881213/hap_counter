@@ -2,10 +2,10 @@
 <form class="editor-dialog-form" [formGroup]="form" (ngSubmit)="saveLocation()">
   <mat-dialog-content class="editor-dialog-content">
     @if (!data.location) {
-      <div class="location-type-field">
-        <span id="location-type-label" class="location-type-label">場所区分</span>
+      <div class="editor-radio-field">
+        <span id="location-type-label" class="editor-radio-label">場所区分</span>
         <mat-radio-group
-          class="location-types"
+          class="editor-radio-group"
           aria-labelledby="location-type-label"
           [value]="locationType()"
           (change)="locationType.set($event.value)"

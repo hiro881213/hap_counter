@@ -663,6 +663,10 @@ components:
           type: boolean
           default: false
           description: Whether BBS analysis runs for the store.
+        postType:
+          description: Defaults to INDIVIDUAL when omitted.
+          allOf:
+            - $ref: '#/components/schemas/BbsPostType'
     SaveHappingBarRequest:
       type: object
       required: [name]
@@ -690,6 +694,10 @@ components:
         bbsAnalysisEnabled:
           type: boolean
           description: Whether BBS analysis runs for the store. Omit to keep the current setting.
+        postType:
+          description: Omit to keep the current post type.
+          allOf:
+            - $ref: '#/components/schemas/BbsPostType'
     BbsVisitInfo:
       type: object
       required: [visitDate, maleCount, femaleCount, unknownGenderCount]
@@ -719,6 +727,10 @@ components:
           type: array
           description: Distinct visit dates in descending order
           items: { type: string, format: date }
+    BbsPostType:
+      type: string
+      enum: [INDIVIDUAL, REPLY]
+      description: How visits are posted on the store's BBS, as individual posts or as replies.
     BbsPostDateType:
       type: string
       enum: [POSTED, VISITED]
@@ -795,7 +807,7 @@ components:
           format: date-time
     HappingBarInfo:
       type: object
-      required: [id, name, bbsAnalysisEnabled, createdAt, updatedAt]
+      required: [id, name, bbsAnalysisEnabled, postType, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -818,6 +830,8 @@ components:
         bbsAnalysisEnabled:
           type: boolean
           description: Whether BBS analysis runs for the store.
+        postType:
+          $ref: '#/components/schemas/BbsPostType'
         bbsAnalyticsStatus:
           type: string
           enum: [SUCCESS, ERROR, PENDING]
