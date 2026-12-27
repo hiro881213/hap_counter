@@ -842,7 +842,7 @@ describe('StoreListComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('sends edited store fields and passes reloaded URLs back to the edit dialog', () => {
+  it('sends edited store fields and passes reloaded values back to the edit dialog', () => {
     const { page, fixture, http, toasts } = mount();
     const store = {
       id: 'store-a',
@@ -850,6 +850,7 @@ describe('StoreListComponent', () => {
       locationId: null,
       hpHomeUrl: 'https://example.com',
       hpBbsUrl: 'https://example.com/bbs',
+      postType: 'INDIVIDUAL',
       createdAt: fixtureTimestamp,
       updatedAt: fixtureTimestamp,
     };
@@ -863,6 +864,7 @@ describe('StoreListComponent', () => {
       locationId: district.identifierId,
       hpHomeUrl: 'https://example.org',
       hpBbsUrl: '',
+      postType: 'REPLY',
     };
     const open = vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(body),

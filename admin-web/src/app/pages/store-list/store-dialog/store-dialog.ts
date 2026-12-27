@@ -28,6 +28,11 @@ export interface StoreDialogData {
 
 export type StoreDialogResult = components['schemas']['SaveHappingBarRequest'];
 
+/** 変更していない項目は undefined にして送信せず、サーバーの値を維持する。 */
+function ifChanged<T>(value: T, initial: T): T | undefined {
+  return value === initial ? undefined : value;
+}
+
 @Component({
   selector: 'app-store-dialog',
   imports: [
@@ -108,19 +113,18 @@ export class StoreDialogComponent {
   protected readonly saveRequest = computed<StoreDialogResult | null>(() => {
     const { name, identifier, hpHomeUrl, postType, bbsAnalysisEnabled } = this.values();
     const district = this.selectedDistrict();
-    if (this.form.invalid || (this.creating && !district)) return null;
+    if (this.form.invalid || this.needsBbsCheck() || (this.creating && !district)) return null;
     const homeUrl = hpHomeUrl.trim();
     const hpBbsUrl = this.trimmedBbsUrl();
-    if (this.needsBbsCheck()) return null;
 
     return {
       name: name.trim(),
       ...(identifier !== this.initialIdentifier ? { identifier } : {}),
       locationId: district?.id,
-      hpHomeUrl: homeUrl === this.initialHomeUrl ? undefined : homeUrl,
-      hpBbsUrl: hpBbsUrl === this.initialBbsUrl ? undefined : hpBbsUrl,
-      postType: postType === this.initialPostType ? undefined : postType,
-      bbsAnalysisEnabled: bbsAnalysisEnabled === this.initialBbsAnalysisEnabled ? undefined : bbsAnalysisEnabled,
+      hpHomeUrl: ifChanged(homeUrl, this.initialHomeUrl),
+      hpBbsUrl: ifChanged(hpBbsUrl, this.initialBbsUrl),
+      postType: ifChanged(postType, this.initialPostType),
+      bbsAnalysisEnabled: ifChanged(bbsAnalysisEnabled, this.initialBbsAnalysisEnabled),
     };
   });
 

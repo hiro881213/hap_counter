@@ -50,6 +50,7 @@ describe('StoreDialogComponent', () => {
     button.click();
     fixture.detectChanges();
     expect(button.getAttribute('aria-label')).toBe('疎通確認中');
+    expect(message()).toBe('接続を確認しています…');
     const first = http.expectOne('/batch-api/check-bbs-url');
     expect(first.request.method).toBe('POST');
     expect(first.request.body).toEqual({ url: 'https://example.org/bbs' });
@@ -98,6 +99,24 @@ describe('StoreDialogComponent', () => {
     expect(reopened.form.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe(fullName);
     expect(reopened.form.querySelector<HTMLInputElement>('[name="hpHomeUrl"]')!.value).toBe('https://example.org');
     expect(reopened.form.querySelector('.location-picker-value')?.textContent?.trim()).toBe('関東 / 東京都 / 新宿');
+  });
+
+  it('見出しに追加時は説明を、更新時は店舗名を表示し、場所の必須の印は追加時だけ付ける', () => {
+    const texts = (page: HTMLElement) =>
+      ['h2', '.store-dialog-heading p', '.location-picker-label'].map(selector =>
+        page.querySelector(selector)?.textContent?.trim(),
+      );
+    expect(texts(mount({ locations: null }).page)).toEqual([
+      '店舗追加',
+      '店舗の情報と掲示板の設定を登録します',
+      '場所 *',
+    ]);
+    TestBed.resetTestingModule();
+    expect(texts(mount({ locations: null, store: { name: '既存店舗' } }).page)).toEqual([
+      '店舗更新',
+      '既存店舗',
+      '場所',
+    ]);
   });
 
   it('cancels the pending check when the URL changes', async () => {

@@ -803,14 +803,9 @@ class AdminApiTest {
 
     @Test
     fun `BBS analysis flag defaults to disabled, is saved on create and update, and is kept when omitted`() {
-        fun enabledInList(id: String): Boolean = JsonPath.read<List<Boolean>>(
-            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-            "$[?(@.id == '$id')].bbsAnalysisEnabled",
-        ).single()
-        fun update(id: String, vararg fields: Pair<String, Any>) = JsonPath.parse(
-            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
-                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-        ).read<Boolean>("$.bbsAnalysisEnabled")
+        fun enabledInList(id: String): Boolean = listedStoreField(id, "bbsAnalysisEnabled")
+        fun update(id: String, vararg fields: Pair<String, Any>): Boolean =
+            updateStore(id, *fields).read("$.bbsAnalysisEnabled")
 
         val disabled = createStore("店舗A")
         assertEquals(false, disabled.read<Boolean>("$.bbsAnalysisEnabled"))
@@ -840,15 +835,8 @@ class AdminApiTest {
 
     @Test
     fun `post type defaults to individual, is saved on create and update, and is kept when omitted`() {
-        fun postType(id: String): String = JsonPath.read<List<String>>(
-            mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-            "$[?(@.id == '$id')].postType",
-        ).single()
-        fun update(id: String, vararg fields: Pair<String, Any>): String = JsonPath.read(
-            mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
-                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
-            "$.postType",
-        )
+        fun postType(id: String): String = listedStoreField(id, "postType")
+        fun update(id: String, vararg fields: Pair<String, Any>): String = updateStore(id, *fields).read("$.postType")
 
         val individual = createStore("店舗A")
         assertEquals("INDIVIDUAL", individual.read<String>("$.postType"))
@@ -866,8 +854,9 @@ class AdminApiTest {
         assertEquals("INDIVIDUAL", update(individualId, "postType" to "INDIVIDUAL"))
         assertEquals("INDIVIDUAL", postType(individualId))
 
-        mvc.perform(jsonRequest(put("$stores/$individualId"), "name" to "店舗", "postType" to "UNKNOWN"))
-            .andExpect(status().isBadRequest)
+        for (request in listOf(post(stores), put("$stores/$individualId"))) {
+            mvc.perform(jsonRequest(request, "name" to "店舗", "postType" to "UNKNOWN")).andExpect(status().isBadRequest)
+        }
         assertEquals("INDIVIDUAL", postType(individualId))
     }
 
@@ -1664,6 +1653,16 @@ class AdminApiTest {
             .andExpect(status().isCreated)
             .andReturn().response.getContentAsString(Charsets.UTF_8))
     }
+
+    private fun updateStore(id: String, vararg fields: Pair<String, Any>): DocumentContext = JsonPath.parse(
+        mvc.perform(jsonRequest(put("$stores/$id"), "name" to "店舗", *fields))
+            .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+    )
+
+    private fun <T> listedStoreField(id: String, field: String): T = JsonPath.read<List<T>>(
+        mvc.perform(get(stores)).andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        "$[?(@.id == '$id')].$field",
+    ).single()
 
     private fun databaseColumns(table: String): List<Map<String, Any?>> = JsonPath.read(
         mvc.perform(get("/api/admin/db-tables/$table/columns"))

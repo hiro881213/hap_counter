@@ -33,17 +33,11 @@
   }
 }
 
-.store-dialog-title {
-  margin: 0;
+// 余白と区切り線は、アイコンと説明文を含む見出し全体に付ける。
+.editor-dialog-title {
   padding: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-section-title);
-  font-weight: 600;
-  line-height: 1.35;
-
-  &::before {
-    display: none;
-  }
+  border: 0;
+  background: none;
 }
 
 .editor-dialog-content.mat-mdc-dialog-content {
