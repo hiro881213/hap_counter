@@ -123,6 +123,7 @@ class AdminApiTest {
                 "event_thread",
                 "happing_bar_info",
                 "location_master",
+                "reply_bbs_info",
                 "single_bbs_info",
                 "store_visitor_summary",
             ),
@@ -1090,6 +1091,50 @@ class AdminApiTest {
                     assertEquals(UUID.fromString(second), rows.getObject(1))
                     assertFalse(rows.next())
                 }
+            }
+        }
+    }
+
+    @Test
+    fun `reply posts have the single post columns and an optional parent thread that is cleared when the thread is deleted`() {
+        val replyColumns = databaseColumns("reply_bbs_info")
+        assertEquals(databaseColumns("single_bbs_info"), replyColumns.dropLast(1))
+        assertEquals(
+            listOf("parent_thread_id", "uuid", true),
+            listOf("name", "type", "nullable").map(replyColumns.last()::get),
+        )
+
+        val store = createStore("店舗").read<String>("$.id")
+        val thread = UUID.randomUUID()
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(number: Int, parent: UUID?, bar: String = store) = sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, parent_thread_id)
+                    VALUES (gen_random_uuid(), $number, '投稿者', '', '', '$bar', ${parent?.let { "'$it'" }})
+                """.trimIndent())
+                fun expectError(state: String, action: () -> Unit) {
+                    assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
+                }
+                fun parents() = sql.executeQuery(
+                    "SELECT parent_thread_id FROM reply_bbs_info ORDER BY bbs_internal_no",
+                ).use { buildList { while (it.next()) add(it.getObject(1)) } }
+
+                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date) VALUES ('$thread', '$store', '2026/12/28')")
+                insert(1, null)
+                insert(2, thread)
+                insert(3, thread)
+                expectError("23503") { insert(4, UUID.randomUUID()) }
+                expectError("23503") { insert(4, null, UUID.randomUUID().toString()) }
+                expectError("23505") { insert(1, null) }
+                expectError("23514") { insert(-1, null) }
+                assertEquals(listOf(null, thread, thread), parents())
+
+                // 投稿がある店舗は、個別投稿型と同じく削除できない。
+                expectError("23503") { sql.executeUpdate("DELETE FROM happing_bar_info WHERE id = '$store'") }
+                assertEquals(listOf(null, thread, thread), parents())
+
+                sql.executeUpdate("DELETE FROM event_thread WHERE thread_id = '$thread'")
+                assertEquals(listOf<Any?>(null, null, null), parents())
             }
         }
     }
