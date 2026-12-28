@@ -338,6 +338,13 @@ class AdminApiTest {
                 insert(id, 10, "2026-12-04 05:00+09", "ERROR")
                 insert(id, 11, "2026-12-05 05:00+09", "AUTO_RULE", "2026-12-05")
                 insert(other, 12, "2026-12-04 12:00+09", "AUTO_RULE", "2026-12-05")
+                sql.executeUpdate("""
+                    WITH thread AS (
+                        INSERT INTO event_thread (bar_id, visit_date, bbs_internal_no) VALUES ('$id', '2026-12-06', 1)
+                        RETURNING thread_id
+                    )
+                    UPDATE reply_bbs_info SET parent_thread_id = thread_id FROM thread WHERE bbs_internal_no IN (10, 11)
+                """.trimIndent())
             }
         }
         fun search(date: String, type: String) = JsonPath.parse(
@@ -352,7 +359,12 @@ class AdminApiTest {
         assertEquals(listOf("2026-12-05"), posted.read<List<String>>("$[0].visits[*].visitDate"))
         assertEquals(listOf(1), posted.read<List<Int>>("$[0].visits[*].femaleCount"))
         assertEquals(emptyList<Any>(), posted.read<List<Any>>("$[1].visits"))
-        assertEquals(listOf("11", "9"), search("2026-12-05", "VISITED").read<List<String>>("$[*].internalNo"))
+        val visited = search("2026-12-05", "VISITED")
+        assertEquals(listOf("11", "9"), visited.read<List<String>>("$[*].internalNo"))
+        // イベントへの返信だけ、来店情報の有無にかかわらずイベントの来店日を返す。
+        fun eventDates(posts: DocumentContext) = posts.read<List<Map<String, Any?>>>("$").map { it["eventDate"] }
+        assertEquals(listOf(null, "2026-12-06"), eventDates(posted))
+        assertEquals(listOf("2026-12-06", null), eventDates(visited))
         assertEquals(listOf("11"), search("2026-12-05", "POSTED").read<List<String>>("$[*].internalNo"))
         assertEquals(emptyList<Any>(), search("2026-12-04", "VISITED").read<List<Any>>("$"))
     }

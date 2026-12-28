@@ -466,6 +466,32 @@ describe('AdminAppComponent', () => {
     ]);
   });
 
+  it('来店情報がないイベントへの返信は、イベントの来店日を来店年月日の初期値にする', async () => {
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush([
+      { ...posts[0], visits: [], eventDate: '2026-12-24' },
+      { ...posts[0], id: 'saved', visits: [visit], eventDate: '2026-12-24' },
+      { ...posts[0], id: 'normal', visits: [], eventDate: null },
+    ]);
+    fixture.detectChanges();
+    // 保存済みの来店日はイベントの来店日より優先し、イベントへの返信でない投稿は未入力のままにする。
+    const dates = Array.from(page.querySelectorAll<HTMLInputElement>('.visit-date input'), input => input.value);
+    expect(dates).toEqual(['2026/12/24', '2026/12/1', '']);
+    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
+    expect(Array.from(saveButtons, button => button.disabled)).toEqual([false, false, true]);
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    saveButtons[0].click();
+    const request = http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
+    const saved = { visitDate: '2026-12-24', maleCount: 0, femaleCount: 1, unknownGenderCount: 0 };
+    expect(request.request.body).toEqual(saved);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush(saved);
+  });
+
   it('保存済みの来店日を変更しても人数を保持して上書きする', async () => {
     const { fixture, page, http, url, show, posts } = await openPostList();
     const visit = { visitDate: '2026-12-01', maleCount: 2, femaleCount: 3, unknownGenderCount: 1 };

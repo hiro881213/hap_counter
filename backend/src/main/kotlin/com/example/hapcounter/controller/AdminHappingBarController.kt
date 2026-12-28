@@ -42,7 +42,7 @@ internal class AdminHappingBarController(
                 .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
                 .analysisStatus(it.analysisStatus?.let(BbsPostInfo.AnalysisStatusEnum::valueOf))
-                .visits(it.visits.map(::visitInfo))
+                .visits(it.visits.map(::visitInfo)).eventDate(it.eventDate)
         })
 
     override fun listAnalysisErrorPosts(date: LocalDate): ResponseEntity<List<AnalysisErrorPostInfo>> =

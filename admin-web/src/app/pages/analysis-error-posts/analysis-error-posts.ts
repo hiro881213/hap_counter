@@ -20,7 +20,7 @@ import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { VisitCountsComponent } from '../store-list/visit-counts';
-import { VisitEditor } from '../store-list/visit-editor';
+import { toDate, VisitEditor } from '../store-list/visit-editor';
 import { bbsPostUrl, type BbsVisit } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
@@ -96,7 +96,7 @@ export class AnalysisErrorPostsComponent {
     const today = currentPostDate();
     return new Map(
       (this.list.records() ?? []).map(post => {
-        const defaultDate = post.eventDate ? new Date(`${post.eventDate}T00:00:00`) : today;
+        const defaultDate = post.eventDate ? toDate(post.eventDate) : today;
         return [post.id, new VisitEditor([], { defaultDate })];
       }),
     );

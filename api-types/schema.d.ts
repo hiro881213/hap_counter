@@ -497,6 +497,11 @@ export interface components {
              * @enum {string|null}
              */
             analysisStatus?: "ERROR" | "AUTO_AI" | "MANUAL" | "AUTO_RULE" | null;
+            /**
+             * Format: date
+             * @description Visit date of the event the post replies to, null if it is not a reply to an event
+             */
+            eventDate?: string | null;
         };
         AnalysisErrorPostInfo: {
             /** Format: uuid */

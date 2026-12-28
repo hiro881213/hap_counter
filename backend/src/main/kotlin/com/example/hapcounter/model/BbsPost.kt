@@ -15,6 +15,8 @@ internal data class BbsPost(
     val postedAt: OffsetDateTime?,
     val analysisStatus: String?,
     val visits: List<BbsVisit>,
+    /** 返信したイベントの来店日。イベントへの返信でなければ null になる。 */
+    val eventDate: LocalDate?,
 )
 
 internal data class BbsVisit(

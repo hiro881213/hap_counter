@@ -40,7 +40,7 @@ import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analys
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { PostAvatarComponent } from './post-avatar';
-import { VisitEditor } from './visit-editor';
+import { toDate, VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
@@ -150,7 +150,11 @@ export class StoreBbsDetailComponent {
             items.map(post => ({
               ...post,
               analysisStatus: signal(post.analysisStatus),
-              editor: new VisitEditor(post.visits, { preferredDate: visitDate }),
+              // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
+              editor: new VisitEditor(post.visits, {
+                preferredDate: visitDate,
+                defaultDate: post.eventDate ? toDate(post.eventDate) : null,
+              }),
             })),
           ),
         );

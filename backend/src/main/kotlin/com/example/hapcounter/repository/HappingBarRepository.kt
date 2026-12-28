@@ -12,8 +12,6 @@ import com.example.hapcounter.model.businessDayStart
 import java.time.LocalDate
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
-import org.jetbrains.exposed.v1.core.Column
-import org.jetbrains.exposed.v1.core.ColumnSet
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -127,42 +125,32 @@ internal class HappingBarRepository {
                 .thenByDescending { it.internalNo.toBigDecimal() },
         )
 
-    fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> {
-        val replies = ReplyPosts.join(EventThreads, JoinType.LEFT, ReplyPosts.parentThreadId, EventThreads.threadId)
-        return (analysisErrorPosts(BbsPosts, BbsPosts, date) +
-            analysisErrorPosts(ReplyPosts, replies, date, EventThreads.visitDate)).sortedWith(
+    fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> =
+        postTables.flatMap { table ->
+            table.withEvent().join(Stores, JoinType.INNER, table.storeId, Stores.id)
+                .select(table.columns + listOf(Stores.name, Stores.locationId) + listOfNotNull(table.eventDate))
+                .where { (table.analysisStatus eq "ERROR") and postedOn(table, date) }
+                .map {
+                    AnalysisErrorPost(
+                        id = it[table.postId],
+                        storeId = it[table.storeId],
+                        storeName = it[Stores.name],
+                        storeLocationId = it[Stores.locationId],
+                        internalNo = it[table.internalNo].toPlainString(),
+                        authorName = it[table.author],
+                        authorType = it[table.authorType],
+                        title = it[table.title],
+                        content = it[table.content],
+                        createdAt = it[table.createdAt],
+                        postedAt = it[table.postedAt],
+                        eventDate = table.eventDate?.let(it::getOrNull),
+                    )
+                }
+        }.sortedWith(
             compareByDescending<AnalysisErrorPost> { (it.postedAt ?: it.createdAt).toInstant() }
                 .thenBy { it.storeName }
                 .thenByDescending { it.internalNo.toBigDecimal() },
         )
-    }
-
-    /** eventDate は、投稿が返信したイベントの来店日の列。イベントがない投稿の表では省略する。 */
-    private fun analysisErrorPosts(
-        table: PostTable,
-        source: ColumnSet,
-        date: LocalDate,
-        eventDate: Column<LocalDate>? = null,
-    ): List<AnalysisErrorPost> =
-        source.join(Stores, JoinType.INNER, table.storeId, Stores.id)
-            .select(table.columns + listOf(Stores.name, Stores.locationId) + listOfNotNull(eventDate))
-            .where { (table.analysisStatus eq "ERROR") and postedOn(table, date) }
-            .map {
-                AnalysisErrorPost(
-                    id = it[table.postId],
-                    storeId = it[table.storeId],
-                    storeName = it[Stores.name],
-                    storeLocationId = it[Stores.locationId],
-                    internalNo = it[table.internalNo].toPlainString(),
-                    authorName = it[table.author],
-                    authorType = it[table.authorType],
-                    title = it[table.title],
-                    content = it[table.content],
-                    createdAt = it[table.createdAt],
-                    postedAt = it[table.postedAt],
-                    eventDate = eventDate?.let(it::getOrNull),
-                )
-            }
 
     fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> =
         posts(id) { table ->
@@ -357,8 +345,8 @@ internal class HappingBarRepository {
     /** 個別投稿型と返信投稿型の両方から、条件に合う店舗の投稿を返す。並び順は呼び出し側で決める。 */
     private fun posts(id: UUID, condition: (PostTable) -> Op<Boolean>): List<BbsPost> =
         postTables.flatMap { table ->
-            table.join(BbsVisits, JoinType.LEFT, table.postId, table.visitPostId)
-                .select(table.columns + BbsVisits.columns)
+            table.withEvent().join(BbsVisits, JoinType.LEFT, table.postId, table.visitPostId)
+                .select(table.columns + BbsVisits.columns + listOfNotNull(table.eventDate))
                 .where { (table.storeId eq id) and condition(table) }
                 .orderBy(BbsVisits.visitDate to SortOrder.DESC)
                 .groupBy { it[table.postId] }
@@ -376,6 +364,7 @@ internal class HappingBarRepository {
                         analysisStatus = post[table.analysisStatus],
                         // 来店情報がない投稿は、結合した列がすべて null の1行になる。
                         visits = rows.filter { it.getOrNull(table.visitPostId) != null }.map(::visit),
+                        eventDate = table.eventDate?.let(post::getOrNull),
                     )
                 }
         }
