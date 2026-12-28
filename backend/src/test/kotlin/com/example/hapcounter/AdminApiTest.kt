@@ -313,6 +313,51 @@ class AdminApiTest {
     }
 
     @Test
+    fun `reply posts are listed by posted date and by visit date`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, number: Int, postedAt: String, status: String?, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, posted_at, analysis_status)
+                        VALUES ('$post', '$store', $number, '投稿者', 'WOMAN', 'Re: イベント', '行きます', '$postedAt',
+                            ${status?.let { "'$it'" }})
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, male_count, female_count)
+                            VALUES ('$post', '$it', 0, 1)
+                        """.trimIndent())
+                    }
+                }
+                // イベントの前日に投稿した返信は、来店日が投稿日付と異なる。
+                insert(id, 9, "2026-12-05 04:59:59+09", "AUTO_RULE", "2026-12-05")
+                insert(id, 10, "2026-12-04 05:00+09", "ERROR")
+                insert(id, 11, "2026-12-05 05:00+09", "AUTO_RULE", "2026-12-05")
+                insert(other, 12, "2026-12-04 12:00+09", "AUTO_RULE", "2026-12-05")
+            }
+        }
+        fun search(date: String, type: String) = JsonPath.parse(
+            mvc.perform(get("$stores/$id/posts?date=$date&dateType=$type"))
+                .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream(),
+        )
+        val posted = search("2026-12-04", "POSTED")
+        assertEquals(listOf("9", "10"), posted.read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("AUTO_RULE", "ERROR"), posted.read<List<String>>("$[*].analysisStatus"))
+        assertEquals("WOMAN", posted.read<String>("$[0].authorType"))
+        assertEquals("Re: イベント", posted.read<String>("$[0].title"))
+        assertEquals(listOf("2026-12-05"), posted.read<List<String>>("$[0].visits[*].visitDate"))
+        assertEquals(listOf(1), posted.read<List<Int>>("$[0].visits[*].femaleCount"))
+        assertEquals(emptyList<Any>(), posted.read<List<Any>>("$[1].visits"))
+        assertEquals(listOf("11", "9"), search("2026-12-05", "VISITED").read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("11"), search("2026-12-05", "POSTED").read<List<String>>("$[*].internalNo"))
+        assertEquals(emptyList<Any>(), search("2026-12-04", "VISITED").read<List<Any>>("$"))
+    }
+
+    @Test
     fun `visit summary totals saved counts for the store and visit date`() {
         val id = createStore("店舗").read<String>("$.id")
         val other = createStore("別店舗").read<String>("$.id")

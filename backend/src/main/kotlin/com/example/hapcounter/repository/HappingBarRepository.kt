@@ -12,7 +12,6 @@ import com.example.hapcounter.model.businessDayStart
 import java.time.LocalDate
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
-import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -24,7 +23,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.or
@@ -112,25 +110,24 @@ internal class HappingBarRepository {
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
     /** 投稿日時が不明な投稿は、取得した日時で並べ替えと絞り込みをする。 */
-    private val postTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
+    private fun postTime(table: PostTable) = Coalesce(table.postedAt, table.createdAt)
 
-    private fun postedOn(date: LocalDate): Op<Boolean> {
+    private fun postedOn(table: PostTable, date: LocalDate): Op<Boolean> {
         val start = businessDayStart(date)
-        return (postTime greaterEq start) and (postTime less start.plusDays(1))
+        return (postTime(table) greaterEq start) and (postTime(table) less start.plusDays(1))
     }
 
-    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
-        id,
-        postedOn(date),
-        postTime to SortOrder.DESC,
-        BbsPosts.internalNo to SortOrder.DESC,
-    )
+    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> =
+        posts(id) { postedOn(it, date) }.sortedWith(
+            compareByDescending<BbsPost> { (it.postedAt ?: it.createdAt).toInstant() }
+                .thenByDescending { it.internalNo.toBigDecimal() },
+        )
 
     fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> =
         BbsPosts.join(Stores, JoinType.INNER, BbsPosts.storeId, Stores.id)
             .select(BbsPosts.columns + listOf(Stores.name, Stores.locationId))
-            .where { (BbsPosts.analysisStatus eq "ERROR") and postedOn(date) }
-            .orderBy(postTime to SortOrder.DESC, Stores.name to SortOrder.ASC, BbsPosts.internalNo to SortOrder.DESC)
+            .where { (BbsPosts.analysisStatus eq "ERROR") and postedOn(BbsPosts, date) }
+            .orderBy(postTime(BbsPosts) to SortOrder.DESC, Stores.name to SortOrder.ASC, BbsPosts.internalNo to SortOrder.DESC)
             .map {
                 AnalysisErrorPost(
                     id = it[BbsPosts.postId],
@@ -147,11 +144,13 @@ internal class HappingBarRepository {
                 )
             }
 
-    fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
-        id,
-        BbsPosts.postId inSubQuery BbsVisits.select(BbsVisits.postId).where { BbsVisits.visitDate eq date },
-        BbsPosts.internalNo to SortOrder.DESC,
-    )
+    fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> =
+        posts(id) { table ->
+            exists(
+                BbsVisits.select(BbsVisits.visitDate)
+                    .where { (table.visitPostId eq table.postId) and (BbsVisits.visitDate eq date) },
+            )
+        }.sortedByDescending { it.internalNo.toBigDecimal() }
 
     /** 保存中の投稿の来店情報と、来店履歴に登録して削除した投稿の来店情報を合わせたもの。 */
     private class AllVisits {
@@ -332,32 +331,31 @@ internal class HappingBarRepository {
             .sortedByDescending { it.visitDates.firstOrNull() ?: LocalDate.MIN }
     }
 
-    private fun posts(
-        id: UUID,
-        condition: Op<Boolean>,
-        vararg order: Pair<Expression<*>, SortOrder>,
-    ): List<BbsPost> =
-        BbsPosts.join(BbsVisits, JoinType.LEFT, BbsPosts.postId, BbsVisits.postId)
-            .select(BbsPosts.columns + BbsVisits.columns)
-            .where { (BbsPosts.storeId eq id) and condition }
-            .orderBy(*order, BbsVisits.visitDate to SortOrder.DESC)
-            .groupBy { it[BbsPosts.postId] }
-            .map { (postId, rows) ->
-                val post = rows.first()
-                BbsPost(
-                    id = postId,
-                    internalNo = post[BbsPosts.internalNo].toPlainString(),
-                    authorName = post[BbsPosts.author],
-                    authorType = post[BbsPosts.authorType],
-                    title = post[BbsPosts.title],
-                    content = post[BbsPosts.content],
-                    createdAt = post[BbsPosts.createdAt],
-                    postedAt = post[BbsPosts.postedAt],
-                    analysisStatus = post[BbsPosts.analysisStatus],
-                    // 来店情報がない投稿は、結合した列がすべて null の1行になる。
-                    visits = rows.filter { it.getOrNull(BbsVisits.postId) != null }.map(::visit),
-                )
-            }
+    /** 個別投稿型と返信投稿型の両方から、条件に合う店舗の投稿を返す。並び順は呼び出し側で決める。 */
+    private fun posts(id: UUID, condition: (PostTable) -> Op<Boolean>): List<BbsPost> =
+        listOf(BbsPosts, ReplyPosts).flatMap { table ->
+            table.join(BbsVisits, JoinType.LEFT, table.postId, table.visitPostId)
+                .select(table.columns + BbsVisits.columns)
+                .where { (table.storeId eq id) and condition(table) }
+                .orderBy(BbsVisits.visitDate to SortOrder.DESC)
+                .groupBy { it[table.postId] }
+                .map { (postId, rows) ->
+                    val post = rows.first()
+                    BbsPost(
+                        id = postId,
+                        internalNo = post[table.internalNo].toPlainString(),
+                        authorName = post[table.author],
+                        authorType = post[table.authorType],
+                        title = post[table.title],
+                        content = post[table.content],
+                        createdAt = post[table.createdAt],
+                        postedAt = post[table.postedAt],
+                        analysisStatus = post[table.analysisStatus],
+                        // 来店情報がない投稿は、結合した列がすべて null の1行になる。
+                        visits = rows.filter { it.getOrNull(table.visitPostId) != null }.map(::visit),
+                    )
+                }
+        }
 
     private fun visit(row: ResultRow) = BbsVisit(
         row[BbsVisits.visitDate],
