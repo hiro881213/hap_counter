@@ -4,10 +4,10 @@ import com.example.hapcounter.model.Location
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.LocationRepository
 import com.example.hapcounter.repository.isUniqueViolation
-import java.sql.SQLException
-import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Service
+import java.sql.SQLException
+import java.util.UUID
 
 @Service
 @ConditionalOnProperty(name = ["DATABASE_URL"])
@@ -15,7 +15,7 @@ internal class LocationService(
     private val database: AdminDatabase,
     private val locations: LocationRepository,
 ) {
-    fun list(): List<Location> = database.transaction { locations.list() }
+    fun list(): List<Location> = database.read { locations.list() }
 
     fun create(
         parentMajorCategoryId: UUID?,

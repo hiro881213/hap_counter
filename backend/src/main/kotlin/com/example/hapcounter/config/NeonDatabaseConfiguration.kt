@@ -3,9 +3,6 @@ package com.example.hapcounter.config
 import com.example.hapcounter.repository.AdminDatabase
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import java.net.URI
-import java.time.Duration
-import javax.sql.DataSource
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.intLiteral
@@ -17,6 +14,9 @@ import org.springframework.boot.ApplicationRunner
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import java.net.URI
+import java.time.Duration
+import javax.sql.DataSource
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = ["DATABASE_URL"])
@@ -40,8 +40,9 @@ class NeonDatabaseConfiguration {
         }
         val credentials = uri.userInfo?.split(':', limit = 2)
         val database = uri.path?.removePrefix("/")
-        require(uri.scheme in setOf("postgresql", "postgres") && uri.host != null &&
-            credentials?.size == 2 && credentials.all { it.isNotEmpty() } && !database.isNullOrBlank()
+        require(
+            uri.scheme in setOf("postgresql", "postgres") && uri.host != null &&
+                credentials?.size == 2 && credentials.all { it.isNotEmpty() } && !database.isNullOrBlank(),
         ) { "The database URL must include a PostgreSQL host, database, username, and password" }
 
         return PGSimpleDataSource().apply {

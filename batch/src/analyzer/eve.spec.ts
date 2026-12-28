@@ -85,6 +85,17 @@ test('掲示板の営業日の切り替えが5:00より遅い場合はエラー�
   assert.deepEqual((await requestedDates({}, response([], '2026-12-20', '05:00'))).dateKeys, ['today']);
 });
 
+test('掲示板の営業日の切り替え時刻が読めない場合は、既定の時刻とみなして取得する', async () => {
+  for (const settings of [undefined, null, {}, { businessResetTime: 400 }]) {
+    const latest = JSON.stringify({ ...JSON.parse(response([])), settings });
+    assert.deepEqual((await requestedDates({ targetDate: '2026-12-18' }, latest)).dateKeys, [
+      'today',
+      '2026-12-18',
+      '2026-12-19',
+    ]);
+  }
+});
+
 test('投稿日時のミリ秒を投稿Noとし、タイトルは空、本文の改行は保持する', () => {
   assert.deepEqual(parseEve(response([post('たっぴー', '男性', '2026-12-20T10:51:16.000Z')]), []), [
     {
@@ -198,10 +209,12 @@ test('形式や必須項目が不正ならエラーにする', () => {
   for (const [json, error] of [
     ['{"error":"failed"}', /形式が不正/],
     ['{"posts":[]}', /形式が不正/],
+    [response([null]), /形式が不正です。（posts\.0）/],
     [response([post(' ')]), /投稿者名/],
     [response([post('山田', '男性', '不明')]), /番号が不正/],
     [response([{ ...post('山田'), comment: undefined }]), /本文/],
     [response([{ ...post('山田'), id: undefined }]), /投稿ID/],
+    [response([{ ...post('山田'), id: '' }]), /投稿ID/],
   ] as const) {
     assert.throws(() => parseEve(json, []), error);
   }

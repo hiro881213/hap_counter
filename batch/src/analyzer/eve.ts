@@ -1,6 +1,8 @@
+import * as v from 'valibot';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
+import { parseShape } from '../shared/parse-shape.ts';
 import { isInRange, parseInternalNo, parseVisitPost, parseVisitTime } from './post-fields.ts';
 
 // 掲示板のHTMLには投稿が含まれないため、ページ内のスクリプトと同じ API（getPosts）から、掲示板の営業日ごとの全投稿を取得する。
@@ -24,7 +26,7 @@ export async function fetchEve(url: URL, access: AccessBbs, { targetDate, latest
   const latest = await access(evePostsUrl(url, latestDateKey));
   const { currentBusinessDate: today, settings } = readResponse(latest);
   const resetTime = settings?.businessResetTime;
-  if (typeof resetTime === 'string' && resetTime > latestResetTime) {
+  if (resetTime && resetTime > latestResetTime) {
     throw new Error(`掲示板の営業日の切り替え時刻（${resetTime}）に対応していません。`);
   }
 
@@ -50,19 +52,17 @@ export async function fetchEve(url: URL, access: AccessBbs, { targetDate, latest
 
 const nextDate = (date: string) => new Date(Date.parse(date) + dayMs).toISOString().slice(0, 10);
 
-interface EveResponse {
-  currentBusinessDate: string;
-  settings?: Record<string, unknown>;
-  posts: Record<string, unknown>[];
-}
+const responseSchema = v.object({
+  currentBusinessDate: v.string(),
+  // 切り替え時刻が読めない場合は、既定の時刻とみなして解析を続ける。
+  settings: v.fallback(v.nullable(v.object({ businessResetTime: v.string() })), null),
+  posts: v.array(v.record(v.string(), v.unknown())),
+});
 
-function readResponse(json: string): EveResponse {
-  const response = JSON.parse(json) ?? {};
-  if (!Array.isArray(response.posts) || typeof response.currentBusinessDate !== 'string') {
-    throw new Error('掲示板の投稿データの形式が不正です。');
-  }
-  return response;
-}
+const readResponse = (json: string) =>
+  parseShape(responseSchema, JSON.parse(json), '掲示板の投稿データの形式が不正です。');
+
+const postIdSchema = v.pipe(v.string(), v.nonEmpty());
 
 /**
  * 投稿と同じ並びで投稿Noを返す。投稿Noは投稿日時のミリ秒とし、前の投稿No以下になる投稿（同じ時刻の投稿など）は、
@@ -70,10 +70,11 @@ function readResponse(json: string): EveResponse {
  * 番号が変わらないよう、管理人の投稿や転載、除外投稿者の投稿も含めた全投稿で振る。
  */
 export function eveInternalNos(posts: readonly Record<string, unknown>[]): string[] {
-  const timed = posts.map(({ id, createdAt }, index) => {
-    if (typeof id !== 'string' || !id) throw new Error('掲示板の投稿IDが取得できません。');
-    return { index, id, time: BigInt(parseVisitTime(createdAt).internalNo) };
-  });
+  const timed = posts.map(({ id, createdAt }, index) => ({
+    index,
+    id: parseShape(postIdSchema, id, '掲示板の投稿IDが取得できません。'),
+    time: BigInt(parseVisitTime(createdAt).internalNo),
+  }));
   timed.sort((a, b) => (a.time !== b.time ? (a.time < b.time ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const nos: string[] = [];
   let previous = -1n;

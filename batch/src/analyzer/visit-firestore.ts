@@ -1,6 +1,8 @@
+import * as v from 'valibot';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDateRange } from '../shared/business-date.ts';
+import { parseShape } from '../shared/parse-shape.ts';
 import { parseVisitPost } from './post-fields.ts';
 
 // 来店予告掲示板（RED DRAGON本店2・KURONEKO など）は、HTMLに投稿が含まれないため、
@@ -56,16 +58,30 @@ function visitsQuery(storeFilters: readonly FieldFilter[], { targetDate, latestS
   };
 }
 
-type FirestoreValue = { stringValue?: unknown; timestampValue?: unknown } | undefined;
+// Firestore の値は { stringValue: '…' } のように型の名前で包まれている。
+// 対象外の投稿は形が違っても失敗にしないよう、読めない値は欠落とみなし、parseVisitPost で対象の投稿だけ検証する。
+const stringField = v.optional(v.fallback(v.object({ stringValue: v.optional(v.unknown()) }), {}));
+const timestampField = v.optional(v.fallback(v.object({ timestampValue: v.optional(v.unknown()) }), {}));
+
+const resultsSchema = v.array(
+  v.object({
+    // 該当する投稿がない場合は、document のない結果が1件返る。
+    document: v.nullish(
+      v.object({
+        fields: v.optional(
+          v.object({ name: stringField, gender: stringField, comment: stringField, timestamp: timestampField }),
+          {},
+        ),
+      }),
+    ),
+  }),
+);
 
 function parseVisitFirestore(json: string, excludedAuthors: readonly string[]): BbsPost[] {
-  const results: unknown = JSON.parse(json);
-  if (!Array.isArray(results)) throw new Error('掲示板の投稿データの形式が不正です。');
-
-  // 該当する投稿がない場合は、document のない結果が1件返る。
+  const results = parseShape(resultsSchema, JSON.parse(json), '掲示板の投稿データの形式が不正です。');
   return results.flatMap(({ document }) => {
     if (!document) return [];
-    const { name, gender, comment, timestamp }: Record<string, FirestoreValue> = document.fields ?? {};
+    const { name, gender, comment, timestamp } = document.fields;
     const post = parseVisitPost(
       {
         name: name?.stringValue,

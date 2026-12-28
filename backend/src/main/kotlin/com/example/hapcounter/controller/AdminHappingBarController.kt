@@ -19,13 +19,13 @@ import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.model.StoreVisitSummary
 import com.example.hapcounter.service.HappingBarService
 import jakarta.validation.Validator
-import java.time.LocalDate
-import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.time.LocalDate
+import java.util.UUID
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
@@ -36,33 +36,43 @@ internal class AdminHappingBarController(
     override fun listHappingBars(): ResponseEntity<List<HappingBarInfo>> =
         ResponseEntity.ok(service.list().map(::storeInfo))
 
-    override fun listBbsPosts(id: UUID, date: LocalDate, dateType: BbsPostDateType?): ResponseEntity<List<BbsPostInfo>> =
-        ResponseEntity.ok(service.posts(id, date, byVisitDate = dateType == BbsPostDateType.VISITED).map {
-            BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
-                .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
-                .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
-                .analysisStatus(it.analysisStatus?.let(BbsPostInfo.AnalysisStatusEnum::valueOf))
-                .visits(it.visits.map(::visitInfo)).eventDate(it.eventDate)
-        })
+    override fun listBbsPosts(
+        id: UUID,
+        date: LocalDate,
+        dateType: BbsPostDateType?,
+    ): ResponseEntity<List<BbsPostInfo>> =
+        ResponseEntity.ok(
+            service.posts(id, date, byVisitDate = dateType == BbsPostDateType.VISITED).map {
+                BbsPostInfo().id(it.id).internalNo(it.internalNo).authorName(it.authorName)
+                    .authorType(BbsPostInfo.AuthorTypeEnum.valueOf(it.authorType))
+                    .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
+                    .analysisStatus(it.analysisStatus?.let(BbsPostInfo.AnalysisStatusEnum::valueOf))
+                    .visits(it.visits.map(::visitInfo)).eventDate(it.eventDate)
+            },
+        )
 
     override fun listAnalysisErrorPosts(date: LocalDate): ResponseEntity<List<AnalysisErrorPostInfo>> =
-        ResponseEntity.ok(service.analysisErrorPosts(date).map {
-            AnalysisErrorPostInfo().id(it.id).storeId(it.storeId).storeName(it.storeName)
-                .storeLocationId(it.storeLocationId).internalNo(it.internalNo).authorName(it.authorName)
-                .authorType(AnalysisErrorPostInfo.AuthorTypeEnum.valueOf(it.authorType))
-                .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
-                .eventDate(it.eventDate)
-        })
+        ResponseEntity.ok(
+            service.analysisErrorPosts(date).map {
+                AnalysisErrorPostInfo().id(it.id).storeId(it.storeId).storeName(it.storeName)
+                    .storeLocationId(it.storeLocationId).internalNo(it.internalNo).authorName(it.authorName)
+                    .authorType(AnalysisErrorPostInfo.AuthorTypeEnum.valueOf(it.authorType))
+                    .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
+                    .eventDate(it.eventDate)
+            },
+        )
 
     override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =
         ResponseEntity.ok(visitInfo(service.visitSummary(id, date)))
 
     override fun listStoreVisitors(id: UUID): ResponseEntity<List<StoreVisitorInfo>> =
-        ResponseEntity.ok(service.visitors(id).map {
-            StoreVisitorInfo().authorName(it.authorName)
-                .authorType(StoreVisitorInfo.AuthorTypeEnum.valueOf(it.authorType))
-                .visitDates(it.visitDates)
-        })
+        ResponseEntity.ok(
+            service.visitors(id).map {
+                StoreVisitorInfo().authorName(it.authorName)
+                    .authorType(StoreVisitorInfo.AuthorTypeEnum.valueOf(it.authorType))
+                    .visitDates(it.visitDates)
+            },
+        )
 
     override fun listStoreVisitSummaries(from: LocalDate, to: LocalDate): ResponseEntity<List<StoreVisitSummaryInfo>> =
         ResponseEntity.ok(service.visitSummaries(from, to).map(::storeVisitInfo))
@@ -79,7 +89,9 @@ internal class AdminHappingBarController(
         fun count(value: Int?) = value?.takeIf { it >= 0 } ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         val visit = BbsVisit(
             request.visitDate ?: throw ResponseStatusException(HttpStatus.BAD_REQUEST),
-            count(request.maleCount), count(request.femaleCount), count(request.unknownGenderCount),
+            count(request.maleCount),
+            count(request.femaleCount),
+            count(request.unknownGenderCount),
         )
         service.saveVisit(id, postId, visit)
         return ResponseEntity.noContent().build()
@@ -105,16 +117,27 @@ internal class AdminHappingBarController(
 
     override fun createHappingBar(request: CreateHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(
-            request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
-            request.bbsAnalysisEnabled, request.postType,
+            request.name,
+            request.identifier,
+            request.locationId,
+            request.hpHomeUrl,
+            request.hpBbsUrl,
+            request.bbsAnalysisEnabled,
+            request.postType,
         )
         return ResponseEntity.status(HttpStatus.CREATED).body(storeInfo(service.create(fields)))
     }
 
     override fun updateHappingBar(id: UUID, request: SaveHappingBarRequest): ResponseEntity<HappingBarInfo> {
         val fields = validatedFields(
-            request.name, request.identifier, request.locationId, request.hpHomeUrl, request.hpBbsUrl,
-            request.bbsAnalysisEnabled, request.postType, allowClearingIdentifier = true,
+            request.name,
+            request.identifier,
+            request.locationId,
+            request.hpHomeUrl,
+            request.hpBbsUrl,
+            request.bbsAnalysisEnabled,
+            request.postType,
+            allowClearingIdentifier = true,
         )
         return ResponseEntity.ok(storeInfo(service.update(id, fields)))
     }
@@ -137,7 +160,12 @@ internal class AdminHappingBarController(
         if (!allowClearingIdentifier && identifier == "") throw ResponseStatusException(HttpStatus.BAD_REQUEST)
         return validator.checked(
             HappingBarFields(
-                name?.trim().orEmpty(), identifier, locationId, homeUrl?.trim(), bbsUrl?.trim(), bbsAnalysisEnabled,
+                name?.trim().orEmpty(),
+                identifier,
+                locationId,
+                homeUrl?.trim(),
+                bbsUrl?.trim(),
+                bbsAnalysisEnabled,
                 postType?.name,
             ),
         )

@@ -96,11 +96,20 @@ test('最新100件にその日の投稿がすべて含まれるとは限らな�
   assert.deepEqual(parseEsz(page([post('male')]), [], { targetDate: '2026-12-18' }), []);
 });
 
+test('店舗のお知らせと除外投稿者の投稿は、項目の形が違っても失敗にしない', () => {
+  const json = page([
+    { gender: 'staff', name: null, timestamp: 1 },
+    { ...post('male', '店長'), comment: null, timestamp: null },
+  ]);
+  assert.deepEqual(parseEsz(json, ['店長']), []);
+});
+
 test('形式や必須項目が不正ならエラーにする', () => {
   assert.deepEqual(parseEsz(page([]), []), []);
   for (const [json, error] of [
     ['{"success":false,"error":"failed"}', /形式が不正/],
     ['{"success":true}', /形式が不正/],
+    ['{"success":true,"data":[null]}', /形式が不正です。（data\.0）/],
     [page([post('male', ' ')]), /投稿者名/],
     [page([post('male', '山田', '不明')]), /番号が不正/],
     [page([{ ...post('male'), comment: undefined }]), /本文/],

@@ -9,12 +9,12 @@ import com.example.hapcounter.api.model.UpdateLocationRequest
 import com.example.hapcounter.model.Location
 import com.example.hapcounter.service.LocationService
 import jakarta.validation.Validator
-import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 @RestController
 @ConditionalOnProperty(name = ["DATABASE_URL"])
@@ -27,7 +27,9 @@ internal class AdminLocationController(
         ResponseEntity.ok(service.list().map(::locationInfo))
 
     override fun createLocation(request: CreateLocationRequest): ResponseEntity<LocationInfo> = insertLocation(
-        request.majorCategoryId, request.middleCategoryId, validatedInput(request.name, request.identifier),
+        request.majorCategoryId,
+        request.middleCategoryId,
+        validatedInput(request.name, request.identifier),
     )
 
     override fun createLocationPrefecture(request: CreateLocationPrefectureRequest): ResponseEntity<LocationInfo> {
@@ -64,7 +66,10 @@ internal class AdminLocationController(
         input: LocationInput,
     ): ResponseEntity<LocationInfo> {
         if (parentMajorCategoryId == null && parentMiddleCategoryId != null) {
-            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Region ID is required when a prefecture ID is supplied")
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Region ID is required when a prefecture ID is supplied",
+            )
         }
         val created = service.create(parentMajorCategoryId, parentMiddleCategoryId, input.name, input.identifier)
         return ResponseEntity.status(HttpStatus.CREATED).body(locationInfo(created))

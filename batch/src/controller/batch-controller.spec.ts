@@ -67,7 +67,9 @@ test('疎通確認APIは対象URLを処理し、解析APIは結果を保存し�
   assert.equal((await post(JSON.stringify({ url: 'https://example.org/missing/' }))).status, 422);
   assert.equal((await post(JSON.stringify({ url: 'file:///tmp/bbs' }))).status, 422);
   assert.equal((await post(JSON.stringify({ url: 123 }))).status, 400);
-  assert.equal((await post('{')).status, 400);
+  for (const body of ['{', '{}', 'null', '[]', '"https://example.org/bbs/"']) {
+    assert.equal((await post(body)).status, 400);
+  }
   assert.equal((await post('{}', 'text/plain')).status, 415);
   const wrongMethod = await fetch(endpoint);
   assert.equal(wrongMethod.status, 405);
