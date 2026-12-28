@@ -62,8 +62,7 @@ const responseSchema = v.object({
 const readResponse = (json: string) =>
   parseShape(responseSchema, JSON.parse(json), '掲示板の投稿データの形式が不正です。');
 
-const postIdError = '掲示板の投稿IDが取得できません。';
-const postIdSchema = v.pipe(v.string(postIdError), v.nonEmpty(postIdError));
+const postIdSchema = v.pipe(v.string(), v.nonEmpty());
 
 /**
  * 投稿と同じ並びで投稿Noを返す。投稿Noは投稿日時のミリ秒とし、前の投稿No以下になる投稿（同じ時刻の投稿など）は、
@@ -73,7 +72,7 @@ const postIdSchema = v.pipe(v.string(postIdError), v.nonEmpty(postIdError));
 export function eveInternalNos(posts: readonly Record<string, unknown>[]): string[] {
   const timed = posts.map(({ id, createdAt }, index) => ({
     index,
-    id: v.parse(postIdSchema, id),
+    id: parseShape(postIdSchema, id, '掲示板の投稿IDが取得できません。'),
     time: BigInt(parseVisitTime(createdAt).internalNo),
   }));
   timed.sort((a, b) => (a.time !== b.time ? (a.time < b.time ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));

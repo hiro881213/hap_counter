@@ -2,24 +2,23 @@ import * as v from 'valibot';
 import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
+import { parseShape } from '../shared/parse-shape.ts';
 
-const authorError = '掲示板の投稿者名が取得できません。';
 const authorSchema = v.pipe(
-  v.string(authorError),
-  v.check(name => !!name.trim(), authorError),
+  v.string(),
+  v.check(name => !!name.trim()),
 );
 
 export function eligibleAuthor(value: unknown, excludedAuthors: readonly string[]): string | undefined {
-  const author = v.parse(authorSchema, value);
+  const author = parseShape(authorSchema, value, '掲示板の投稿者名が取得できません。');
   return excludedAuthors.some(name => author.includes(name)) ? undefined : author;
 }
 
 // NUMERIC(16, 0) は安全な整数の範囲を超えるため文字列のまま扱う。
-const internalNoError = '掲示板内番号が不正です。';
-const internalNoSchema = v.pipe(v.string(internalNoError), v.regex(/^\d{1,16}$/, internalNoError));
+const internalNoSchema = v.pipe(v.string(), v.regex(/^\d{1,16}$/));
 
 export function parseInternalNo(value: unknown): string {
-  return v.parse(internalNoSchema, value);
+  return parseShape(internalNoSchema, value, '掲示板内番号が不正です。');
 }
 
 export function parseGender(gender: unknown): BbsPost['authorType'] {
@@ -87,8 +86,6 @@ export const visitFieldsSchema = v.object({
   timestamp: v.optional(v.unknown()),
 });
 
-const commentSchema = v.string('掲示板の本文が取得できません。');
-
 /** 来店予告掲示板の投稿を変換する。店舗のお知らせと除外投稿者の投稿は undefined を返す。 */
 export function parseVisitPost(
   { name, gender, comment, timestamp }: v.InferOutput<typeof visitFieldsSchema>,
@@ -98,7 +95,7 @@ export function parseVisitPost(
   if (gender === 'staff' || gender === 'staff_announcement') return undefined;
   const authorName = eligibleAuthor(name, excludedAuthors);
   if (!authorName) return undefined;
-  const content = v.parse(commentSchema, comment);
+  const content = parseShape(v.string(), comment, '掲示板の本文が取得できません。');
   return {
     ...parseVisitTime(timestamp),
     authorName,

@@ -40,9 +40,18 @@ test('空配列と全件除外では投稿を返さない', () => {
   assert.deepEqual(parseHideOutTen(JSON.stringify({ posts: [post, { nickname: '副店長' }] }), ['担当', '店長']), []);
 });
 
+test('除外投稿者の投稿は、投稿者名以外の項目の形が違っても失敗にしない', () => {
+  const json = JSON.stringify({
+    posts: [{ nickname: '店長', title: null, message: 1, number: 'No.1', createdAt: {} }],
+  });
+  assert.deepEqual(parseHideOutTen(json, ['店長']), []);
+});
+
 test('不正なレスポンスや必須項目の欠落はエラーにする', () => {
   assert.throws(() => parseHideOutTen('{', []), SyntaxError);
   assert.throws(() => parseHideOutTen('{}', []), /posts/);
+  assert.throws(() => parseHideOutTen('null', []), /posts/);
+  assert.throws(() => parseHideOutTen('{"posts":[null]}', []), /posts が不正です。（posts\.0）/);
   assert.throws(() => parse({ nickname: '　' }), /投稿者名/);
   assert.throws(() => parse({ title: null }), /タイトル/);
   assert.throws(() => parse({ message: undefined }), /本文/);

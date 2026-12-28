@@ -7,13 +7,15 @@ import { fetchPagesOfDate, fetchPagesUntil, type PagedBbs, type PageSummary } fr
 import { eligibleAuthor, parseGender, parseInternalNo } from './post-fields.ts';
 
 // 除外する投稿者の投稿は形が違っても失敗にしないよう、投稿日時以外の項目は対象の投稿だけ検証する。
-const postsSchema = v.array(
-  v.looseObject({
-    // 欠落や不明な日時は null にする。
-    createdAt: v.fallback(v.nullable(v.pipe(v.string(), v.toDate())), null),
-  }),
-);
-const pageSchema = v.object({ posts: postsSchema, totalPages: v.pipe(v.number(), v.integer()) });
+const postsSchema = v.object({
+  posts: v.array(
+    v.looseObject({
+      // 欠落や不明な日時は null にする。
+      createdAt: v.fallback(v.nullable(v.pipe(v.string(), v.toDate())), null),
+    }),
+  ),
+});
+const pageSchema = v.object({ ...postsSchema.entries, totalPages: v.pipe(v.number(), v.integer()) });
 const textSchema = v.object({ title: v.string(), message: v.string() });
 
 function pagedBbs(url: URL, access: AccessBbs): PagedBbs {
@@ -59,7 +61,7 @@ function parseJson(json: string): unknown {
 }
 
 export function parseHideOutTen(json: string, excludedAuthors: readonly string[]): BbsPost[] {
-  const { posts } = parseShape(v.object({ posts: postsSchema }), parseJson(json), '掲示板の posts が不正です。');
+  const { posts } = parseShape(postsSchema, parseJson(json), '掲示板の posts が不正です。');
   return posts.flatMap(post => {
     const authorName = eligibleAuthor(post.nickname, excludedAuthors);
     if (!authorName) return [];
