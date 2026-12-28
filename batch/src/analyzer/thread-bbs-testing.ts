@@ -30,3 +30,14 @@ export function threadBbsHtml(threads: readonly FakeThread[]): string {
   // 実際の掲示板と同じく、dd は最後のスレッドだけで閉じる。
   return `<section id="contribut_block"><dl class="block_all">${blocks.join('\n')}</dd></dl></section>`;
 }
+
+/** 1 を最新とするページを順に返す掲示板。取得したページの番号を requested に残す。 */
+export function fakeThreadBbs(pages: readonly (readonly FakeThread[])[]) {
+  const requested: number[] = [];
+  const access = async (href: string) => {
+    const page = Number(new URL(href).searchParams.get('page') ?? 0) / 10 + 1;
+    requested.push(page);
+    return threadBbsHtml(pages[page - 1] ?? []);
+  };
+  return { access, requested };
+}

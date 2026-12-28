@@ -13,18 +13,29 @@ const lastPage = 2_000;
 interface ThreadBbsOptions {
   /** 1日に増えるおおよそのページ数。取得日付のページを探し始める位置の見当に使う。 */
   pagesPerDay: number;
-  /** 除外投稿者名の設定にかかわらず、店舗とみなす投稿者名。 */
+  /** 店舗の投稿者名。省略時は、除外投稿者名の設定をすべて店舗の投稿者名とみなす。 */
   staffNames?: readonly string[];
 }
 
+interface AuthorNames {
+  /** 店舗の投稿者名。この投稿者のスレッドをイベントとして扱う。 */
+  staff: readonly string[];
+  /** 店舗も含めた、投稿を保存しない投稿者名。 */
+  excluded: readonly string[];
+}
+
 /** RUSK・HONEY_TRAP など同じ仕組みの返信投稿型の掲示板（`dl.block_all`、1ページ10件）の取得と解析を作る。 */
-export function createThreadBbs({ pagesPerDay, staffNames = [] }: ThreadBbsOptions) {
+export function createThreadBbs({ pagesPerDay, staffNames }: ThreadBbsOptions) {
+  const authorNames = (excludedAuthors: readonly string[]): AuthorNames => ({
+    staff: staffNames ?? excludedAuthors,
+    excluded: [...(staffNames ?? []), ...excludedAuthors],
+  });
   return {
     /** 解析する範囲の投稿か返信があるページを返す。 */
     fetch: (url: URL, access: AccessBbs, range: AnalysisRange, excludedAuthors: readonly string[]) =>
-      fetchThreadPages(url, access, range, [...staffNames, ...excludedAuthors], pagesPerDay),
+      fetchThreadPages(url, access, range, authorNames(excludedAuthors).staff, pagesPerDay),
     parse: (html: string, excludedAuthors: readonly string[], range?: AnalysisRange) =>
-      parseThreads(html, [...staffNames, ...excludedAuthors], range),
+      parseThreads(html, authorNames(excludedAuthors), range),
   };
 }
 
@@ -41,13 +52,13 @@ async function fetchThreadPages(
   url: URL,
   access: AccessBbs,
   range: AnalysisRange,
-  excludedAuthors: readonly string[],
+  staffNames: readonly string[],
   pagesPerDay: number,
 ): Promise<string[]> {
   const bbs: PagedBbs = {
     firstPage: 1,
     fetchPage: page => access(threadPageUrl(url, page)),
-    summarize: html => pageInfo(html, excludedAuthors),
+    summarize: html => pageInfo(html, staffNames),
   };
   const pages = await fetchPagesInRange(bbs, range, pagesPerDay);
   if (!range.targetDate) return pages;
@@ -100,9 +111,9 @@ function readInfo(body: Element): PostInfo {
   return { internalNo, postedAt: match && japanTime(match[1], match[2], match[3], match[4], match[5], match[6]) };
 }
 
-/** 除外投稿者の投稿は undefined を返す。 */
-const readAuthor = ({ body }: PostElement, excludedAuthors: readonly string[]) =>
-  eligibleAuthor(body.find('.name_block .name').first().text().trim(), excludedAuthors);
+/** 投稿者名を返す。指定した名前を含む投稿者の場合は undefined を返す。 */
+const readAuthor = ({ body }: PostElement, excludedNames: readonly string[]) =>
+  eligibleAuthor(body.find('.name_block .name').first().text().trim(), excludedNames);
 
 const newerInfo = (left: PostInfo, right: PostInfo) => (isNewerNo(right.internalNo, left.internalNo) ? right : left);
 
@@ -113,9 +124,9 @@ const newerInfo = (left: PostInfo, right: PostInfo) => (isNewerNo(right.internal
  * すべての通常の投稿が登録済みの番号以下になるまで次のページに進むようにする。
  * 閉店後の投稿には翌日の営業日に返信が付くため、最後の返信の前日も、そのページに投稿がある可能性のある日付に含める。
  */
-function pageInfo(html: string, excludedAuthors: readonly string[]): PageSummary {
+function pageInfo(html: string, staffNames: readonly string[]): PageSummary {
   const latest = readThreads(loadBbsHtml(html)).map(({ post, replies }) => ({
-    isStaff: !readAuthor(post, excludedAuthors),
+    isStaff: !readAuthor(post, staffNames),
     info: replies.map(reply => reply.info).reduce(newerInfo, post.info),
   }));
   const infos = latest.map(({ info }) => info);
@@ -131,16 +142,16 @@ function pageInfo(html: string, excludedAuthors: readonly string[]): PageSummary
 }
 
 /**
- * ページ内の通常の投稿と、店舗（除外投稿者）のイベントのスレッドへの返信を表示順に返す。
+ * ページ内の通常の投稿と、店舗のイベントのスレッドへの返信を表示順に返す。
  * 取得日付を指定した場合は、その日の投稿と返信だけを返す。固定されたスレッドの返信や、古い番号のまま表示される投稿を
  * 取りこぼさないよう、登録済みの投稿Noでは絞り込まない（登録済みの投稿は保存時に除く）。
  * 通常の投稿への返信は、店舗のお礼か投稿者本人の補足のため、二重に数えないよう対象外とする。
  */
-function parseThreads(html: string, excludedAuthors: readonly string[], { targetDate }: AnalysisRange = {}): ReplyBbs {
+function parseThreads(html: string, { staff, excluded }: AuthorNames, { targetDate }: AnalysisRange = {}): ReplyBbs {
   const $ = loadBbsHtml(html);
   const result: ReplyBbs = { events: [], posts: [] };
   const addPost = (post: PostElement, eventNo: string | null) => {
-    const authorName = readAuthor(post, excludedAuthors);
+    const authorName = readAuthor(post, excluded);
     if (!authorName || !isInRange(post.info, { targetDate })) return;
     const text = post.body.find('.text').first();
     if (!text.length) throw new Error('掲示板の本文が取得できません。');
@@ -155,7 +166,7 @@ function parseThreads(html: string, excludedAuthors: readonly string[], { target
   };
 
   for (const { post, replies } of readThreads($)) {
-    if (readAuthor(post, excludedAuthors)) {
+    if (readAuthor(post, staff)) {
       addPost(post, null);
       continue;
     }

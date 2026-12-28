@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fetchHoneyTrap, parseHoneyTrap } from './honey-trap.ts';
-import { threadBbsHtml, type FakeThread } from './thread-bbs-testing.ts';
+import { fakeThreadBbs, threadBbsHtml } from './thread-bbs-testing.ts';
+
+const url = new URL('https://www.bar-honeytrap.com/bbs/');
 
 // ページの探し方や投稿の変換は thread-bbs.spec.ts で確認する。
 test('除外投稿者名の設定がなくても、店舗のスレッドをイベントとし、店舗の返信を除く', () => {
@@ -36,33 +38,25 @@ test('除外投稿者名の設定がなくても、店舗のスレッドをイ�
 });
 
 test('取得日付のページは1日1ページの見当で探す', async () => {
-  const requested: string[] = [];
-  const page = (no: number): FakeThread[] => [{ no: 100 - no, name: '客', date: `2026/12/${29 - no}(Mon) 12:00:00` }];
-  const access = async (href: string) => {
-    requested.push(href);
-    return threadBbsHtml(page(Number(new URL(href).searchParams.get('page') ?? 0) / 10 + 1));
-  };
+  const pages = [28, 27, 26, 25, 24].map(day => [{ no: day, name: '客', date: `2026/12/${day}(Mon) 12:00:00` }]);
+  const { access, requested } = fakeThreadBbs(pages);
   const range = { targetDate: '2026-12-25' };
-  const pages = await fetchHoneyTrap(new URL('https://www.bar-honeytrap.com/bbs/'), access, range, []);
+  const found = await fetchHoneyTrap(url, access, range, []);
   assert.deepEqual(
-    pages.flatMap(html => parseHoneyTrap(html, [], range).posts).map(({ internalNo }) => internalNo),
-    ['96'],
+    found.flatMap(html => parseHoneyTrap(html, [], range).posts).map(({ internalNo }) => internalNo),
+    ['25'],
   );
-  assert.deepEqual(requested.slice(0, 2), [
-    'https://www.bar-honeytrap.com/bbs/',
-    'https://www.bar-honeytrap.com/bbs/index.php?page=30',
-  ]);
+  assert.deepEqual(requested.slice(0, 2), [1, 4]);
 });
 
-test('登録済みの投稿Noが店舗のスレッドにあっても止まらない', async () => {
+test('除外投稿者名の設定がなくても、登録済みの投稿Noが店舗のスレッドにあるページでは止まらない', async () => {
   const date = '2026/12/28(Mon) 18:00:00';
-  const pages = [
+  const { access, requested } = fakeThreadBbs([
     [{ no: 5, name: 'Honey Trap', title: '12月29日(火)', date }],
     [{ no: 20, name: '客', date }],
     [{ no: 9, name: '客', date }],
     [{ no: 8, name: '客', date }],
-  ].map(threadBbsHtml);
-  const access = async (href: string) => pages[Number(new URL(href).searchParams.get('page') ?? 0) / 10];
-  const url = new URL('https://www.bar-honeytrap.com/bbs/');
-  assert.equal((await fetchHoneyTrap(url, access, { latestSavedNo: '9' }, [])).length, 3);
+  ]);
+  await fetchHoneyTrap(url, access, { latestSavedNo: '9' }, []);
+  assert.deepEqual(requested, [1, 2, 3]);
 });

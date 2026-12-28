@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnalysisRange } from '../model/bbs-analytics.ts';
-import { threadBbsHtml, type FakeThread } from './thread-bbs-testing.ts';
+import { fakeThreadBbs, threadBbsHtml, type FakeThread } from './thread-bbs-testing.ts';
 import { createThreadBbs, parseEventDate, threadPageUrl } from './thread-bbs.ts';
 
 const url = new URL('https://example.org/bbs/');
@@ -105,16 +105,27 @@ test('イベントのタイトルの最初の日付を、投稿日時に最も�
   assert.equal(parseEventDate('12月31日(木)の営業', null), null);
 });
 
-/** 1 を最新とするページを順に返す掲示板。取得したページの番号を requested に残す。 */
 function fakeBbs(pages: FakeThread[][]) {
-  const requested: number[] = [];
-  const access = async (href: string) => {
-    const page = Number(new URL(href).searchParams.get('page') ?? 0) / 10 + 1;
-    requested.push(page);
-    return threadBbsHtml(pages[page - 1] ?? []);
-  };
+  const { access, requested } = fakeThreadBbs(pages);
   return { requested, fetch: (range: AnalysisRange) => bbs.fetch(url, access, range, staff) };
 }
+
+test('店舗の投稿者名を指定した掲示板では、除外投稿者のスレッドをイベントとせず、投稿も返信も返さない', () => {
+  const date = '2026/12/28(Mon) 12:00:00';
+  const html = threadBbsHtml([
+    event(1, '12月29日(火)の営業', date, [
+      { no: 5, name: '花子', date },
+      { no: 6, name: '迷惑', date },
+    ]),
+    { no: 2, name: '迷惑', title: '12月30日(水)に行きます', date, replies: [{ no: 7, name: '太郎', date }] },
+  ]);
+  const { events, posts } = createThreadBbs({ pagesPerDay: 1, staffNames: staff }).parse(html, ['迷惑']);
+  assert.deepEqual(events, [{ internalNo: '1', visitDate: '2026-12-29' }]);
+  assert.deepEqual(
+    posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
+    [['5', '1']],
+  );
+});
 
 test('最新のページは掲示板URLのまま、古いページは表示を始める位置を指定する', () => {
   assert.equal(threadPageUrl(url, 1), url.href);
