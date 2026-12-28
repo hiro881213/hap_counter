@@ -4,10 +4,10 @@ import com.example.hapcounter.model.Location
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.LocationRepository
 import com.example.hapcounter.repository.isUniqueViolation
-import java.sql.SQLException
-import java.util.UUID
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Service
+import java.sql.SQLException
+import java.util.UUID
 
 @Service
 @ConditionalOnProperty(name = ["DATABASE_URL"])

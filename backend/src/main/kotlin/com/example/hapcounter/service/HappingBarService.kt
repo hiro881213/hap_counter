@@ -7,11 +7,11 @@ import com.example.hapcounter.model.businessDate
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.HappingBarRepository
 import com.example.hapcounter.repository.LocationRepository
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.stereotype.Service
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
-import org.springframework.stereotype.Service
 
 @Service
 @ConditionalOnProperty(name = ["DATABASE_URL"])

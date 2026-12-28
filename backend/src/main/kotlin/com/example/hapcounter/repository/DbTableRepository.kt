@@ -48,7 +48,9 @@ internal class DbTableRepository {
             type = when (dataType) {
                 // 配列の型名は、要素の型名の先頭に _ が付いた形で返る。
                 "ARRAY" -> "${typeName.removePrefix("_")}[]"
+
                 "USER-DEFINED" -> typeName
+
                 else -> dataType
             },
             enumValues = if (dataType == "USER-DEFINED") enumValues[typeName].orEmpty() else emptyList(),

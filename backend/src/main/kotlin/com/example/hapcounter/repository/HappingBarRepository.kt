@@ -9,8 +9,6 @@ import com.example.hapcounter.model.HappingBarFields
 import com.example.hapcounter.model.StoreVisitSummary
 import com.example.hapcounter.model.StoreVisitor
 import com.example.hapcounter.model.businessDayStart
-import java.time.LocalDate
-import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
@@ -41,15 +39,17 @@ import org.jetbrains.exposed.v1.jdbc.unionAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.updateReturning
 import org.springframework.stereotype.Repository
+import java.time.LocalDate
+import java.util.UUID
 
 /** 名前を入力していない投稿に、掲示板が付ける投稿者名 */
 private val anonymousAuthors = setOf("単独男性", "単独女性")
 
 /** 来店履歴の1ページに登録する来店日の件数 */
-private const val datesPerPage = 10
+private const val DATES_PER_PAGE = 10
 
 /** PostgreSQL の1文で使えるパラメーターの上限を超えないよう、一度に指定する件数 */
-private const val maxListSize = 10_000
+private const val MAX_LIST_SIZE = 10_000
 
 @Repository
 internal class HappingBarRepository {
@@ -176,8 +176,11 @@ internal class HappingBarRepository {
 
         private fun savedVisits(table: PostTable) =
             BbsVisits.join(table, JoinType.INNER, table.visitPostId, table.postId).select(
-                table.storeId, BbsVisits.visitDate,
-                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
+                table.storeId,
+                BbsVisits.visitDate,
+                BbsVisits.maleCount,
+                BbsVisits.femaleCount,
+                BbsVisits.unknownGenderCount,
             )
 
         /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
@@ -187,7 +190,10 @@ internal class HappingBarRepository {
                 .groupBy(storeId, visitDate)
 
         fun visit(row: ResultRow) = BbsVisit(
-            row[visitDate], row[maleTotal] ?: 0, row[femaleTotal] ?: 0, row[unknownGenderTotal] ?: 0,
+            row[visitDate],
+            row[maleTotal] ?: 0,
+            row[femaleTotal] ?: 0,
+            row[unknownGenderTotal] ?: 0,
         )
     }
 
@@ -270,7 +276,7 @@ internal class HappingBarRepository {
             }
             .forUpdate()
             .map { it[table.postId] }
-        val posts = lockedIds.chunked(maxListSize).flatMap { ids ->
+        val posts = lockedIds.chunked(MAX_LIST_SIZE).flatMap { ids ->
             table.join(BbsVisits, JoinType.INNER, table.postId, table.visitPostId)
                 .select(
                     listOf(table.postId, table.storeId, table.internalNo, table.author, table.authorType) +
@@ -296,7 +302,7 @@ internal class HappingBarRepository {
             this[ProcessedVisits.femaleCount] = row[BbsVisits.femaleCount]
             this[ProcessedVisits.unknownGenderCount] = row[BbsVisits.unknownGenderCount]
         }
-        posts.keys.chunked(maxListSize).forEach { ids -> table.deleteWhere { table.postId inList ids } }
+        posts.keys.chunked(MAX_LIST_SIZE).forEach { ids -> table.deleteWhere { table.postId inList ids } }
     }
 
     /**
@@ -309,7 +315,7 @@ internal class HappingBarRepository {
             .where { (EventThreads.storeId inList storeIds) and (EventThreads.visitDate less today) }
             .forUpdate()
             .map { it[EventThreads.threadId] }
-        pastIds.chunked(maxListSize).forEach { ids ->
+        pastIds.chunked(MAX_LIST_SIZE).forEach { ids ->
             EventThreads.deleteWhere {
                 (threadId inList ids) and notExists(
                     ReplyPosts.select(ReplyPosts.postId).where { ReplyPosts.parentThreadId eq threadId },
@@ -334,13 +340,21 @@ internal class HappingBarRepository {
             // どのページにある来店日も、重ねて登録しない。
             val added = dates.distinct().sorted() - savedPages.flatMap { (_, saved) -> saved }.toSet()
             val (lastPage, lastDates) = savedPages.lastOrNull() ?: (1 to emptyList())
-            if (added.isEmpty()) emptyList()
-            else (lastDates + added).chunked(datesPerPage).mapIndexed { index, chunk ->
-                Triple(key, lastPage + index, chunk)
-            }.filter { (_, _, chunk) -> chunk != lastDates }
+            if (added.isEmpty()) {
+                emptyList()
+            } else {
+                (lastDates + added).chunked(DATES_PER_PAGE).mapIndexed { index, chunk ->
+                    Triple(key, lastPage + index, chunk)
+                }.filter { (_, _, chunk) -> chunk != lastDates }
+            }
         }
         batchUpsert(
-            pages, storeId, author, authorType, page, shouldReturnGeneratedValues = false,
+            pages,
+            storeId,
+            author,
+            authorType,
+            page,
+            shouldReturnGeneratedValues = false,
         ) { (key, number, dates) ->
             this[storeId] = key.storeId
             this[author] = key.name

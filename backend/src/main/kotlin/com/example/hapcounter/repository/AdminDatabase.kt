@@ -1,10 +1,10 @@
 package com.example.hapcounter.repository
 
-import java.sql.SQLException
-import javax.sql.DataSource
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.sql.SQLException
+import javax.sql.DataSource
 
 internal class AdminDatabase(dataSource: DataSource) {
     // 分離レベルは PostgreSQL の既定値（READ COMMITTED）を使う。トランザクションごとに設定すると往復が増え、

@@ -12,14 +12,6 @@ import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import com.zaxxer.hikari.HikariDataSource
 import jakarta.servlet.ServletException
-import java.nio.file.Files
-import java.nio.file.Path
-import java.sql.SQLException
-import java.sql.Statement
-import java.time.Instant
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.util.UUID
 import org.jetbrains.exposed.v1.core.Schema
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insertReturning
@@ -51,6 +43,14 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext
 import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfiguration
 import tools.jackson.databind.json.JsonMapper
+import java.nio.file.Files
+import java.nio.file.Path
+import java.sql.SQLException
+import java.sql.Statement
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.util.UUID
 
 @EnabledIfEnvironmentVariable(named = "HAP_COUNTER_TEST_JDBC_URL", matches = ".+")
 class AdminApiTest {
@@ -67,7 +67,11 @@ class AdminApiTest {
     @BeforeEach
     fun preparePostgres() {
         val url = System.getenv("HAP_COUNTER_TEST_JDBC_URL")
-        require(Regex("""jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""").matches(url)) {
+        require(
+            Regex(
+                """jdbc:postgresql://(postgres-test|localhost|127\.0\.0\.1)(:[0-9]+)?/hap_counter_test""",
+            ).matches(url),
+        ) {
             "The test database must be a local or Compose PostgreSQL database named hap_counter_test"
         }
         dataSource = PGSimpleDataSource().apply {
@@ -90,7 +94,11 @@ class AdminApiTest {
             environment.propertySources.addFirst(MapPropertySource("test", mapOf("DATABASE_URL" to url)))
             addBeanFactoryPostProcessor { it.registerSingleton("adminDatabase", database) }
             register(DelegatingWebMvcConfiguration::class.java, LocalValidatorFactoryBean::class.java)
-            scan("com.example.hapcounter.controller", "com.example.hapcounter.service", "com.example.hapcounter.repository")
+            scan(
+                "com.example.hapcounter.controller",
+                "com.example.hapcounter.service",
+                "com.example.hapcounter.repository",
+            )
         }
         context.refresh()
         mvc = MockMvcBuilders.webAppContextSetup(context).build()
@@ -174,7 +182,9 @@ class AdminApiTest {
                     insertStore("existing")
                     flyway.target("23").load().migrate()
                     insertStore("new")
-                    val postTypes = sql.executeQuery("SELECT name, post_type FROM $upgradeSchema.happing_bar_info").use {
+                    val postTypes = sql.executeQuery(
+                        "SELECT name, post_type FROM $upgradeSchema.happing_bar_info",
+                    ).use {
                         buildMap { while (it.next()) put(it.getString(1), it.getString(2)) }
                     }
                     assertEquals(mapOf("existing" to "INDIVIDUAL", "new" to "INDIVIDUAL"), postTypes)
@@ -206,7 +216,9 @@ class AdminApiTest {
         assertEquals("read committed", before.second)
         createLocation("関東", "Kanto")
         listedLocations()
-        mvc.perform(jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto")).andExpect(status().isConflict)
+        mvc.perform(
+            jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto"),
+        ).andExpect(status().isConflict)
         assertEquals(listOf("Kanto"), listedLocations().map { it["identifier"] })
         assertEquals(before, session())
         assertEquals(1, pool.hikariPoolMXBean.totalConnections)
@@ -237,7 +249,8 @@ class AdminApiTest {
         val other = UUID.fromString(createStore("店舗B").read<String>("$.id"))
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at)
                     SELECT gen_random_uuid(), bar, n, '常連', '予定', '行きます',
@@ -250,7 +263,8 @@ class AdminApiTest {
                         ('$id'::uuid, 5, '2026-12-02 04:59:59+09'),
                         ('$other'::uuid, 4, '2026-12-02 01:00:00+00')
                     ) AS posts(bar, n, ts)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
@@ -285,10 +299,12 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 fun insert(store: String, number: Int, postedAt: String, vararg visits: String) {
                     val post = UUID.randomUUID()
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
                         VALUES ('$post', '$store', $number, '投稿者', '', '', '$postedAt')
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                     visits.forEach {
                         sql.executeUpdate("INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$post', '$it')")
                     }
@@ -320,17 +336,21 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 fun insert(store: String, number: Int, postedAt: String, status: String?, vararg visits: String) {
                     val post = UUID.randomUUID()
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO reply_bbs_info
                             (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, posted_at, analysis_status)
                         VALUES ('$post', '$store', $number, '投稿者', 'WOMAN', 'Re: イベント', '行きます', '$postedAt',
                             ${status?.let { "'$it'" }})
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                     visits.forEach {
-                        sql.executeUpdate("""
+                        sql.executeUpdate(
+                            """
                             INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, male_count, female_count)
                             VALUES ('$post', '$it', 0, 1)
-                        """.trimIndent())
+                            """.trimIndent(),
+                        )
                     }
                 }
                 // イベントの前日に投稿した返信は、来店日が投稿日付と異なる。
@@ -338,13 +358,15 @@ class AdminApiTest {
                 insert(id, 10, "2026-12-04 05:00+09", "ERROR")
                 insert(id, 11, "2026-12-05 05:00+09", "AUTO_RULE", "2026-12-05")
                 insert(other, 12, "2026-12-04 12:00+09", "AUTO_RULE", "2026-12-05")
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     WITH thread AS (
                         INSERT INTO event_thread (bar_id, visit_date, bbs_internal_no) VALUES ('$id', '2026-12-06', 1)
                         RETURNING thread_id
                     )
                     UPDATE reply_bbs_info SET parent_thread_id = thread_id FROM thread WHERE bbs_internal_no IN (10, 11)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         fun search(date: String, type: String) = JsonPath.parse(
@@ -392,7 +414,6 @@ class AdminApiTest {
         assertEquals(listOf<Any>("2026-12-07", 0, 0, 0), counts("2026-12-07"))
         mvc.perform(get("$stores/$id/visit-summary?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("$stores/${UUID.randomUUID()}/visit-summary?date=2026-12-05")).andExpect(status().isNotFound)
-
     }
 
     @Test
@@ -406,10 +427,12 @@ class AdminApiTest {
                 sql.insertPost(id, 2, "'2026-12-05', 3, 0, 4")
                 sql.insertPost(other, 3, "'2026-12-05', 7, 6, 5")
                 // 集計テーブルに残っている古い人数は使わない。
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
                     VALUES ('$id', '2026-12-05', 99, 99, 99)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         fun live(date: String): Set<List<Any>> = JsonPath.parse(
@@ -436,10 +459,12 @@ class AdminApiTest {
         val other = createStore("別店舗").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
                     VALUES ('$id', '2026-12-05', 4, 2, 4), ('$id', '2026-12-06', 9, 9, 9), ('$other', '2026-12-05', 7, 7, 7)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 // 投稿の来店情報は、集計テーブルに保存されるまで含めない。
                 sql.insertPost(other, 1, "'2026-12-05', 1, 0, 0", "'2026-12-07', 1, 0, 0")
             }
@@ -469,25 +494,35 @@ class AdminApiTest {
     fun `aggregating visits replaces the summaries of the given stores within the date range`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
-        fun aggregate() = mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06&storeId=$first&storeId=$second"))
+        fun aggregate() = mvc.perform(
+            post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06&storeId=$first&storeId=$second"),
+        )
             .andExpect(status().isNoContent)
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun saved() = sql.executeQuery("""
+                fun saved() = sql.executeQuery(
+                    """
                     SELECT bar_id, visit_date, male_count, female_count, unknown_gender_count FROM store_visitor_summary
-                """.trimIndent()).use { rows ->
+                    """.trimIndent(),
+                ).use { rows ->
                     generateSequence { if (rows.next()) (1..5).map { rows.getString(it) } else null }.toSet()
                 }
                 sql.insertPost(first, 1, "'2026-12-04', 8, 8, 8", "'2026-12-05', 1, 2, 0", "'2026-12-07', 9, 9, 9")
                 sql.insertPost(first, 2, "'2026-12-05', 3, 0, 4")
                 sql.insertPost(second, 3, "'2026-12-06', 7, 7, 7")
                 // 期間外の集計は変更しない。
-                sql.executeUpdate("INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$first', '2026-12-04')")
+                sql.executeUpdate(
+                    "INSERT INTO store_visitor_summary (bar_id, visit_date) VALUES ('$first', '2026-12-04')",
+                )
 
                 val outside = listOf(first, "2026-12-04", "0", "0", "0")
                 aggregate()
                 assertEquals(
-                    setOf(outside, listOf(first, "2026-12-05", "4", "2", "4"), listOf(second, "2026-12-06", "7", "7", "7")),
+                    setOf(
+                        outside,
+                        listOf(first, "2026-12-05", "4", "2", "4"),
+                        listOf(second, "2026-12-06", "7", "7", "7"),
+                    ),
                     saved(),
                 )
 
@@ -536,26 +571,35 @@ class AdminApiTest {
                 sql.insertPost(other, 2, "'2026-12-05', 2, 0, 0", author = "A")
                 // 処理済みの投稿が再び登録されていても、対象外の店舗では削除しない。
                 sql.insertPost(other, 3, "'2026-12-05', 3, 0, 0", author = "B")
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_processed_visit (bar_id, bbs_internal_no, visit_date, male_count, female_count, unknown_gender_count)
                     VALUES ('$other', 3, '2026-12-05', 3, 0, 0)
-                """.trimIndent())
-                sql.executeUpdate("""
+                    """.trimIndent(),
+                )
+                sql.executeUpdate(
+                    """
                     INSERT INTO store_visitor_summary (bar_id, visit_date, male_count, female_count, unknown_gender_count)
                     VALUES ('$target', '2026-12-05', 9, 9, 9), ('$other', '2026-12-05', 9, 9, 9)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
 
                 mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-05&storeId=$target"))
                     .andExpect(status().isNoContent)
                 assertEquals(
                     setOf(listOf(target, "1", "0", "0"), listOf(other, "9", "9", "9")),
-                    rows("SELECT bar_id, male_count, female_count, unknown_gender_count FROM store_visitor_summary").toSet(),
+                    rows(
+                        "SELECT bar_id, male_count, female_count, unknown_gender_count FROM store_visitor_summary",
+                    ).toSet(),
                 )
                 assertEquals(
                     listOf(listOf(other, "2"), listOf(other, "3")),
                     rows("SELECT bar_id, bbs_internal_no FROM single_bbs_info ORDER BY bbs_internal_no"),
                 )
-                assertEquals(listOf(listOf(target, "A")), rows("SELECT bar_id, author_name FROM bbs_author_visit_history"))
+                assertEquals(
+                    listOf(listOf(target, "A")),
+                    rows("SELECT bar_id, author_name FROM bbs_author_visit_history"),
+                )
             }
         }
     }
@@ -568,16 +612,20 @@ class AdminApiTest {
             connection.createStatement().use { sql ->
                 fun insertReply(number: Int, vararg visits: String) {
                     val post = UUID.randomUUID()
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO reply_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
                         VALUES ('$post', '$reply', $number, '投稿者', '', '')
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                     visits.forEach {
-                        sql.executeUpdate("""
+                        sql.executeUpdate(
+                            """
                             INSERT INTO bbs_visit_info
                                 (reply_bbs_id, visit_date, male_count, female_count, unknown_gender_count)
                             VALUES ('$post', $it)
-                        """.trimIndent())
+                            """.trimIndent(),
+                        )
                     }
                 }
                 insertReply(1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 8, 7")
@@ -596,7 +644,9 @@ class AdminApiTest {
         fun checkLive() {
             assertEquals(
                 listOf(4, 2, 4),
-                read("$stores/$reply/visit-summary?date=2026-12-05").let { json -> keys.drop(2).map { json.read<Int>("$.$it") } },
+                read("$stores/$reply/visit-summary?date=2026-12-05").let { json ->
+                    keys.drop(2).map { json.read<Int>("$.$it") }
+                },
             )
             assertEquals(onFifth, rows("/api/admin/visit-summaries/live?date=2026-12-05"))
         }
@@ -615,8 +665,10 @@ class AdminApiTest {
         val second = createStore("店舗B").read<String>("$.id")
         val service = context.getBean(HappingBarService::class.java)
         fun aggregate(now: String = "2026-12-23T12:00:00+09:00") = service.aggregateVisits(
-            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
-            listOf(first, second).map(UUID::fromString), OffsetDateTime.parse(now).toInstant(),
+            LocalDate.parse("2026-12-16"),
+            LocalDate.parse("2026-12-22"),
+            listOf(first, second).map(UUID::fromString),
+            OffsetDateTime.parse(now).toInstant(),
         )
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
@@ -629,21 +681,25 @@ class AdminApiTest {
                     sql.insertPost(store, number, *visits.map { "'$it', 1, 0, 0" }.toTypedArray(), author = author)
                 }
                 fun posts() = rows("SELECT bbs_internal_no FROM single_bbs_info ORDER BY 1").map { it.single() }
-                fun histories(store: String) = rows("""
+                fun histories(store: String) = rows(
+                    """
                     SELECT author_name, page, array_to_string(visit_dates, ',') FROM bbs_author_visit_history
                     WHERE bar_id = '$store' ORDER BY author_name COLLATE "C", page
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 fun history(name: String, page: Int, vararg dates: String) =
                     listOf(name, page.toString(), dates.joinToString(","))
                 val november = (1..9).map { "2026-11-0$it" }.toTypedArray()
 
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates) VALUES
                     ('$first', 'B', 1, '{${november.joinToString(",")}}'),
                     ('$first', 'C', 1, '{${november.joinToString(",")},2026-11-10}'),
                     ('$first', 'C', 2, '{2026-11-11}'),
                     ('$first', 'D', 1, '{${november.joinToString(",")},2026-11-10}')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 val savedId = rows("SELECT id FROM bbs_author_visit_history WHERE author_name = 'B'")
                 insert(first, 1, "A", "2026-12-21") // 新規の投稿者
                 insert(first, 2, " A　", "2026-12-20") // 前後の空白は同じ投稿者とみなす
@@ -682,7 +738,9 @@ class AdminApiTest {
                 // 来店履歴に登録しない投稿も、人数には数える。
                 assertEquals(
                     listOf(listOf("7")),
-                    rows("SELECT male_count FROM store_visitor_summary WHERE bar_id = '$first' AND visit_date = '2026-12-21'"),
+                    rows(
+                        "SELECT male_count FROM store_visitor_summary WHERE bar_id = '$first' AND visit_date = '2026-12-21'",
+                    ),
                 )
 
                 // 店舗の画面には、削除した投稿の人数も含めて表示する。
@@ -711,8 +769,10 @@ class AdminApiTest {
         val other = createStore("対象外").read<String>("$.id")
         val service = context.getBean(HappingBarService::class.java)
         fun aggregate(now: String) = service.aggregateVisits(
-            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
-            listOf(UUID.fromString(id)), OffsetDateTime.parse(now).toInstant(),
+            LocalDate.parse("2026-12-16"),
+            LocalDate.parse("2026-12-22"),
+            listOf(UUID.fromString(id)),
+            OffsetDateTime.parse(now).toInstant(),
         )
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
@@ -722,28 +782,37 @@ class AdminApiTest {
                     }.toList()
                 }
                 fun thread(store: String, number: Int, date: String) = UUID.randomUUID().also {
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
                         VALUES ('$it', '$store', '$date', $number)
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                 }
                 fun reply(number: Int, thread: UUID?, visit: String?, status: String = "AUTO_RULE") {
                     val post = UUID.randomUUID()
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO reply_bbs_info
                             (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, analysis_status,
                              parent_thread_id)
                         VALUES ('$post', '$id', $number, '花子', 'WOMAN', '', '', '$status', ${thread?.let { "'$it'" }})
-                    """.trimIndent())
-                    if (visit != null) sql.executeUpdate(
-                        "INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, female_count) VALUES ('$post', '$visit', 1)",
+                        """.trimIndent(),
                     )
+                    if (visit != null) {
+                        sql.executeUpdate(
+                            "INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, female_count) VALUES ('$post', '$visit', 1)",
+                        )
+                    }
                 }
                 fun posts() = rows("SELECT bbs_internal_no FROM reply_bbs_info ORDER BY 1").map { it.single() }
                 fun threads() = rows("SELECT bbs_internal_no FROM event_thread ORDER BY 1").map { it.single() }
-                fun histories() = rows("SELECT author_name, author_type, array_to_string(visit_dates, ',') FROM bbs_author_visit_history")
+                fun histories() = rows(
+                    "SELECT author_name, author_type, array_to_string(visit_dates, ',') FROM bbs_author_visit_history",
+                )
                 fun women(date: String) = JsonPath.read<Int>(
-                    mvc.perform(get("$stores/$id/visit-summary?date=$date")).andReturn().response.contentAsString, "$.femaleCount",
+                    mvc.perform(get("$stores/$id/visit-summary?date=$date")).andReturn().response.contentAsString,
+                    "$.femaleCount",
                 )
 
                 val past = thread(id, 1, "2026-12-21")
@@ -769,7 +838,10 @@ class AdminApiTest {
                 reply(11, null, "2026-12-21")
                 repeat(2) {
                     aggregate("2026-12-23T05:00:00+09:00")
-                    assertEquals(listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21,2026-12-22")), histories())
+                    assertEquals(
+                        listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21,2026-12-22")),
+                        histories(),
+                    )
                     assertEquals(listOf("13"), posts())
                     assertEquals(listOf("2", "5"), threads())
                     assertEquals(listOf(2, 1), listOf("2026-12-21", "2026-12-22").map(::women))
@@ -795,21 +867,27 @@ class AdminApiTest {
                 }
                 fun aggregate(): List<String> {
                     service.aggregateVisits(
-                        LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
-                        listOf(UUID.fromString(id)), Instant.parse("2026-12-23T03:00:00Z"),
+                        LocalDate.parse("2026-12-16"),
+                        LocalDate.parse("2026-12-22"),
+                        listOf(UUID.fromString(id)),
+                        Instant.parse("2026-12-23T03:00:00Z"),
                     )
-                    return sql.executeQuery("""
+                    return sql.executeQuery(
+                        """
                         SELECT concat_ws(' ', author_name, author_type, page, array_to_string(visit_dates, ','))
                         FROM bbs_author_visit_history ORDER BY author_name COLLATE "C", author_type, page
-                    """.trimIndent()).use { rows ->
+                        """.trimIndent(),
+                    ).use { rows ->
                         generateSequence { if (rows.next()) rows.getString(1) else null }.toList()
                     }
                 }
                 val fullPage = ((1..9).map { "2026-11-0$it" } + "2026-11-10").joinToString(",")
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_author_visit_history (bar_id, author_name, author_type, page, visit_dates) VALUES
                     ('$id', 'A', 'MAN', 1, '{$fullPage}'), ('$id', 'A', 'WOMAN', 1, '{2026-12-01}')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 insert("A", "MAN", "2026-12-20") // 男性のページだけが10件に達している
                 insert("A", "WOMAN", "2026-12-20") // 同じ日でも、それぞれに登録する
                 insert("A", "OTHER", "2026-12-20")
@@ -847,7 +925,12 @@ class AdminApiTest {
                 }
                 assertEquals(
                     listOf(1, 0, 0, 0),
-                    listOf("single_bbs_info", "store_visitor_summary", "bbs_author_visit_history", "bbs_processed_visit")
+                    listOf(
+                        "single_bbs_info",
+                        "store_visitor_summary",
+                        "bbs_author_visit_history",
+                        "bbs_processed_visit",
+                    )
                         .map(::count),
                 )
             }
@@ -870,7 +953,8 @@ class AdminApiTest {
         val second = createStore("店舗B").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, created_at, posted_at, analysis_status,
                          author_type)
@@ -888,7 +972,8 @@ class AdminApiTest {
                         ('$second'::uuid, 6, '2026-12-02 04:59:59+09', 'ERROR'),
                         ('$second'::uuid, 7, '2026-12-03 05:00:00+09', 'ERROR')
                     ) AS posts(bar, n, ts, status)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         val response = mvc.perform(get("/api/admin/analysis-error-posts?date=2026-12-02"))
@@ -929,11 +1014,14 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
                 val thread = UUID.randomUUID()
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
                     VALUES ('$thread', '$second', '2026-12-05', 1)
-                """.trimIndent())
-                sql.executeUpdate("""
+                    """.trimIndent(),
+                )
+                sql.executeUpdate(
+                    """
                     INSERT INTO reply_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status, parent_thread_id)
                     VALUES ('$reply', '$second', 9, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR', '$thread'),
@@ -941,13 +1029,16 @@ class AdminApiTest {
                            (gen_random_uuid(), '$second', 11, '投稿者', '', '', '2026-12-02 12:00+09', 'AUTO_RULE', '$thread'),
                            (gen_random_uuid(), '$second', 12, '投稿者', '', '', '2026-12-03 05:00+09', 'ERROR', '$thread'),
                            (gen_random_uuid(), '$second', 13, '投稿者', '', '', '2026-12-02 04:59:59+09', 'ERROR', NULL)
-                """.trimIndent())
-                sql.executeUpdate("""
+                    """.trimIndent(),
+                )
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status)
                     VALUES (gen_random_uuid(), '$first', 2, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR'),
                            (gen_random_uuid(), '$first', 3, '投稿者', '', '', '2026-12-02 12:00+09', 'ERROR')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
 
                 // 個別投稿型の投稿と合わせて、投稿日時の新しい順、同じ日時なら店舗名順に並べる。
                 val posts = errorPosts()
@@ -957,18 +1048,25 @@ class AdminApiTest {
                     posts.read<List<Map<String, Any?>>>("$").map { it["eventDate"] },
                 )
 
-                fun save(store: String, day: String, women: Int) = mvc.perform(jsonRequest(
-                    put("$stores/$store/posts/$reply/visits"), "visitDate" to day,
-                    "maleCount" to 0, "femaleCount" to women, "unknownGenderCount" to 0,
-                ))
+                fun save(store: String, day: String, women: Int) = mvc.perform(
+                    jsonRequest(
+                        put("$stores/$store/posts/$reply/visits"),
+                        "visitDate" to day,
+                        "maleCount" to 0,
+                        "femaleCount" to women,
+                        "unknownGenderCount" to 0,
+                    ),
+                )
                 save(first, "2026-12-05", 1).andExpect(status().isNotFound)
                 save(second, "2026-12-05", 1).andExpect(status().isNoContent)
                 // 来店日を変えて保存し直しても、来店情報を増やさずに上書きする。
                 save(second, "2026-12-06", 2).andExpect(status().isNoContent)
-                sql.executeQuery("""
+                sql.executeQuery(
+                    """
                     SELECT post.analysis_status, visit.bbs_id, visit.visit_date::text, visit.female_count
                     FROM reply_bbs_info post JOIN bbs_visit_info visit ON visit.reply_bbs_id = post.bbs_id
-                """.trimIndent()).use { rows ->
+                    """.trimIndent(),
+                ).use { rows ->
                     assertEquals(
                         listOf(listOf("MANUAL", null, "2026-12-06", 2)),
                         buildList { while (rows.next()) add((1..4).map(rows::getObject)) },
@@ -993,13 +1091,15 @@ class AdminApiTest {
         val id = createStore("店舗").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status)
                     SELECT gen_random_uuid(), '$id', n, '投稿者', '', '', '2026-12-02 12:00+09', status
                     FROM unnest(enum_range(NULL::bbs_analysis_status) || NULL::bbs_analysis_status)
                         WITH ORDINALITY AS statuses(status, n)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
@@ -1013,12 +1113,14 @@ class AdminApiTest {
         val id = createStore("店舗A").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info
                         (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, posted_at)
                     SELECT gen_random_uuid(), '$id', n, '投稿者', kind, '', '', '2026-12-02 12:00+09'
                     FROM unnest(enum_range(NULL::bbs_author_type)) WITH ORDINALITY AS types(kind, n)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         val response = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
@@ -1035,21 +1137,28 @@ class AdminApiTest {
         val kept = UUID.randomUUID()
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
                     VALUES ('$target', '$id', 1, '投稿者', '', '', '2026-12-02 12:00+09'),
                            ('$kept', '$id', 2, '投稿者', '', '', '2026-12-02 13:00+09')
-                """.trimIndent())
-                sql.executeUpdate("""
+                    """.trimIndent(),
+                )
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_visit_info (bbs_id, visit_date)
                     VALUES ('$target', CURRENT_DATE), ('$target', CURRENT_DATE + 1), ('$kept', CURRENT_DATE)
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 mvc.perform(delete("$stores/$other/posts/$target")).andExpect(status().isNotFound)
                 mvc.perform(delete("$stores/$id/posts/$target")).andExpect(status().isNoContent)
                 mvc.perform(delete("$stores/$id/posts/$target")).andExpect(status().isNotFound)
                 val remaining = mvc.perform(get("$stores/$id/posts?date=2026-12-02"))
                     .andExpect(status().isOk).andReturn().response
-                assertEquals(listOf(kept.toString()), JsonPath.parse(remaining.contentAsString).read<List<String>>("$[*].id"))
+                assertEquals(
+                    listOf(kept.toString()),
+                    JsonPath.parse(remaining.contentAsString).read<List<String>>("$[*].id"),
+                )
                 sql.executeQuery("SELECT bbs_id FROM bbs_visit_info WHERE bbs_id IN ('$target', '$kept')").use {
                     assertTrue(it.next())
                     assertEquals(kept, it.getObject("bbs_id"))
@@ -1084,7 +1193,9 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
                 val failure = assertThrows(SQLException::class.java) {
-                    sql.executeUpdate("UPDATE happing_bar_info SET bbs_analysis_enabled = NULL WHERE id = '$disabledId'")
+                    sql.executeUpdate(
+                        "UPDATE happing_bar_info SET bbs_analysis_enabled = NULL WHERE id = '$disabledId'",
+                    )
                 }
                 assertEquals("23502", failure.sqlState)
             }
@@ -1125,14 +1236,21 @@ class AdminApiTest {
         val post = UUID.randomUUID()
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, posted_at, analysis_status)
                     VALUES ('$post', 1, '投稿者', '', '', '$store', '2026-12-01 12:00+09', 'AUTO_AI')
-                """.trimIndent())
-                fun save(id: String, day: String, men: Int) = mvc.perform(jsonRequest(
-                    put("$stores/$id/posts/$post/visits"), "visitDate" to day, "maleCount" to men,
-                    "femaleCount" to 2, "unknownGenderCount" to 3,
-                ))
+                    """.trimIndent(),
+                )
+                fun save(id: String, day: String, men: Int) = mvc.perform(
+                    jsonRequest(
+                        put("$stores/$id/posts/$post/visits"),
+                        "visitDate" to day,
+                        "maleCount" to men,
+                        "femaleCount" to 2,
+                        "unknownGenderCount" to 3,
+                    ),
+                )
                 fun checkStatus(expected: String) {
                     sql.executeQuery("SELECT analysis_status FROM single_bbs_info WHERE bbs_id = '$post'").use {
                         assertTrue(it.next())
@@ -1144,7 +1262,12 @@ class AdminApiTest {
                 // テスト専用の制約で来店情報の書き込みを失敗させ、投稿側もロールバックされることを確認する。
                 sql.executeUpdate("ALTER TABLE bbs_visit_info ADD CONSTRAINT test_limit CHECK (male_count < 10)")
                 val failure = assertThrows(ServletException::class.java) { save(store, "2026-12-02", 10) }
-                assertTrue(generateSequence<Throwable>(failure) { it.cause }.any { it is SQLException && it.sqlState == "23514" })
+                assertTrue(
+                    generateSequence<Throwable>(failure) { it.cause }.any {
+                        it is SQLException &&
+                            it.sqlState == "23514"
+                    },
+                )
                 checkStatus("AUTO_AI")
                 save(store, "2026-12-02", 1).andExpect(status().isNoContent)
                 checkStatus("MANUAL")
@@ -1176,20 +1299,30 @@ class AdminApiTest {
         val post = UUID.randomUUID()
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, posted_at)
                     VALUES ('$post', 1, '投稿者', '', '', '$store', '2026-12-01 12:00+09')
-                """.trimIndent())
-                sql.executeUpdate("""
+                    """.trimIndent(),
+                )
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES
                     ('$post', '2026-12-01'), ('$post', '2026-12-03')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         fun save(date: String, count: Int) {
-            mvc.perform(jsonRequest(put("$stores/$store/posts/$post/visits"),
-                "visitDate" to date, "maleCount" to count, "femaleCount" to 0, "unknownGenderCount" to 0,
-            )).andExpect(status().isNoContent)
+            mvc.perform(
+                jsonRequest(
+                    put("$stores/$store/posts/$post/visits"),
+                    "visitDate" to date,
+                    "maleCount" to count,
+                    "femaleCount" to 0,
+                    "unknownGenderCount" to 0,
+                ),
+            ).andExpect(status().isNoContent)
         }
         save("2026-12-01", 1)
         save("2026-12-02", 2)
@@ -1212,16 +1345,26 @@ class AdminApiTest {
                         assertEquals(expected, rows.getString(1))
                     }
                 }
-                checkStatus("""
+                checkStatus(
+                    """
                     INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                     VALUES ('$postId', 1, '投稿者', '', '', '$storeId')
-                """.trimIndent(), null)
-                fun update(value: String) = "UPDATE single_bbs_info SET analysis_status = $value WHERE bbs_id = '$postId'"
+                    """.trimIndent(),
+                    null,
+                )
+                fun update(
+                    value: String,
+                ) = "UPDATE single_bbs_info SET analysis_status = $value WHERE bbs_id = '$postId'"
                 for (status in listOf("ERROR", "AUTO_AI", "MANUAL", "AUTO_RULE")) {
                     checkStatus(update("'$status'"), status)
                 }
                 checkStatus(update("NULL"), null)
-                assertEquals("22P02", assertThrows(SQLException::class.java) { sql.executeUpdate(update("'INVALID'")) }.sqlState)
+                assertEquals(
+                    "22P02",
+                    assertThrows(SQLException::class.java) {
+                        sql.executeUpdate(update("'INVALID'"))
+                    }.sqlState,
+                )
             }
         }
     }
@@ -1231,10 +1374,12 @@ class AdminApiTest {
         val first = UUID.fromString(createStore("店舗A").read<String>("$.id"))
         val second = UUID.fromString(createStore("店舗B").read<String>("$.id"))
         dataSource.connection.use { connection ->
-            connection.prepareStatement("""
+            connection.prepareStatement(
+                """
                 INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                 VALUES (gen_random_uuid(), 1, '投稿者', '', '', ?)
-            """.trimIndent()).use { statement ->
+                """.trimIndent(),
+            ).use { statement ->
                 statement.setObject(1, first)
                 statement.executeUpdate()
                 assertEquals("23505", assertThrows(SQLException::class.java) { statement.executeUpdate() }.sqlState)
@@ -1255,13 +1400,17 @@ class AdminApiTest {
                 }
                 val insert = "INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$postId', CURRENT_DATE)"
                 expectError("23503", insert)
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                     VALUES ('$postId', 1, '投稿者', '', '', '$storeId')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 sql.executeUpdate(insert)
                 expectError("23505", insert)
-                sql.executeUpdate("INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$postId', CURRENT_DATE + 1)")
+                sql.executeUpdate(
+                    "INSERT INTO bbs_visit_info (bbs_id, visit_date) VALUES ('$postId', CURRENT_DATE + 1)",
+                )
                 for (column in listOf("male_count", "female_count", "unknown_gender_count")) {
                     expectError("23514", "UPDATE bbs_visit_info SET $column = -1 WHERE bbs_id = '$postId'")
                 }
@@ -1278,10 +1427,12 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
                 val single = sql.insertPost(store, 1, "'2026-12-28', 1, 0, 0")
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                     VALUES ('$reply', 1, '投稿者', '', '', '$store')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 fun insert(singleId: UUID?, replyId: UUID?, date: String) = sql.executeUpdate(
                     "INSERT INTO bbs_visit_info (bbs_id, reply_bbs_id, visit_date) " +
                         "VALUES (${singleId?.let { "'$it'" }}, ${replyId?.let { "'$it'" }}, '$date')",
@@ -1319,10 +1470,12 @@ class AdminApiTest {
                     val store = UUID.randomUUID()
                     sql.executeUpdate("INSERT INTO happing_bar_info (id, name) VALUES ('$store', '店舗')")
                     val post = sql.insertPost("$store", 1, "'2026-12-27', 1, 2, 3", "'2026-12-28', 4, 5, 6")
-                    fun visits() = sql.executeQuery("""
+                    fun visits() = sql.executeQuery(
+                        """
                         SELECT id, bbs_id, visit_date, male_count, female_count, unknown_gender_count
                         FROM bbs_visit_info ORDER BY visit_date
-                    """.trimIndent()).use { buildList { while (it.next()) add((1..6).map(it::getObject)) } }
+                        """.trimIndent(),
+                    ).use { buildList { while (it.next()) add((1..6).map(it::getObject)) } }
                     val before = visits()
                     assertEquals(listOf<Any?>(post, post), before.map { it[1] })
                     flyway.target("26").load().migrate()
@@ -1344,23 +1497,29 @@ class AdminApiTest {
                 connection.createStatement().use { sql ->
                     sql.executeUpdate("SET search_path TO $upgradeSchema")
                     val store = UUID.randomUUID()
-                    sql.executeUpdate("INSERT INTO happing_bar_info (id, name, identifier) VALUES ('$store', '店舗', 'RUSK')")
+                    sql.executeUpdate(
+                        "INSERT INTO happing_bar_info (id, name, identifier) VALUES ('$store', '店舗', 'RUSK')",
+                    )
                     sql.executeUpdate(
                         "INSERT INTO event_thread (bar_id, visit_date) VALUES ('$store', '2026-12-28'), ('$store', '2026-12-29')",
                     )
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO reply_bbs_info
                             (bbs_id, bbs_internal_no, author_name, title, content, bar_id, parent_thread_id)
                         SELECT gen_random_uuid(), 1, '投稿者', '', '', bar_id, thread_id
                         FROM event_thread WHERE visit_date = '2026-12-29'
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                     flyway.target("27").load().migrate()
-                    sql.executeQuery("""
+                    sql.executeQuery(
+                        """
                         SELECT thread.visit_date::text, thread.bbs_internal_no::integer, reply.bbs_internal_no::integer
                         FROM event_thread thread
                         LEFT JOIN reply_bbs_info reply ON reply.parent_thread_id = thread.thread_id
                         ORDER BY 1
-                    """.trimIndent()).use { rows ->
+                        """.trimIndent(),
+                    ).use { rows ->
                         assertEquals(
                             listOf(listOf("2026-12-28", 66411, null), listOf("2026-12-29", 66526, 1)),
                             buildList { while (rows.next()) add((1..3).map(rows::getObject)) },
@@ -1436,10 +1595,12 @@ class AdminApiTest {
                 expectError("23514") { insert(first, "2026/12/28", -1) }
 
                 sql.executeUpdate("UPDATE event_thread SET visit_date = '2026/12/29' WHERE bar_id = '$second'")
-                sql.executeQuery("""
+                sql.executeQuery(
+                    """
                     SELECT thread_id, to_char(visit_date, 'YYYY/MM/DD'), updated_at > created_at
                     FROM event_thread WHERE bar_id = '$second'
-                """.trimIndent()).use { rows ->
+                    """.trimIndent(),
+                ).use { rows ->
                     assertTrue(rows.next())
                     assertNotNull(rows.getObject(1))
                     assertEquals("2026/12/29", rows.getString(2))
@@ -1469,10 +1630,12 @@ class AdminApiTest {
         val thread = UUID.randomUUID()
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun insert(number: Int, parent: UUID?, bar: String = store) = sql.executeUpdate("""
+                fun insert(number: Int, parent: UUID?, bar: String = store) = sql.executeUpdate(
+                    """
                     INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id, parent_thread_id)
                     VALUES (gen_random_uuid(), $number, '投稿者', '', '', '$bar', ${parent?.let { "'$it'" }})
-                """.trimIndent())
+                    """.trimIndent(),
+                )
                 fun expectError(state: String, action: () -> Unit) {
                     assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
                 }
@@ -1480,7 +1643,9 @@ class AdminApiTest {
                     "SELECT parent_thread_id FROM reply_bbs_info ORDER BY bbs_internal_no",
                 ).use { buildList { while (it.next()) add(it.getObject(1)) } }
 
-                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no) VALUES ('$thread', '$store', '2026/12/28', 1)")
+                sql.executeUpdate(
+                    "INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no) VALUES ('$thread', '$store', '2026/12/28', 1)",
+                )
                 insert(1, null)
                 insert(2, thread)
                 insert(3, thread)
@@ -1526,16 +1691,22 @@ class AdminApiTest {
                 expectError("23514") { insert(first, "常連", 2, dates(11)) }
                 expectError("23514") { insert(first, "常連", 2, "{2026/12/01,NULL}") }
 
-                sql.executeQuery("""
+                sql.executeQuery(
+                    """
                     SELECT to_char(visit_dates[10], 'YYYY/MM/DD'), cardinality(visit_dates)
                     FROM bbs_author_visit_history WHERE bar_id = '$first' AND author_name = '常連' AND page = 1
-                """.trimIndent()).use { rows ->
+                    """.trimIndent(),
+                ).use { rows ->
                     assertTrue(rows.next())
                     assertEquals("2026/12/10", rows.getString(1))
                     assertEquals(10, rows.getInt(2))
                 }
-                sql.executeUpdate("UPDATE bbs_author_visit_history SET visit_dates = '{2026/12/23}' WHERE bar_id = '$second'")
-                sql.executeQuery("SELECT id, updated_at > created_at FROM bbs_author_visit_history WHERE bar_id = '$second'").use { rows ->
+                sql.executeUpdate(
+                    "UPDATE bbs_author_visit_history SET visit_dates = '{2026/12/23}' WHERE bar_id = '$second'",
+                )
+                sql.executeQuery(
+                    "SELECT id, updated_at > created_at FROM bbs_author_visit_history WHERE bar_id = '$second'",
+                ).use { rows ->
                     assertTrue(rows.next())
                     assertNotNull(rows.getObject(1))
                     assertTrue(rows.getBoolean(2))
@@ -1558,7 +1729,8 @@ class AdminApiTest {
         val empty = createStore("来店者なし").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO bbs_author_visit_history (bar_id, author_name, page, visit_dates, author_type) VALUES
                     ('$id', '履歴なし', 1, '{}', 'OTHER'),
                     ('$id', '常連', 2, '{2026/12/20}', 'WOMAN'),
@@ -1566,7 +1738,8 @@ class AdminApiTest {
                     ('$id', '常連', 1, '{2026/12/21}', 'MAN'),
                     ('$id', '新規', 1, '{2026/12/22}', 'CAPPLE'),
                     ('$other', '常連', 1, '{2026/12/23}', 'MAN')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         fun visitors(store: String): List<List<Any?>> = JsonPath.read<List<Map<String, Any>>>(
@@ -1594,11 +1767,13 @@ class AdminApiTest {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
         dataSource.connection.use { connection ->
-            connection.prepareStatement("""
+            connection.prepareStatement(
+                """
                 INSERT INTO single_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                 SELECT gen_random_uuid(), n, author, '', '', ?
                 FROM (VALUES (1, '常連'), (2, ' 常連　'), (3, '　')) AS posts(n, author)
-            """.trimIndent()).use {
+                """.trimIndent(),
+            ).use {
                 it.setObject(1, UUID.fromString(first))
                 it.executeUpdate()
             }
@@ -1649,7 +1824,12 @@ class AdminApiTest {
                 exclude(second, "店長")
                 assertEquals("23505", assertThrows(SQLException::class.java) { exclude(first, "店長") }.sqlState)
                 assertEquals("23514", assertThrows(SQLException::class.java) { exclude(first, "　 ") }.sqlState)
-                assertEquals("23503", assertThrows(SQLException::class.java) { exclude(UUID.randomUUID(), "店長") }.sqlState)
+                assertEquals(
+                    "23503",
+                    assertThrows(SQLException::class.java) {
+                        exclude(UUID.randomUUID(), "店長")
+                    }.sqlState,
+                )
             }
             connection.prepareStatement("DELETE FROM happing_bar_info WHERE id = ?").use {
                 it.setObject(1, first)
@@ -1738,10 +1918,12 @@ class AdminApiTest {
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
                 posts.forEachIndexed { index, post ->
-                    sql.executeUpdate("""
+                    sql.executeUpdate(
+                        """
                         INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
                         VALUES ('$post', '$withPosts', $index, '投稿者', '', '')
-                    """.trimIndent())
+                        """.trimIndent(),
+                    )
                 }
             }
         }
@@ -1758,10 +1940,12 @@ class AdminApiTest {
         // 返信投稿型の掲示板の投稿も、続きから解析を始める目印になる。
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                sql.executeUpdate("""
+                sql.executeUpdate(
+                    """
                     INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
                     VALUES (gen_random_uuid(), 1, '投稿者', '', '', '$withPosts')
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
         }
         assertEquals(mapOf<Any?, Any?>(withPosts to true, withoutPosts to false), hasPosts())
@@ -1820,8 +2004,16 @@ class AdminApiTest {
 
         val counts = listedLocations().associate { row -> row["identifier"] to row["storeCount"] }
         assertEquals(
-            mapOf("Kanto" to 4, "Tokyo" to 3, "Kanagawa" to 1, "Shinjuku" to 2, "Ueno" to 1,
-                "Yokohama" to 1, "Kawasaki" to 0, "Kansai" to 0),
+            mapOf(
+                "Kanto" to 4,
+                "Tokyo" to 3,
+                "Kanagawa" to 1,
+                "Shinjuku" to 2,
+                "Ueno" to 1,
+                "Yokohama" to 1,
+                "Kawasaki" to 0,
+                "Kansai" to 0,
+            ),
             counts,
         )
     }
@@ -1833,11 +2025,23 @@ class AdminApiTest {
             .andExpect(status().isBadRequest)
         mvc.perform(jsonRequest(post(locations), "name" to "関東", "identifier" to "Kanto1"))
             .andExpect(status().isBadRequest)
-        mvc.perform(jsonRequest(post(locations), "name" to "新宿", "identifier" to "Shinjuku",
-            "middleCategoryId" to unknownId))
+        mvc.perform(
+            jsonRequest(
+                post(locations),
+                "name" to "新宿",
+                "identifier" to "Shinjuku",
+                "middleCategoryId" to unknownId,
+            ),
+        )
             .andExpect(status().isBadRequest)
-        mvc.perform(jsonRequest(post(locations), "name" to "東京都", "identifier" to "Tokyo",
-            "majorCategoryId" to unknownId))
+        mvc.perform(
+            jsonRequest(
+                post(locations),
+                "name" to "東京都",
+                "identifier" to "Tokyo",
+                "majorCategoryId" to unknownId,
+            ),
+        )
             .andExpect(status().isNotFound)
         createLocation("関東", "Kanto")
         mvc.perform(jsonRequest(post(locations), "name" to "重複", "identifier" to "Kanto"))
@@ -1863,8 +2067,10 @@ class AdminApiTest {
             assertEquals(district.read<String>("$.$field"), updated[field])
         }
         assertEquals(1, updated["storeCount"])
-        assertTrue(OffsetDateTime.parse(updated["updatedAt"] as String)
-            .isAfter(OffsetDateTime.parse(district.read("$.updatedAt"))))
+        assertTrue(
+            OffsetDateTime.parse(updated["updatedAt"] as String)
+                .isAfter(OffsetDateTime.parse(district.read("$.updatedAt"))),
+        )
     }
 
     @Test
@@ -1916,8 +2122,10 @@ class AdminApiTest {
         mvc.perform(jsonRequest(post(stores), "name" to "店舗", "hpHomeUrl" to homeUrl, "hpBbsUrl" to bbsUrl))
             .andExpect(status().isCreated)
 
-        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
-            .andReturn().response.contentAsString)
+        val listed = JsonPath.parse(
+            mvc.perform(get(stores)).andExpect(status().isOk)
+                .andReturn().response.contentAsString,
+        )
         assertEquals(homeUrl, listed.read<String>("\$[0].hpHomeUrl"))
         assertEquals(bbsUrl, listed.read<String>("\$[0].hpBbsUrl"))
 
@@ -1930,12 +2138,16 @@ class AdminApiTest {
     @Test
     fun `creates a store with an identifier and rejects invalid identifiers`() {
         val identifier = "Store_A-01"
-        val created = JsonPath.parse(mvc.perform(jsonRequest(post(stores), "name" to "店舗", "identifier" to identifier))
-            .andExpect(status().isCreated).andReturn().response.contentAsString)
+        val created = JsonPath.parse(
+            mvc.perform(jsonRequest(post(stores), "name" to "店舗", "identifier" to identifier))
+                .andExpect(status().isCreated).andReturn().response.contentAsString,
+        )
         assertEquals(identifier, created.read<String>("$.identifier"))
 
-        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
-            .andReturn().response.contentAsString)
+        val listed = JsonPath.parse(
+            mvc.perform(get(stores)).andExpect(status().isOk)
+                .andReturn().response.contentAsString,
+        )
         assertEquals(identifier, listed.read<String>("$[0].identifier"))
 
         for (invalid in listOf("", "Store/01", "店舗", "a".repeat(33))) {
@@ -1950,8 +2162,10 @@ class AdminApiTest {
         val endpoint = "$stores/$id"
 
         fun update(vararg fields: Pair<String, String>) =
-            JsonPath.parse(mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", *fields))
-                .andExpect(status().isOk).andReturn().response.contentAsString)
+            JsonPath.parse(
+                mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", *fields))
+                    .andExpect(status().isOk).andReturn().response.contentAsString,
+            )
 
         assertEquals("Store_A-01", update("identifier" to "Store_A-01").read<String>("$.identifier"))
         mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "identifier" to "Store/02"))
@@ -1975,8 +2189,10 @@ class AdminApiTest {
         mvc.perform(jsonRequest(put(endpoint), "name" to "店舗", "hpBbsUrl" to "a".repeat(65)))
             .andExpect(status().isBadRequest)
 
-        val listed = JsonPath.parse(mvc.perform(get(stores)).andExpect(status().isOk)
-            .andReturn().response.contentAsString)
+        val listed = JsonPath.parse(
+            mvc.perform(get(stores)).andExpect(status().isOk)
+                .andReturn().response.contentAsString,
+        )
         val store = listed.read<List<Map<String, Any?>>>("\$").single()
         assertEquals(null, store["hpHomeUrl"])
         assertEquals(bbsUrl, store["hpBbsUrl"])
@@ -1997,19 +2213,28 @@ class AdminApiTest {
         assertEquals("店舗名", created.read<String>("$.name"))
         assertEquals(districtId, created.read<String>("$.locationId"))
         assertEquals(createdAt, created.read<String>("$.updatedAt"))
-        val updated = JsonPath.parse(mvc.perform(jsonRequest(put("$stores/$storeId"), "name" to "更新店舗"))
-            .andExpect(status().isOk)
-            .andReturn().response.getContentAsString(Charsets.UTF_8))
+        val updated = JsonPath.parse(
+            mvc.perform(jsonRequest(put("$stores/$storeId"), "name" to "更新店舗"))
+                .andExpect(status().isOk)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
 
         assertEquals("更新店舗", updated.read<String>("$.name"))
         assertEquals(districtId, updated.read<String>("$.locationId"))
         assertEquals(createdAt, updated.read<String>("$.createdAt"))
         assertTrue(OffsetDateTime.parse(updated.read("$.updatedAt")).isAfter(OffsetDateTime.parse(createdAt)))
 
-        val moved = JsonPath.parse(mvc.perform(jsonRequest(put("$stores/$storeId"),
-            "name" to "移転店舗", "locationId" to newDistrictId))
-            .andExpect(status().isOk)
-            .andReturn().response.getContentAsString(Charsets.UTF_8))
+        val moved = JsonPath.parse(
+            mvc.perform(
+                jsonRequest(
+                    put("$stores/$storeId"),
+                    "name" to "移転店舗",
+                    "locationId" to newDistrictId,
+                ),
+            )
+                .andExpect(status().isOk)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
         assertEquals("移転店舗", moved.read<String>("$.name"))
         assertEquals(newDistrictId, moved.read<String>("$.locationId"))
         assertEquals(createdAt, moved.read<String>("$.createdAt"))
@@ -2069,15 +2294,19 @@ class AdminApiTest {
         type: String = "OTHER",
     ): UUID {
         val post = UUID.randomUUID()
-        executeUpdate("""
+        executeUpdate(
+            """
             INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content)
             VALUES ('$post', '$store', $number, '$author', '$type', '', '')
-        """.trimIndent())
+            """.trimIndent(),
+        )
         visits.forEach {
-            executeUpdate("""
+            executeUpdate(
+                """
                 INSERT INTO bbs_visit_info (bbs_id, visit_date, male_count, female_count, unknown_gender_count)
                 VALUES ('$post', $it)
-            """.trimIndent())
+                """.trimIndent(),
+            )
         }
         return post
     }
@@ -2093,13 +2322,19 @@ class AdminApiTest {
         mvc.perform(jsonRequest(patch("$stores/$id/excluded-authors"), "added" to added, "removed" to removed))
 
     private fun createDistrict(name: String, identifier: String, major: String, prefecture: DocumentContext) =
-        createLocation(name, identifier, "majorCategoryId" to major,
-            "middleCategoryId" to prefecture.read<String>("$.middleCategoryId"))
+        createLocation(
+            name,
+            identifier,
+            "majorCategoryId" to major,
+            "middleCategoryId" to prefecture.read<String>("$.middleCategoryId"),
+        )
 
     private fun createLocation(name: String, identifier: String, vararg parents: Pair<String, Any>) =
-        JsonPath.parse(mvc.perform(jsonRequest(post(locations), "name" to name, "identifier" to identifier, *parents))
-            .andExpect(status().isCreated)
-            .andReturn().response.getContentAsString(Charsets.UTF_8))
+        JsonPath.parse(
+            mvc.perform(jsonRequest(post(locations), "name" to name, "identifier" to identifier, *parents))
+                .andExpect(status().isCreated)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
 
     private fun createStore(name: String, locationId: String? = null, identifier: String? = null): DocumentContext {
         val fields = buildList {
@@ -2107,9 +2342,11 @@ class AdminApiTest {
             locationId?.let { add("locationId" to it) }
             identifier?.let { add("identifier" to it) }
         }
-        return JsonPath.parse(mvc.perform(jsonRequest(post(stores), *fields.toTypedArray()))
-            .andExpect(status().isCreated)
-            .andReturn().response.getContentAsString(Charsets.UTF_8))
+        return JsonPath.parse(
+            mvc.perform(jsonRequest(post(stores), *fields.toTypedArray()))
+                .andExpect(status().isCreated)
+                .andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
     }
 
     private fun updateStore(id: String, vararg fields: Pair<String, Any>): DocumentContext = JsonPath.parse(
