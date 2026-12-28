@@ -20,7 +20,7 @@
         <guava.version>33.8.0-jre</guava.version>
         <plexus-utils.version>4.3.0</plexus-utils.version>
         <plexus-utils-3.version>3.7.0</plexus-utils-3.version>
-        <openapi-generator.version>7.28.0</openapi-generator.version>
+        <openapi-generator.version>7.29.0</openapi-generator.version>
     </properties>
     <dependencies>
         <dependency>
