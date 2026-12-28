@@ -17,7 +17,7 @@ interface PostTable {
   created_at: Date;
 }
 
-interface Database {
+export interface Database {
   happing_bar_info: {
     id: string;
     identifier: string | null;

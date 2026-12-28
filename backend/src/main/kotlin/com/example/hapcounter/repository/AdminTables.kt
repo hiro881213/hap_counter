@@ -89,7 +89,7 @@ internal object BbsPosts : PostTable("single_bbs_info", BbsVisits.postId)
 
 /** 返信投稿型の掲示板の投稿 */
 internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId) {
-    private val parentThreadId = javaUUID("parent_thread_id").nullable()
+    val parentThreadId = javaUUID("parent_thread_id").nullable()
 
     override val eventDate get() = EventThreads.visitDate
 
@@ -99,6 +99,7 @@ internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId) 
 /** 返信投稿型の掲示板で、店舗が投稿したイベントのスレッド */
 internal object EventThreads : Table("event_thread") {
     val threadId = javaUUID("thread_id")
+    val storeId = javaUUID("bar_id")
     val visitDate = date("visit_date")
 }
 

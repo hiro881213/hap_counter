@@ -301,6 +301,7 @@ paths:
       description: >-
         After aggregating, moves every post of the given stores whose visits are all before the current business day
         (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
+        Then deletes the event threads whose visit date is before that day, except those that still have replies.
       parameters:
         - name: from
           in: query

@@ -55,7 +55,9 @@ internal class HappingBarService(
         stores.lockVisitHistories()
         stores.deleteProcessedPosts(storeIds)
         stores.aggregateVisits(from, to, storeIds)
-        stores.moveVisitsToHistories(businessDate(now), storeIds)
+        val today = businessDate(now)
+        stores.moveVisitsToHistories(today, storeIds)
+        stores.deletePastEventThreads(today, storeIds)
     }
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit) {

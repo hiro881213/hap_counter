@@ -706,6 +706,84 @@ class AdminApiTest {
     }
 
     @Test
+    fun `aggregating moves past reply posts to the author histories and deletes past event threads without replies`() {
+        val id = createStore("返信型").read<String>("$.id")
+        val other = createStore("対象外").read<String>("$.id")
+        val service = context.getBean(HappingBarService::class.java)
+        fun aggregate(now: String) = service.aggregateVisits(
+            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
+            listOf(UUID.fromString(id)), OffsetDateTime.parse(now).toInstant(),
+        )
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun rows(query: String) = sql.executeQuery(query).use { rows ->
+                    generateSequence {
+                        if (rows.next()) (1..rows.metaData.columnCount).map { rows.getString(it) } else null
+                    }.toList()
+                }
+                fun thread(store: String, number: Int, date: String) = UUID.randomUUID().also {
+                    sql.executeUpdate("""
+                        INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
+                        VALUES ('$it', '$store', '$date', $number)
+                    """.trimIndent())
+                }
+                fun reply(number: Int, thread: UUID?, visit: String?, status: String = "AUTO_RULE") {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, analysis_status,
+                             parent_thread_id)
+                        VALUES ('$post', '$id', $number, '花子', 'WOMAN', '', '', '$status', ${thread?.let { "'$it'" }})
+                    """.trimIndent())
+                    if (visit != null) sql.executeUpdate(
+                        "INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, female_count) VALUES ('$post', '$visit', 1)",
+                    )
+                }
+                fun posts() = rows("SELECT bbs_internal_no FROM reply_bbs_info ORDER BY 1").map { it.single() }
+                fun threads() = rows("SELECT bbs_internal_no FROM event_thread ORDER BY 1").map { it.single() }
+                fun histories() = rows("SELECT author_name, author_type, array_to_string(visit_dates, ',') FROM bbs_author_visit_history")
+                fun women(date: String) = JsonPath.read<Int>(
+                    mvc.perform(get("$stores/$id/visit-summary?date=$date")).andReturn().response.contentAsString, "$.femaleCount",
+                )
+
+                val past = thread(id, 1, "2026-12-21")
+                val unresolved = thread(id, 2, "2026-12-21") // 要確認の返信が残っている
+                val latest = thread(id, 3, "2026-12-22")
+                thread(id, 4, "2026-12-20") // 返信がない
+                thread(other, 5, "2026-12-21") // 集計の対象外の店舗
+                reply(11, past, "2026-12-21")
+                reply(12, unresolved, "2026-12-21")
+                reply(13, unresolved, null, "ERROR")
+                reply(14, latest, "2026-12-22")
+                reply(15, null, "2026-12-20") // 通常の投稿
+                sql.insertPost(id, 16, "'2026-12-19', 0, 1, 0", author = "花子", type = "WOMAN")
+
+                // 来店日は日本時間の5:00に過ぎる。
+                aggregate("2026-12-23T04:59:59+09:00")
+                assertEquals(listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21")), histories())
+                assertEquals(listOf("13", "14"), posts())
+                assertEquals(listOf("2", "3", "5"), threads())
+                assertEquals(2, women("2026-12-21"))
+
+                // 集計と同時に動いたBBS解析が処理済みの返信を登録し直しても、二重に数えずに削除する。
+                reply(11, null, "2026-12-21")
+                repeat(2) {
+                    aggregate("2026-12-23T05:00:00+09:00")
+                    assertEquals(listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21,2026-12-22")), histories())
+                    assertEquals(listOf("13"), posts())
+                    assertEquals(listOf("2", "5"), threads())
+                    assertEquals(listOf(2, 1), listOf("2026-12-21", "2026-12-22").map(::women))
+                }
+
+                // 残っていた返信がなくなれば、次の集計でスレッドも削除する。
+                sql.executeUpdate("DELETE FROM reply_bbs_info")
+                aggregate("2026-12-23T05:00:00+09:00")
+                assertEquals(listOf("5"), threads())
+            }
+        }
+    }
+
+    @Test
     fun `aggregating keeps separate histories for authors with the same name but different types`() {
         val id = createStore("店舗").read<String>("$.id")
         val service = context.getBean(HappingBarService::class.java)

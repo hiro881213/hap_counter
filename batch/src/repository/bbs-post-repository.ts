@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { Kysely } from 'kysely';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { getDatabase } from './database.ts';
+import { getDatabase, type Database } from './database.ts';
 
 // single_bbs_info と reply_bbs_info の VARCHAR の上限文字数。
 const maxLength = { authorName: 32, title: 126, content: 300 } as const;
@@ -30,9 +31,14 @@ export function postValues(storeId: string, post: BbsPost, executedAt: Date) {
   };
 }
 
-export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], executedAt: Date): Promise<void> {
-  // 来店履歴に登録して削除した投稿は、二重に数えないよう登録し直さない。
-  const processed = await getDatabase()
+/** 来店履歴に登録して削除した投稿は、二重に数えないよう登録し直さないため除く。 */
+export async function withoutProcessed<Post extends BbsPost>(
+  db: Kysely<Database>,
+  storeId: string,
+  posts: readonly Post[],
+): Promise<Post[]> {
+  if (!posts.length) return [];
+  const processed = await db
     .selectFrom('bbs_processed_visit')
     .select('bbs_internal_no')
     .where('bar_id', '=', storeId)
@@ -43,7 +49,11 @@ export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], e
     )
     .execute();
   const processedNos = new Set(processed.map(row => row.bbs_internal_no));
-  const newPosts = posts.filter(post => !processedNos.has(post.internalNo));
+  return posts.filter(post => !processedNos.has(post.internalNo));
+}
+
+export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], executedAt: Date): Promise<void> {
+  const newPosts = await withoutProcessed(getDatabase(), storeId, posts);
   if (!newPosts.length) return;
   await getDatabase()
     .insertInto('single_bbs_info')

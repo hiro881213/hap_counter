@@ -239,12 +239,14 @@ internal class HappingBarRepository {
 
     /** 集計と同時にBBS解析が動き、処理済みの投稿が再び登録されていた場合は、二重に数えないよう削除する。 */
     fun deleteProcessedPosts(storeIds: List<UUID>) {
-        BbsPosts.deleteWhere {
-            (storeId inList storeIds) and exists(
-                ProcessedVisits.select(ProcessedVisits.storeId).where {
-                    (ProcessedVisits.storeId eq storeId) and (ProcessedVisits.internalNo eq internalNo)
-                },
-            )
+        postTables.forEach { table ->
+            table.deleteWhere {
+                (table.storeId inList storeIds) and exists(
+                    ProcessedVisits.select(ProcessedVisits.storeId).where {
+                        (ProcessedVisits.storeId eq table.storeId) and (ProcessedVisits.internalNo eq table.internalNo)
+                    },
+                )
+            }
         }
     }
 
@@ -252,46 +254,68 @@ internal class HappingBarRepository {
      * 指定した店舗の、来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
      * 名前を入力していない投稿は誰の来店か分からないため、来店履歴には登録しない。
      */
-    fun moveVisitsToHistories(today: LocalDate, storeIds: List<UUID>) {
+    fun moveVisitsToHistories(today: LocalDate, storeIds: List<UUID>) =
+        postTables.forEach { moveVisitsToHistories(it, today, storeIds) }
+
+    private fun moveVisitsToHistories(table: PostTable, today: LocalDate, storeIds: List<UUID>) {
         fun visitsOf(condition: Op<Boolean>) =
-            BbsVisits.select(BbsVisits.postId).where { (BbsVisits.postId eq BbsPosts.postId) and condition }
+            BbsVisits.select(table.visitPostId).where { (table.visitPostId eq table.postId) and condition }
 
         // 集計中に管理画面で保存された来店情報を失わないよう、投稿をロックしてから来店情報を読む。
-        val lockedIds = BbsPosts.select(BbsPosts.postId)
+        val lockedIds = table.select(table.postId)
             .where {
-                (BbsPosts.storeId inList storeIds) and
+                (table.storeId inList storeIds) and
                     exists(visitsOf(BbsVisits.visitDate less today)) and
                     notExists(visitsOf(BbsVisits.visitDate greaterEq today))
             }
             .forUpdate()
-            .map { it[BbsPosts.postId] }
+            .map { it[table.postId] }
         val posts = lockedIds.chunked(maxListSize).flatMap { ids ->
-            BbsPosts.join(BbsVisits, JoinType.INNER, BbsPosts.postId, BbsVisits.postId)
+            table.join(BbsVisits, JoinType.INNER, table.postId, table.visitPostId)
                 .select(
-                    listOf(BbsPosts.postId, BbsPosts.storeId, BbsPosts.internalNo, BbsPosts.author, BbsPosts.authorType) +
+                    listOf(table.postId, table.storeId, table.internalNo, table.author, table.authorType) +
                         BbsVisits.columns,
                 )
-                .where { BbsPosts.postId inList ids }
+                .where { table.postId inList ids }
                 .toList()
-        }.groupBy { it[BbsPosts.postId] }.filterValues { rows -> rows.all { it[BbsVisits.visitDate] < today } }
+        }.groupBy { it[table.postId] }.filterValues { rows -> rows.all { it[BbsVisits.visitDate] < today } }
         if (posts.isEmpty()) return
 
         val rows = posts.values.flatten()
         saveHistories(
             rows.groupBy(
-                { HistoryAuthor(it[BbsPosts.storeId], it[BbsPosts.author].trim(), it[BbsPosts.authorType]) },
+                { HistoryAuthor(it[table.storeId], it[table.author].trim(), it[table.authorType]) },
                 { it[BbsVisits.visitDate] },
             ).filterKeys { it.name.isNotEmpty() && it.name !in anonymousAuthors },
         )
         ProcessedVisits.batchInsert(rows, shouldReturnGeneratedValues = false) { row ->
-            this[ProcessedVisits.storeId] = row[BbsPosts.storeId]
-            this[ProcessedVisits.internalNo] = row[BbsPosts.internalNo]
+            this[ProcessedVisits.storeId] = row[table.storeId]
+            this[ProcessedVisits.internalNo] = row[table.internalNo]
             this[ProcessedVisits.visitDate] = row[BbsVisits.visitDate]
             this[ProcessedVisits.maleCount] = row[BbsVisits.maleCount]
             this[ProcessedVisits.femaleCount] = row[BbsVisits.femaleCount]
             this[ProcessedVisits.unknownGenderCount] = row[BbsVisits.unknownGenderCount]
         }
-        posts.keys.chunked(maxListSize).forEach { ids -> BbsPosts.deleteWhere { postId inList ids } }
+        posts.keys.chunked(maxListSize).forEach { ids -> table.deleteWhere { table.postId inList ids } }
+    }
+
+    /**
+     * 指定した店舗の、来店日が today より前のイベントスレッドを削除する。
+     * 要確認などで返信が残っているスレッドは、その返信の来店日が分からなくならないよう残す。
+     */
+    fun deletePastEventThreads(today: LocalDate, storeIds: List<UUID>) {
+        // BBS解析が返信を登録している間は待ち、登録された返信を確認してから削除できるよう、先にロックする。
+        val pastIds = EventThreads.select(EventThreads.threadId)
+            .where { (EventThreads.storeId inList storeIds) and (EventThreads.visitDate less today) }
+            .forUpdate()
+            .map { it[EventThreads.threadId] }
+        pastIds.chunked(maxListSize).forEach { ids ->
+            EventThreads.deleteWhere {
+                (threadId inList ids) and notExists(
+                    ReplyPosts.select(ReplyPosts.postId).where { ReplyPosts.parentThreadId eq threadId },
+                )
+            }
+        }
     }
 
     /** 来店履歴で同じ人とみなす単位。投稿者名が同じでも、性別が違えば別の人とする。 */
