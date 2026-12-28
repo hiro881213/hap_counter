@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
-import type { BbsPost } from '../model/bbs-post.ts';
+import { ruskHtml } from '../analyzer/rusk-testing.ts';
+import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import { analyzeBbs } from './analyze-bbs.ts';
 
 const id = '550e8400-e29b-41d4-a716-446655440000';
@@ -831,4 +832,60 @@ test('投稿Noまでの解析では、登録済みの最大の投稿Noより新�
   // 登録済みの投稿がなければ最新のページだけを保存する。
   assert.equal(await run(null), pages[0]);
   assert.deepEqual(saved()[1], ['8', '10', '9']);
+});
+
+test('RUSK は全ページのイベントと投稿を1件ずつにまとめて履歴より先に保存し、途中のページで失敗したら保存しない', async t => {
+  const date = '2026/12/27(Sun) 23:00:00';
+  const event = {
+    no: 10,
+    name: 'BAR RUSK',
+    title: '12月28日(月)の営業',
+    date,
+    replies: [{ no: 11, name: '花子', sex: '(女性)', date }],
+  };
+  const visitor = (no: number) => ({ no, name: `客${no}`, sex: '(男性)', date });
+  // 取得の途中で投稿が増えると、イベントのスレッドも通常の投稿も次のページに再び現れる。
+  const pages = [[event, visitor(20)], [event, visitor(20), visitor(15)], [visitor(9)]].map(ruskHtml);
+  const accessBbs = async (url: string) => pages[Number(new URL(url).searchParams.get('page') ?? 0) / 10];
+  const saveResult = t.mock.fn(async (..._args: unknown[]) => {});
+  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs, _at: Date) => {
+    assert.equal(saveResult.mock.callCount(), 0);
+  });
+  const options = {
+    findStore: async () => ({ ...store, identifier: 'RUSK', excludedAuthors: ['BAR RUSK'], latestPostNo: '9' }),
+    savePosts: async () => assert.fail('個別投稿型の投稿として保存しない'),
+    saveReplies,
+    saveResult,
+    untilSavedPost: true,
+  };
+  assert.equal(await analyzeBbs(id, { ...options, accessBbs }), pages.join('\n'));
+  assert.equal(saveReplies.mock.callCount(), 1);
+  const [storeId, { events, posts }] = saveReplies.mock.calls[0].arguments;
+  assert.equal(storeId, id);
+  assert.deepEqual(events, [{ internalNo: '10', visitDate: '2026-12-28' }]);
+  assert.deepEqual(
+    posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
+    [
+      ['11', '10'],
+      ['20', null],
+      ['15', null],
+      ['9', null],
+    ],
+  );
+
+  await assert.rejects(
+    analyzeBbs(id, {
+      ...options,
+      accessBbs: async url => {
+        if (url.includes('page=')) throw new Error('HTTP 503');
+        return pages[0];
+      },
+    }),
+    /HTTP 503/,
+  );
+  assert.equal(saveReplies.mock.callCount(), 1);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments[1]),
+    ['SUCCESS', 'ERROR'],
+  );
 });

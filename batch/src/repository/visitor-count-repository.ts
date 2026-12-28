@@ -11,10 +11,13 @@ export type UncountedPost = BbsPost & {
   eventDate: string | null;
 };
 
-/** count が null の投稿は、ルールで読めなかった要確認の投稿として保存する。 */
+/**
+ * count が null の投稿は、ルールで読めなかった要確認の投稿として、来店日と人数なしで保存する。
+ * 来店日を1つに決められなかった投稿は visitDate も null になる。
+ */
 export interface VisitorAnalysis {
   postId: string;
-  visitDate: string;
+  visitDate: string | null;
   count: VisitorCount | null;
 }
 

@@ -1,7 +1,6 @@
 import { readVisitDate } from '../analyzer/visit-date.ts';
 import { countVisitors, type VisitorCountResult } from '../analyzer/visitor-count.ts';
 import { findUncountedPosts, saveVisitorAnalyses } from '../repository/visitor-count-repository.ts';
-import { businessDate } from '../shared/business-date.ts';
 
 const unclearVisitDate: VisitorCountResult = { count: null, reason: '別の日の来店の可能性' };
 
@@ -38,9 +37,7 @@ export async function analyzeVisitors({
     } else {
       summary.review.push({ storeId: post.storeId, internalNo: post.internalNo, reason: result.reason });
     }
-    // 要確認の投稿は来店日を保存しないため、来店日が決まらない場合は投稿日を入れておく。
-    const visitDate = visit?.visitDate ?? businessDate(post.postedAt ?? post.createdAt);
-    return { postId: post.id, visitDate, count: result.count };
+    return { postId: post.id, visitDate: visit?.visitDate ?? null, count: result.count };
   });
   if (!dryRun) summary.saved = await save(analyses);
   return summary;

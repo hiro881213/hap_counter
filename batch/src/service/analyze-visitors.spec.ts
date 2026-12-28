@@ -100,6 +100,11 @@ test('「明日」と曜日の略記の来店日で保存し、決められな�
     saved.filter(({ count }) => count),
     ['1', '2', '3'].map(no => ({ postId: `post-${no}`, visitDate: '2026-12-18', count: man })),
   );
+  // 来店日を1つに決められない投稿は、来店日なしの要確認とする。
+  assert.deepEqual(
+    saved.filter(({ visitDate }) => !visitDate).map(({ postId }) => postId),
+    ['post-4', 'post-5'],
+  );
   assert.deepEqual(
     result.review.map(({ internalNo, reason }) => [internalNo, reason]),
     [
