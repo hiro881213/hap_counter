@@ -77,3 +77,35 @@ test('イベントへの返信は親スレッドの来店日とし、日付の�
     { postId: 'post-3', visitDate: '2026-12-17', count: null },
   ]);
 });
+
+test('「明日」と曜日の略記の来店日で保存し、決められない投稿は要確認とする', async () => {
+  // 2026-12-17 は木曜日。
+  let saved: readonly VisitorAnalysis[] = [];
+  const result = await analyzeVisitors({
+    findPosts: async () => [
+      post('1', { content: '明日行きます' }),
+      post('2', { title: '金夜' }),
+      post('3', { content: '明日行きます', eventDate: '2026-12-18' }),
+      post('4', { content: '明日行きます', eventDate: '2026-12-19' }),
+      post('5', { title: '金夜か土昼' }),
+      post('6', { content: '明日行けたら行きます' }),
+    ],
+    save: async analyses => {
+      saved = analyses;
+      return analyses.length;
+    },
+  });
+  const man = { male: 1, female: 0 };
+  assert.deepEqual(
+    saved.filter(({ count }) => count),
+    ['1', '2', '3'].map(no => ({ postId: `post-${no}`, visitDate: '2026-12-18', count: man })),
+  );
+  assert.deepEqual(
+    result.review.map(({ internalNo, reason }) => [internalNo, reason]),
+    [
+      ['4', '別の日の来店の可能性'],
+      ['5', '別の日の来店の可能性'],
+      ['6', '来店が未定'],
+    ],
+  );
+});

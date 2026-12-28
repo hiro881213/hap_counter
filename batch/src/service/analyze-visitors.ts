@@ -1,6 +1,9 @@
-import { countVisitors } from '../analyzer/visitor-count.ts';
+import { readVisitDate } from '../analyzer/visit-date.ts';
+import { countVisitors, type VisitorCountResult } from '../analyzer/visitor-count.ts';
 import { findUncountedPosts, saveVisitorAnalyses } from '../repository/visitor-count-repository.ts';
 import { businessDate } from '../shared/business-date.ts';
+
+const unclearVisitDate: VisitorCountResult = { count: null, reason: '別の日の来店の可能性' };
 
 export interface VisitorAnalysisSummary {
   counted: number;
@@ -25,7 +28,9 @@ export async function analyzeVisitors({
   const summary: VisitorAnalysisSummary = { counted: 0, male: 0, female: 0, review: [], saved: 0 };
   const analyses = (await findPosts()).map(post => {
     // イベントへの返信のタイトルは、イベントのタイトル（日付や企画名）の写しで来店の記載ではないため、本文だけで数える。
-    const result = countVisitors(post.eventDate ? { ...post, title: '' } : post);
+    const { title, content } = post;
+    const visit = readVisitDate({ title: post.eventDate ? '' : title, content }, post);
+    const result = visit ? countVisitors({ ...post, ...visit.text }) : unclearVisitDate;
     if (result.count) {
       summary.counted++;
       summary.male += result.count.male;
@@ -33,8 +38,8 @@ export async function analyzeVisitors({
     } else {
       summary.review.push({ storeId: post.storeId, internalNo: post.internalNo, reason: result.reason });
     }
-    // 親スレッドがあればその来店日とする。投稿日時が不明な場合は、画面の投稿日付と同じく取得日時を使う。
-    const visitDate = post.eventDate ?? businessDate(post.postedAt ?? post.createdAt);
+    // 要確認の投稿は来店日を保存しないため、来店日が決まらない場合は投稿日を入れておく。
+    const visitDate = visit?.visitDate ?? businessDate(post.postedAt ?? post.createdAt);
     return { postId: post.id, visitDate, count: result.count };
   });
   if (!dryRun) summary.saved = await save(analyses);
