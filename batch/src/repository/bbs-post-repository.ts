@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { getDatabase } from './database.ts';
 
-// single_bbs_info の VARCHAR の上限文字数。
+// single_bbs_info と reply_bbs_info の VARCHAR の上限文字数。
 const maxLength = { authorName: 32, title: 126, content: 300 } as const;
 
 /**
@@ -13,6 +13,21 @@ export function truncateToLength(value: string, length: number): string {
   if (value.length <= length) return value;
   const chars = Array.from(value);
   return chars.length <= length ? value : chars.slice(0, length).join('');
+}
+
+/** 投稿を、個別投稿型と返信投稿型のテーブルに共通する列の値に変換する。 */
+export function postValues(storeId: string, post: BbsPost, executedAt: Date) {
+  return {
+    bbs_id: randomUUID(),
+    bar_id: storeId,
+    bbs_internal_no: post.internalNo,
+    author_name: truncateToLength(post.authorName, maxLength.authorName),
+    title: truncateToLength(post.title, maxLength.title),
+    content: truncateToLength(post.content, maxLength.content),
+    created_at: executedAt,
+    posted_at: post.postedAt,
+    author_type: post.authorType,
+  };
 }
 
 export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], executedAt: Date): Promise<void> {
@@ -32,19 +47,7 @@ export async function saveBbsPosts(storeId: string, posts: readonly BbsPost[], e
   if (!newPosts.length) return;
   await getDatabase()
     .insertInto('single_bbs_info')
-    .values(
-      newPosts.map(post => ({
-        bbs_id: randomUUID(),
-        bar_id: storeId,
-        bbs_internal_no: post.internalNo,
-        author_name: truncateToLength(post.authorName, maxLength.authorName),
-        title: truncateToLength(post.title, maxLength.title),
-        content: truncateToLength(post.content, maxLength.content),
-        created_at: executedAt,
-        posted_at: post.postedAt,
-        author_type: post.authorType,
-      })),
-    )
+    .values(newPosts.map(post => postValues(storeId, post, executedAt)))
     .onConflict(conflict => conflict.columns(['bar_id', 'bbs_internal_no']).doNothing())
     .execute();
 }

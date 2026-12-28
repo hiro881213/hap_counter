@@ -1457,6 +1457,16 @@ class AdminApiTest {
         assertEquals(true, hasPosts()[withPosts])
         mvc.perform(delete("$stores/$withPosts/posts/${posts[1]}")).andExpect(status().isNoContent)
         assertEquals(false, hasPosts()[withPosts])
+        // 返信投稿型の掲示板の投稿も、続きから解析を始める目印になる。
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
+                    VALUES (gen_random_uuid(), 1, '投稿者', '', '', '$withPosts')
+                """.trimIndent())
+            }
+        }
+        assertEquals(mapOf<Any?, Any?>(withPosts to true, withoutPosts to false), hasPosts())
     }
 
     @Test

@@ -13,6 +13,7 @@ const post = (internalNo: string, fields: Partial<UncountedPost> = {}): Uncounte
   content: '行きます',
   postedAt: new Date('2026-12-17T12:00:00+09:00'),
   createdAt: new Date('2026-12-18T12:00:00+09:00'),
+  eventDate: null,
   ...fields,
 });
 
@@ -54,4 +55,25 @@ test('dryRun では保存せず、集計だけを返す', async () => {
   });
   assert.equal(result.counted, 1);
   assert.equal(result.saved, 0);
+});
+
+test('イベントへの返信は親スレッドの来店日とし、日付の入ったタイトルを除いて数える', async () => {
+  const title = 'Re: 12月18日(金)の営業◆昼の部：月一パーティー';
+  let saved: readonly VisitorAnalysis[] = [];
+  await analyzeVisitors({
+    findPosts: async () => [
+      post('1', { title, eventDate: '2026-12-18' }),
+      post('2', { title, eventDate: '2026-12-18', content: '友達と行きます' }),
+      post('3', { title }),
+    ],
+    save: async analyses => {
+      saved = analyses;
+      return analyses.length;
+    },
+  });
+  assert.deepEqual(saved, [
+    { postId: 'post-1', visitDate: '2026-12-18', count: { male: 1, female: 0 } },
+    { postId: 'post-2', visitDate: '2026-12-18', count: null },
+    { postId: 'post-3', visitDate: '2026-12-17', count: null },
+  ]);
 });

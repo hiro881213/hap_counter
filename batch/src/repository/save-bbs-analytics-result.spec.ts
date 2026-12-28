@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { ruskHtml } from '../analyzer/rusk-testing.ts';
 import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { findAnalysisStore } from './store-repository.ts';
@@ -412,6 +413,53 @@ test(
           assert.deepEqual(await saved(otherStore), [[1, 'AUTO_RULE', '2026-12-16', 1, 0, 0]]);
         },
       );
+      await t.test('RUSK はイベントスレッドと投稿を重複なく登録し、人数解析で来店日を使い分ける', async () => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url, post_type)
+           VALUES ($1, '返信型店舗', 'RUSK', 'https://example.org/bbs/', 'REPLY')`,
+          [id],
+        );
+        await client.query("INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES ($1, '店舗')", [id]);
+        const date = '2026/12/27(Sun) 23:00:00';
+        const event = {
+          no: 10,
+          name: '店舗',
+          title: '12月28日(月)の営業',
+          date,
+          replies: [{ no: 11, name: '花子', sex: '(女性)', date }],
+        };
+        const visitor = { no: 12, name: '太郎', sex: '(男性)', date };
+        const run = (...threads: Parameters<typeof ruskHtml>[0]) =>
+          analyzeBbs(id, { accessBbs: async () => ruskHtml(threads), skipRecentSuccess: false, untilSavedPost: true });
+        await run(event, visitor);
+        assert.equal((await findAnalysisStore(id))?.latestPostNo, '12');
+        // 登録済みの最大の投稿Noより小さくても、未登録の返信は同じスレッドに登録する。
+        const late = { no: 9, name: '友子', sex: '(女性)', date, content: '友達と行きます' };
+        await run({ ...event, replies: [...event.replies, late] }, visitor);
+        const threads = await client.query('SELECT visit_date::text FROM event_thread WHERE bar_id = $1', [id]);
+        assert.deepEqual(threads.rows, [{ visit_date: '2026-12-28' }]);
+
+        assert.equal((await analyzeVisitors()).saved, 3);
+        assert.equal((await analyzeVisitors()).saved, 0);
+        const { rows } = await client.query(
+          `SELECT bbs_internal_no::integer AS no, thread.visit_date::text AS event, analysis_status AS status,
+                  visit.visit_date::text AS date, male_count AS male, female_count AS female
+           FROM reply_bbs_info post
+           LEFT JOIN event_thread thread ON thread.thread_id = post.parent_thread_id
+           LEFT JOIN bbs_visit_info visit ON visit.reply_bbs_id = post.bbs_id
+           WHERE post.bar_id = $1 ORDER BY no`,
+          [id],
+        );
+        assert.deepEqual(
+          rows.map(row => Object.values(row)),
+          [
+            [9, '2026-12-28', 'ERROR', null, null, null],
+            [11, '2026-12-28', 'AUTO_RULE', '2026-12-28', 0, 1],
+            [12, null, 'AUTO_RULE', '2026-12-27', 1, 0],
+          ],
+        );
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);

@@ -73,6 +73,11 @@ internal object BbsPosts : Table("single_bbs_info") {
     val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
 }
 
+/** 返信投稿型の掲示板の投稿 */
+internal object ReplyPosts : Table("reply_bbs_info") {
+    val storeId = javaUUID("bar_id")
+}
+
 internal object StoreVisitorSummaries : Table("store_visitor_summary") {
     val storeId = javaUUID("bar_id")
     val visitDate = date("visit_date")

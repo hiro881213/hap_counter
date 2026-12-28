@@ -70,6 +70,7 @@ internal class HappingBarRepository {
         val executedAt = latest[AnalyticsResults.executedAt]
         // 来店履歴に登録して削除した投稿も、BBS解析を続きから始める目印になる。
         val hasPosts = exists(BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq Stores.id }) or
+            exists(ReplyPosts.select(ReplyPosts.storeId).where { ReplyPosts.storeId eq Stores.id }) or
             exists(ProcessedVisits.select(ProcessedVisits.storeId).where { ProcessedVisits.storeId eq Stores.id })
         return Stores.join(latest, JoinType.LEFT, lateral = true, additionalConstraint = { Op.TRUE })
             .select(Stores.columns + listOf(status, executedAt, hasPosts))
