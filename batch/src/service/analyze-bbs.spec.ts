@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
-import { ruskHtml } from '../analyzer/rusk-testing.ts';
+import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
 import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import { analyzeBbs } from './analyze-bbs.ts';
 
@@ -845,7 +845,7 @@ test('RUSK は全ページのイベントと投稿を1件ずつにまとめて�
   };
   const visitor = (no: number) => ({ no, name: `客${no}`, sex: '(男性)', date });
   // 取得の途中で投稿が増えると、イベントのスレッドも通常の投稿も次のページに再び現れる。
-  const pages = [[event, visitor(20)], [event, visitor(20), visitor(15)], [visitor(9)]].map(ruskHtml);
+  const pages = [[event, visitor(20)], [event, visitor(20), visitor(15)], [visitor(9)]].map(threadBbsHtml);
   const accessBbs = async (url: string) => pages[Number(new URL(url).searchParams.get('page') ?? 0) / 10];
   const saveResult = t.mock.fn(async (..._args: unknown[]) => {});
   const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs, _at: Date) => {

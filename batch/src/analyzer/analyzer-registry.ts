@@ -8,6 +8,7 @@ import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchEve, parseEve } from './eve.ts';
 import { fetchGently, parseGently } from './gently.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
+import { fetchHoneyTrap, parseHoneyTrap } from './honey-trap.ts';
 import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { fetchMadonna, parseMadonna } from './madonna.ts';
 import { fetchPapillon, parsePapillon } from './papillon.ts';
@@ -141,6 +142,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchRusk,
       parseReplyBbs: parseRusk,
+      join: joinHtml,
+    },
+  ],
+  [
+    'HONEY_TRAP',
+    {
+      fetch: fetchHoneyTrap,
+      parseReplyBbs: parseHoneyTrap,
       join: joinHtml,
     },
   ],

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AnalysisRange } from '../model/bbs-analytics.ts';
-import { ruskHtml, type FakeThread } from './rusk-testing.ts';
-import { fetchRusk, parseEventDate, parseRusk, ruskPageUrl } from './rusk.ts';
+import { threadBbsHtml, type FakeThread } from './thread-bbs-testing.ts';
+import { createThreadBbs, parseEventDate, threadPageUrl } from './thread-bbs.ts';
 
 const url = new URL('https://example.org/bbs/');
 const staff = ['BAR RUSK'];
+const bbs = createThreadBbs({ pagesPerDay: 2 });
 const event = (no: number, title: string, date: string, replies: FakeThread['replies'] = []): FakeThread => ({
   no,
   name: 'BAR RUSK',
@@ -22,7 +23,7 @@ const visitor = (no: number, date = '2026/12/28(Mon) 12:00:00', replies: FakeThr
 });
 
 test('イベントへの返信に来店日を付け、通常の投稿は返信を除いて返す', () => {
-  const html = ruskHtml([
+  const html = threadBbsHtml([
     event(1, '《イベント前日予告専用》12月29日(火)BAR RUSKの営業◆昼&amp;夜', '2026/12/28(Mon) 11:50:03', [
       { no: 5, name: ' 花子 ', sex: '(女性)', date: '2026/12/29(Tue) 04:59:59', content: '昼に<br>行きます' },
       { no: 6, name: 'BAR RUSK', date: '2026/12/28(Mon) 13:00:00' },
@@ -37,7 +38,7 @@ test('イベントへの返信に来店日を付け、通常の投稿は返信�
       { no: 10, name: '客4', sex: '(男性)', date: '2026/12/28(Mon) 17:00:00' },
     ]),
   ]);
-  const { events, posts } = parseRusk(html, staff);
+  const { events, posts } = bbs.parse(html, staff);
   assert.deepEqual(events, [
     { internalNo: '1', visitDate: '2026-12-29' },
     { internalNo: '2', visitDate: '2026-12-24' },
@@ -60,11 +61,11 @@ test('イベントへの返信に来店日を付け、通常の投稿は返信�
       ['4', 'MAN', null],
     ],
   );
-  assert.throws(() => parseRusk(' ', staff), /HTMLが空/);
+  assert.throws(() => bbs.parse(' ', staff), /HTMLが空/);
 });
 
 test('取得日付は5:00区切りの投稿日で絞り込み、該当する投稿のないイベントは返さない', () => {
-  const html = ruskHtml([
+  const html = threadBbsHtml([
     event(1, '12月29日(火)の営業', '2026/12/28(Mon) 11:50:03', [
       { no: 5, name: 'A', date: '2026/12/29(Tue) 04:59:59' },
       { no: 6, name: 'B', date: '2026/12/29(Tue) 05:00:00' },
@@ -73,7 +74,7 @@ test('取得日付は5:00区切りの投稿日で絞り込み、該当する投�
     visitor(3, '2026/12/29(Tue) 05:00:00'),
   ]);
   const parse = (range: AnalysisRange) => {
-    const { events, posts } = parseRusk(html, staff, range);
+    const { events, posts } = bbs.parse(html, staff, range);
     return [events.map(event => event.visitDate), posts.map(post => post.internalNo)];
   };
   assert.deepEqual(parse({ targetDate: '2026-12-28' }), [['2026-12-29'], ['5']]);
@@ -110,14 +111,14 @@ function fakeBbs(pages: FakeThread[][]) {
   const access = async (href: string) => {
     const page = Number(new URL(href).searchParams.get('page') ?? 0) / 10 + 1;
     requested.push(page);
-    return ruskHtml(pages[page - 1] ?? []);
+    return threadBbsHtml(pages[page - 1] ?? []);
   };
-  return { requested, fetch: (range: AnalysisRange) => fetchRusk(url, access, range, staff) };
+  return { requested, fetch: (range: AnalysisRange) => bbs.fetch(url, access, range, staff) };
 }
 
 test('最新のページは掲示板URLのまま、古いページは表示を始める位置を指定する', () => {
-  assert.equal(ruskPageUrl(url, 1), url.href);
-  assert.equal(ruskPageUrl(url, 3), 'https://example.org/bbs/index.php?page=20');
+  assert.equal(threadPageUrl(url, 1), url.href);
+  assert.equal(threadPageUrl(url, 3), 'https://example.org/bbs/index.php?page=20');
 });
 
 test('登録済みの投稿Noがイベントのスレッドや返信にあっても止まらず、通常の投稿がすべて登録済みになるまで遡る', async () => {
@@ -153,7 +154,7 @@ test('範囲の指定がなければ最新のページだけを、取得日付�
     [visitor(40, day(25))],
   ];
   const numbers = async (range: AnalysisRange) =>
-    (await fakeBbs(pages).fetch(range)).map(html => pages.findIndex(page => ruskHtml(page) === html) + 1);
+    (await fakeBbs(pages).fetch(range)).map(html => pages.findIndex(page => threadBbsHtml(page) === html) + 1);
   assert.deepEqual(await numbers({}), [1]);
   assert.deepEqual(await numbers({ targetDate: '2026-12-27' }), [2, 3]);
   assert.deepEqual(await numbers({ targetDate: '2026-12-26' }), [3, 4]);

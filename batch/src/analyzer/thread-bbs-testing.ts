@@ -8,8 +8,8 @@ interface FakePost {
 
 export type FakeThread = FakePost & { title?: string; replies?: FakePost[] };
 
-/** RUSK の掲示板と同じ構造のページを作る。 */
-export function ruskHtml(threads: readonly FakeThread[]): string {
+/** RUSK・HONEY_TRAP の掲示板と同じ構造のページを作る。 */
+export function threadBbsHtml(threads: readonly FakeThread[]): string {
   const post = ({ no, name, date, sex = '', content = '行きます' }: FakePost) => `
     <dl class="contributor">
       <dt class="name_block"> <span class="name_text">投稿者：</span> <span class="name">${name}</span> <span class="sex">${sex}</span> </dt>
