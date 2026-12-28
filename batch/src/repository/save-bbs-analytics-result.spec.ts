@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
-import { ruskHtml } from '../analyzer/rusk-testing.ts';
+import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
 import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { saveReplyBbs } from './reply-bbs-repository.ts';
@@ -431,8 +431,12 @@ test(
           replies: [{ no: 11, name: '花子', sex: '(女性)', date }],
         };
         const visitor = { no: 12, name: '太郎', sex: '(男性)', date };
-        const run = (...threads: Parameters<typeof ruskHtml>[0]) =>
-          analyzeBbs(id, { accessBbs: async () => ruskHtml(threads), skipRecentSuccess: false, untilSavedPost: true });
+        const run = (...threads: Parameters<typeof threadBbsHtml>[0]) =>
+          analyzeBbs(id, {
+            accessBbs: async () => threadBbsHtml(threads),
+            skipRecentSuccess: false,
+            untilSavedPost: true,
+          });
         await run(event, visitor);
         assert.equal((await findAnalysisStore(id))?.latestPostNo, '12');
         // 登録済みの最大の投稿Noより小さくても、未登録の返信は同じスレッドに登録する。
