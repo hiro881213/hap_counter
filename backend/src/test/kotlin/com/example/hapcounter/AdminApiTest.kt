@@ -549,6 +549,55 @@ class AdminApiTest {
     }
 
     @Test
+    fun `visits of reply posts are totaled with the other visits and stay the same when aggregated again`() {
+        val reply = createStore("返信型").read<String>("$.id")
+        val single = createStore("個別型").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insertReply(number: Int, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                        VALUES ('$post', '$reply', $number, '投稿者', '', '')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info
+                                (reply_bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+                            VALUES ('$post', $it)
+                        """.trimIndent())
+                    }
+                }
+                insertReply(1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 8, 7")
+                insertReply(2, "'2026-12-05', 3, 0, 4")
+                insertReply(3)
+                sql.insertPost(single, 1, "'2026-12-05', 7, 6, 5")
+            }
+        }
+        fun read(url: String) = JsonPath.parse(
+            mvc.perform(get(url)).andExpect(status().isOk).andReturn().response.contentAsString,
+        )
+        val keys = listOf("storeId", "visitDate", "maleCount", "femaleCount", "unknownGenderCount")
+        fun rows(url: String) = read(url).read<List<Map<String, Any>>>("$").map { keys.map(it::getValue) }.toSet()
+        val onFifth = setOf(listOf<Any>(reply, "2026-12-05", 4, 2, 4), listOf<Any>(single, "2026-12-05", 7, 6, 5))
+        val onSixth = listOf<Any>(reply, "2026-12-06", 9, 8, 7)
+        fun checkLive() {
+            assertEquals(
+                listOf(4, 2, 4),
+                read("$stores/$reply/visit-summary?date=2026-12-05").let { json -> keys.drop(2).map { json.read<Int>("$.$it") } },
+            )
+            assertEquals(onFifth, rows("/api/admin/visit-summaries/live?date=2026-12-05"))
+        }
+        checkLive()
+        repeat(2) {
+            mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06&storeId=$reply&storeId=$single"))
+                .andExpect(status().isNoContent)
+            assertEquals(onFifth.plusElement(onSixth), rows("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06"))
+            checkLive()
+        }
+    }
+
+    @Test
     fun `aggregating moves past visits to the author histories and deletes only the processed posts`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")

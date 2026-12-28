@@ -174,11 +174,8 @@ internal class HappingBarRepository {
 
     /** 保存中の投稿の来店情報と、来店履歴に登録して削除した投稿の来店情報を合わせたもの。 */
     private class AllVisits {
-        private val visits = BbsVisits.join(BbsPosts, JoinType.INNER, BbsVisits.postId, BbsPosts.postId)
-            .select(
-                BbsPosts.storeId, BbsVisits.visitDate,
-                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
-            )
+        private val visits = savedVisits(BbsPosts)
+            .unionAll(savedVisits(ReplyPosts))
             .unionAll(
                 with(ProcessedVisits) { select(storeId, visitDate, maleCount, femaleCount, unknownGenderCount) },
             )
@@ -188,6 +185,12 @@ internal class HappingBarRepository {
         val maleTotal = visits[BbsVisits.maleCount].sum()
         val femaleTotal = visits[BbsVisits.femaleCount].sum()
         val unknownGenderTotal = visits[BbsVisits.unknownGenderCount].sum()
+
+        private fun savedVisits(table: PostTable) =
+            BbsVisits.join(table, JoinType.INNER, table.visitPostId, table.postId).select(
+                table.storeId, BbsVisits.visitDate,
+                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
+            )
 
         /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
         fun totals(condition: Op<Boolean>) =
