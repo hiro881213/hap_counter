@@ -3,7 +3,9 @@ package com.example.hapcounter.repository
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.ColumnSet
 import org.jetbrains.exposed.v1.core.ColumnType
+import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.JoinType
+import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
 import org.jetbrains.exposed.v1.javatime.JavaLocalDateColumnType
@@ -77,8 +79,11 @@ internal sealed class PostTable(name: String, val visitPostId: Column<UUID?>) : 
     val analysisStatus = registerColumn("analysis_status", PostgresEnumColumnType("bbs_analysis_status")).nullable()
     val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
 
-    /** 投稿が返信したイベントの来店日の列。withEvent で結合した場合だけ読める。イベントがない投稿の表では null になる。 */
-    open val eventDate: Column<LocalDate>? get() = null
+    /** どちらの投稿の表にもある列。並び順がそろうため、UNION ALL で合わせて読める。 */
+    val commonColumns: List<Column<*>> = columns.toList()
+
+    /** 投稿が返信したイベントの来店日。withEvent で結合した場合だけ読める。イベントがない投稿の表では null になる。 */
+    open val eventDate: Expression<*> get() = Op.nullOp<LocalDate>()
 
     /** 投稿に、返信したイベントを結合する。イベントがない投稿の表では何も結合しない。 */
     open fun withEvent(): ColumnSet = this
@@ -91,7 +96,7 @@ internal object BbsPosts : PostTable("single_bbs_info", BbsVisits.postId)
 internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId) {
     val parentThreadId = javaUUID("parent_thread_id").nullable()
 
-    override val eventDate get() = EventThreads.visitDate
+    override val eventDate: Column<LocalDate> get() = EventThreads.visitDate
 
     override fun withEvent() = join(EventThreads, JoinType.LEFT, parentThreadId, EventThreads.threadId)
 }

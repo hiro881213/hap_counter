@@ -12,10 +12,9 @@ internal class DbTableService(
     private val database: AdminDatabase,
     private val tables: DbTableRepository,
 ) {
-    fun listNames(): List<String> = database.transaction { tables.listNames() }
+    fun listNames(): List<String> = database.read { tables.listNames() }
 
-    fun listColumns(tableName: String): List<DbColumn> = database.transaction {
-        if (tableName !in tables.listNames()) throw AdminNotFound()
-        tables.listColumns(tableName)
+    fun listColumns(tableName: String): List<DbColumn> = database.read {
+        tables.listColumns(tableName).ifEmpty { throw AdminNotFound() }
     }
 }

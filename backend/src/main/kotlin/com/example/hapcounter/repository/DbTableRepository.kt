@@ -4,43 +4,50 @@ import com.example.hapcounter.model.DbColumn
 import org.jetbrains.exposed.v1.core.CustomFunction
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.TextColumnType
+import org.jetbrains.exposed.v1.core.alias
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.springframework.stereotype.Repository
 
 @Repository
 internal class DbTableRepository {
-    /** アプリのテーブル名を名前順に返す。Flyway の適用履歴はアプリのデータではないため除く。 */
+    /** Flyway の適用履歴は、アプリのデータではないため除く。 */
+    private val isAppTable = (PgTables.schema eq currentSchema) and (PgTables.name neq "flyway_schema_history")
+
+    /** アプリのテーブル名を名前順に返す。 */
     fun listNames(): List<String> =
         PgTables.select(PgTables.name)
-            .where { (PgTables.schema eq currentSchema) and (PgTables.name neq "flyway_schema_history") }
+            .where { isAppTable }
             .orderBy(PgTables.name)
             .map { it[PgTables.name] }
 
-    /** 項目をテーブルでの定義順に返す。 */
+    /** 項目をテーブルでの定義順に返す。アプリのテーブルでなければ空になる。 */
     fun listColumns(tableName: String): List<DbColumn> {
-        val enumValues = enumValuesByType()
-        return ColumnDefinitions.selectAll()
-            .where { (ColumnDefinitions.schema eq currentSchema) and (ColumnDefinitions.table eq tableName) }
-            .orderBy(ColumnDefinitions.position)
-            .map { dbColumn(it, enumValues) }
+        val enums = PgEnums.join(PgTypes, JoinType.INNER, PgEnums.typeId, PgTypes.id)
+            .join(PgNamespaces, JoinType.INNER, PgTypes.namespaceId, PgNamespaces.id)
+            .select(PgTypes.name, PgEnums.label, PgEnums.sortOrder)
+            .where { PgNamespaces.name eq currentSchema }
+            .alias("enums")
+        val enumValue = enums[PgEnums.label]
+        // Enum の項目は、値ごとに1行になる。
+        return PgTables
+            .join(ColumnDefinitions, JoinType.INNER) {
+                (ColumnDefinitions.schema eq PgTables.schema) and (ColumnDefinitions.table eq PgTables.name)
+            }
+            .join(enums, JoinType.LEFT, ColumnDefinitions.typeName, enums[PgTypes.name])
+            .select(ColumnDefinitions.columns + enumValue)
+            .where { isAppTable and (PgTables.name eq tableName) }
+            .orderBy(ColumnDefinitions.position to SortOrder.ASC, enums[PgEnums.sortOrder] to SortOrder.ASC)
+            .groupBy { it[ColumnDefinitions.position] }
+            .values.map { rows -> dbColumn(rows.first(), rows.mapNotNull { it.getOrNull(enumValue) }) }
     }
 
-    /** Enum の型名ごとに、値を定義順に返す。 */
-    private fun enumValuesByType(): Map<String, List<String>> =
-        PgEnums.join(PgTypes, JoinType.INNER, PgEnums.typeId, PgTypes.id)
-            .join(PgNamespaces, JoinType.INNER, PgTypes.namespaceId, PgNamespaces.id)
-            .select(PgTypes.name, PgEnums.label)
-            .where { PgNamespaces.name eq currentSchema }
-            .orderBy(PgEnums.sortOrder)
-            .groupBy({ it[PgTypes.name] }, { it[PgEnums.label] })
-
-    private fun dbColumn(row: ResultRow, enumValues: Map<String, List<String>>): DbColumn {
+    private fun dbColumn(row: ResultRow, enumValues: List<String>): DbColumn {
         val dataType = row[ColumnDefinitions.dataType]
         val typeName = row[ColumnDefinitions.typeName]
         return DbColumn(
@@ -53,7 +60,7 @@ internal class DbTableRepository {
 
                 else -> dataType
             },
-            enumValues = if (dataType == "USER-DEFINED") enumValues[typeName].orEmpty() else emptyList(),
+            enumValues = enumValues,
             // 整数型の精度は2進数の桁数なので、桁数を指定して定義する numeric だけを対象にする。
             length = row[ColumnDefinitions.characterLength]
                 ?: row[ColumnDefinitions.numericPrecision].takeIf { dataType == "numeric" },

@@ -15,7 +15,7 @@ internal class LocationService(
     private val database: AdminDatabase,
     private val locations: LocationRepository,
 ) {
-    fun list(): List<Location> = database.transaction { locations.list() }
+    fun list(): List<Location> = database.read { locations.list() }
 
     fun create(
         parentMajorCategoryId: UUID?,

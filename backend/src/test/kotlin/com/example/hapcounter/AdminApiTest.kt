@@ -7,6 +7,7 @@ import com.example.hapcounter.model.businessDate
 import com.example.hapcounter.model.businessDayStart
 import com.example.hapcounter.repository.AdminDatabase
 import com.example.hapcounter.repository.AnalyticsResults
+import com.example.hapcounter.repository.Stores
 import com.example.hapcounter.service.HappingBarService
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
@@ -14,8 +15,10 @@ import com.zaxxer.hikari.HikariDataSource
 import jakarta.servlet.ServletException
 import org.jetbrains.exposed.v1.core.Schema
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertReturning
 import org.jetbrains.exposed.v1.jdbc.select
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -45,12 +48,16 @@ import org.springframework.web.servlet.config.annotation.DelegatingWebMvcConfigu
 import tools.jackson.databind.json.JsonMapper
 import java.nio.file.Files
 import java.nio.file.Path
+import java.sql.Connection
+import java.sql.PreparedStatement
 import java.sql.SQLException
 import java.sql.Statement
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.sql.DataSource
 
 @EnabledIfEnvironmentVariable(named = "HAP_COUNTER_TEST_JDBC_URL", matches = ".+")
 class AdminApiTest {
@@ -60,6 +67,9 @@ class AdminApiTest {
     private val schema = "test_${UUID.randomUUID().toString().replace("-", "")}"
     private lateinit var dataSource: PGSimpleDataSource
     private lateinit var pool: HikariDataSource
+
+    /** アプリがDBに送った問い合わせごとの、自動コミットの有無 */
+    private val statementAutoCommits = CopyOnWriteArrayList<Boolean>()
     private lateinit var database: AdminDatabase
     private lateinit var context: AnnotationConfigWebApplicationContext
     private lateinit var mvc: MockMvc
@@ -80,7 +90,7 @@ class AdminApiTest {
             password = System.getenv("HAP_COUNTER_TEST_DB_PASSWORD")
             currentSchema = schema
         }
-        pool = pooledDataSource(dataSource)
+        pool = pooledDataSource(recordingDataSource(dataSource))
         database = AdminDatabase(pool)
         val baseDdl = System.getenv("HAP_COUNTER_TEST_BASE_DDL").orEmpty()
         val flyway = configureFlyway(dataSource).schemas(schema)
@@ -111,6 +121,80 @@ class AdminApiTest {
             database.transaction { SchemaUtils.dropSchema(Schema(schema), cascade = true) }
         }
         if (::pool.isInitialized) pool.close()
+    }
+
+    private fun recordingDataSource(target: DataSource): DataSource =
+        object : DataSource by target {
+            override fun getConnection(): Connection {
+                val connection = target.connection
+                return object : Connection by connection {
+                    override fun prepareStatement(sql: String): PreparedStatement = record { prepareStatement(sql) }
+
+                    override fun prepareStatement(sql: String, keys: Int): PreparedStatement =
+                        record { prepareStatement(sql, keys) }
+
+                    override fun prepareStatement(sql: String, keys: Array<String>): PreparedStatement =
+                        record { prepareStatement(sql, keys) }
+
+                    private fun record(prepare: Connection.() -> PreparedStatement): PreparedStatement {
+                        statementAutoCommits += connection.autoCommit
+                        return connection.prepare()
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun `read APIs send a single query without a transaction`() {
+        val store = createStore("店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate(
+                    """
+                    INSERT INTO single_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at)
+                    VALUES (gen_random_uuid(), '$store', 1, '投稿者', '', '', '2026-12-05 12:00+09')
+                    """.trimIndent(),
+                )
+            }
+        }
+        for (url in listOf(
+            locations,
+            stores,
+            "$stores/$store/posts?date=2026-12-05",
+            "$stores/$store/excluded-authors",
+            "/api/admin/analysis-error-posts?date=2026-12-05",
+            "/api/admin/visit-summaries?from=2026-12-01&to=2026-12-05",
+            "/api/admin/visit-summaries/live?date=2026-12-05",
+            "/api/admin/db-tables",
+            "/api/admin/db-tables/happing_bar_info/columns",
+        )) {
+            statementAutoCommits.clear()
+            mvc.perform(get(url)).andExpect(status().isOk)
+            assertEquals(listOf(true), statementAutoCommits.toList(), url)
+        }
+    }
+
+    @Test
+    fun `writes stay atomic on a connection used for reading, even after a failed read`() {
+        assertThrows(IllegalStateException::class.java) {
+            database.read {
+                assertEquals(0L, Stores.selectAll().count())
+                error("読み取りの失敗")
+            }
+        }
+        assertEquals(1, pool.hikariPoolMXBean.totalConnections)
+        assertThrows(IllegalStateException::class.java) {
+            database.transaction {
+                Stores.insert {
+                    it[id] = UUID.randomUUID()
+                    it[name] = "取り消す店舗"
+                    it[bbsAnalysisEnabled] = false
+                    it[postType] = "INDIVIDUAL"
+                }
+                error("書き込みの失敗")
+            }
+        }
+        assertEquals(0L, database.read { Stores.selectAll().count() })
     }
 
     @Test

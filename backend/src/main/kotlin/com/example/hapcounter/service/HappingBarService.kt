@@ -20,30 +20,30 @@ internal class HappingBarService(
     private val stores: HappingBarRepository,
     private val locations: LocationRepository,
 ) {
-    fun list(): List<HappingBar> = database.transaction { stores.list() }
+    fun list(): List<HappingBar> = database.read { stores.list() }
 
     private fun requireStore(id: UUID) {
         if (!stores.exists(id)) throw AdminNotFound()
     }
 
     // 結果があれば店舗も存在するため、DBとの往復を減らせるよう、結果が空のときだけ店舗の有無を確認する。
-    fun posts(id: UUID, date: LocalDate, byVisitDate: Boolean) = database.transaction {
+    fun posts(id: UUID, date: LocalDate, byVisitDate: Boolean) = database.read {
         val posts = if (byVisitDate) stores.postsByVisitDate(id, date) else stores.postsByPostedDate(id, date)
         if (posts.isEmpty()) requireStore(id)
         posts
     }
 
-    fun analysisErrorPosts(date: LocalDate) = database.transaction { stores.analysisErrorPosts(date) }
+    fun analysisErrorPosts(date: LocalDate) = database.read { stores.analysisErrorPosts(date) }
 
-    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = database.transaction {
+    fun visitSummary(id: UUID, date: LocalDate): BbsVisit = database.read {
         stores.visitSummary(id, date) ?: BbsVisit(date, 0, 0, 0).also { requireStore(id) }
     }
 
-    fun visitors(id: UUID) = database.transaction { stores.visitors(id).also { if (it.isEmpty()) requireStore(id) } }
+    fun visitors(id: UUID) = database.read { stores.visitors(id).also { if (it.isEmpty()) requireStore(id) } }
 
-    fun visitSummaries(from: LocalDate, to: LocalDate) = database.transaction { stores.visitSummaries(from, to) }
+    fun visitSummaries(from: LocalDate, to: LocalDate) = database.read { stores.visitSummaries(from, to) }
 
-    fun liveVisits(date: LocalDate) = database.transaction { stores.liveVisits(date) }
+    fun liveVisits(date: LocalDate) = database.read { stores.liveVisits(date) }
 
     /** 指定した店舗の来店人数を集計した後、前日までに来店した投稿を来店履歴に登録して削除する。途中で失敗したら、すべて元に戻す。 */
     fun aggregateVisits(
@@ -72,11 +72,10 @@ internal class HappingBarService(
         }
     }
 
-    fun authorOptions(id: UUID) = database.transaction {
-        val candidates = stores.postAuthors(id).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val excluded = stores.excludedAuthors(id)
-        if (candidates.isEmpty() && excluded.isEmpty()) requireStore(id)
-        excluded to candidates
+    fun authorOptions(id: UUID) = database.read {
+        val (excluded, authors) = stores.authorOptions(id)
+        if (excluded.isEmpty() && authors.isEmpty()) requireStore(id)
+        excluded to authors.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
     }
 
     fun setAuthorExclusion(id: UUID, added: Set<String>, removed: Set<String>) = database.transaction {
