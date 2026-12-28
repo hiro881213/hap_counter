@@ -126,8 +126,8 @@ export function parseRusk(
   { targetDate }: AnalysisRange = {},
 ): ReplyBbs {
   const $ = loadBbsHtml(html);
-  const result: ReplyBbs = { eventDates: [], posts: [] };
-  const addPost = (post: PostElement, eventDate: string | null) => {
+  const result: ReplyBbs = { events: [], posts: [] };
+  const addPost = (post: PostElement, eventNo: string | null) => {
     const authorName = readAuthor(post, excludedAuthors);
     if (!authorName || !isInRange(post.info, { targetDate })) return;
     const text = post.body.find('.text').first();
@@ -138,7 +138,7 @@ export function parseRusk(
       authorType: parseSex(post.body.find('.name_block .sex').first().text()),
       title: post.title,
       content: paragraphsText($, text),
-      eventDate,
+      eventNo,
     });
   };
 
@@ -147,11 +147,13 @@ export function parseRusk(
       addPost(post, null);
       continue;
     }
-    const eventDate = parseEventDate(post.title, post.info.postedAt);
+    const { internalNo, postedAt } = post.info;
+    const visitDate = parseEventDate(post.title, postedAt);
     const count = result.posts.length;
-    for (const reply of replies) addPost(reply, eventDate);
+    for (const reply of replies) addPost(reply, visitDate && internalNo);
     const hasReplies = result.posts.length > count;
-    if (eventDate && (hasReplies || isInRange(post.info, { targetDate }))) result.eventDates.push(eventDate);
+    if (visitDate && (hasReplies || isInRange(post.info, { targetDate })))
+      result.events.push({ internalNo, visitDate });
   }
   return result;
 }

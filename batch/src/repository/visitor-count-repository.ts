@@ -1,9 +1,15 @@
 import { sql } from 'kysely';
-import type { ReplyBbsPost } from '../model/bbs-post.ts';
+import type { BbsPost } from '../model/bbs-post.ts';
 import type { VisitorCount } from '../model/visitor-count.ts';
 import { getDatabase } from './database.ts';
 
-export type UncountedPost = ReplyBbsPost & { id: string; storeId: string; createdAt: Date };
+export type UncountedPost = BbsPost & {
+  id: string;
+  storeId: string;
+  createdAt: Date;
+  /** 親スレッドのイベントの来店日（YYYY-MM-DD）。親スレッドがない場合は null になる。 */
+  eventDate: string | null;
+};
 
 /** count が null の投稿は、ルールで読めなかった要確認の投稿として保存する。 */
 export interface VisitorAnalysis {

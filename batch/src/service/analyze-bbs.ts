@@ -50,9 +50,9 @@ export async function analyzeBbs(
     const { parse, parseReplyBbs } = analyzer;
     if (parseReplyBbs) {
       const parsed = pages.map(page => parseReplyBbs(page, store.excludedAuthors, range));
-      const eventDates = [...new Set(parsed.flatMap(page => page.eventDates))];
+      const events = uniquePosts(parsed.flatMap(page => page.events));
       const posts = uniquePosts(parsed.flatMap(page => page.posts));
-      if (eventDates.length || posts.length) await saveReplies(id, { eventDates, posts }, executedAt);
+      if (events.length || posts.length) await saveReplies(id, { events, posts }, executedAt);
     } else {
       const posts = uniquePosts(pages.flatMap(page => parse(page, store.excludedAuthors, range)));
       if (posts.length) await savePosts(id, posts, executedAt);
@@ -75,6 +75,6 @@ export async function analyzeBbs(
 }
 
 /** ページを順に取得する間に新しい投稿が増えると、同じ投稿が次のページにも現れるため1件にまとめる。 */
-function uniquePosts<Post extends BbsPost>(posts: readonly Post[]): Post[] {
+function uniquePosts<Post extends Pick<BbsPost, 'internalNo'>>(posts: readonly Post[]): Post[] {
   return [...new Map(posts.map(post => [post.internalNo, post])).values()];
 }

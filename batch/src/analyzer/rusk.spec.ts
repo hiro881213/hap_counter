@@ -37,8 +37,11 @@ test('イベントへの返信に来店日を付け、通常の投稿は返信�
       { no: 10, name: '客4', sex: '(男性)', date: '2026/12/28(Mon) 17:00:00' },
     ]),
   ]);
-  const { eventDates, posts } = parseRusk(html, staff);
-  assert.deepEqual(eventDates, ['2026-12-29', '2026-12-24']);
+  const { events, posts } = parseRusk(html, staff);
+  assert.deepEqual(events, [
+    { internalNo: '1', visitDate: '2026-12-29' },
+    { internalNo: '2', visitDate: '2026-12-24' },
+  ]);
   assert.deepEqual(posts[0], {
     internalNo: '5',
     authorName: '花子',
@@ -46,13 +49,13 @@ test('イベントへの返信に来店日を付け、通常の投稿は返信�
     postedAt: new Date('2026-12-29T04:59:59+09:00'),
     title: 'Re: 《イベント前日予告専用》12月29日(火)BAR RUSKの営業◆昼&夜',
     content: '昼に\n行きます',
-    eventDate: '2026-12-29',
+    eventNo: '1',
   });
   assert.deepEqual(
-    posts.map(({ internalNo, authorType, eventDate }) => [internalNo, authorType, eventDate]),
+    posts.map(({ internalNo, authorType, eventNo }) => [internalNo, authorType, eventNo]),
     [
-      ['5', 'WOMAN', '2026-12-29'],
-      ['7', 'CAPPLE', '2026-12-29'],
+      ['5', 'WOMAN', '1'],
+      ['7', 'CAPPLE', '1'],
       ['8', 'OTHER', null],
       ['4', 'MAN', null],
     ],
@@ -70,8 +73,8 @@ test('取得日付は5:00区切りの投稿日で絞り込み、該当する投�
     visitor(3, '2026/12/29(Tue) 05:00:00'),
   ]);
   const parse = (range: AnalysisRange) => {
-    const { eventDates, posts } = parseRusk(html, staff, range);
-    return [eventDates, posts.map(post => post.internalNo)];
+    const { events, posts } = parseRusk(html, staff, range);
+    return [events.map(event => event.visitDate), posts.map(post => post.internalNo)];
   };
   assert.deepEqual(parse({ targetDate: '2026-12-28' }), [['2026-12-29'], ['5']]);
   assert.deepEqual(parse({ targetDate: '2026-12-29' }), [['2026-12-29'], ['6', '3']]);

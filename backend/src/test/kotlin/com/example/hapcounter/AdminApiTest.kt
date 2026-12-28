@@ -1079,6 +1079,45 @@ class AdminApiTest {
     }
 
     @Test
+    fun `adding BBS numbers to event threads fills the saved threads and keeps their replies`() {
+        val upgradeSchema = "${schema}_upgrade"
+        val flyway = configureFlyway(dataSource).schemas(upgradeSchema)
+        try {
+            flyway.target("26").load().migrate()
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.executeUpdate("SET search_path TO $upgradeSchema")
+                    val store = UUID.randomUUID()
+                    sql.executeUpdate("INSERT INTO happing_bar_info (id, name, identifier) VALUES ('$store', '店舗', 'RUSK')")
+                    sql.executeUpdate(
+                        "INSERT INTO event_thread (bar_id, visit_date) VALUES ('$store', '2026-12-28'), ('$store', '2026-12-29')",
+                    )
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bbs_internal_no, author_name, title, content, bar_id, parent_thread_id)
+                        SELECT gen_random_uuid(), 1, '投稿者', '', '', bar_id, thread_id
+                        FROM event_thread WHERE visit_date = '2026-12-29'
+                    """.trimIndent())
+                    flyway.target("27").load().migrate()
+                    sql.executeQuery("""
+                        SELECT thread.visit_date::text, thread.bbs_internal_no::integer, reply.bbs_internal_no::integer
+                        FROM event_thread thread
+                        LEFT JOIN reply_bbs_info reply ON reply.parent_thread_id = thread.thread_id
+                        ORDER BY 1
+                    """.trimIndent()).use { rows ->
+                        assertEquals(
+                            listOf(listOf("2026-12-28", 66411, null), listOf("2026-12-29", 66526, 1)),
+                            buildList { while (rows.next()) add((1..3).map(rows::getObject)) },
+                        )
+                    }
+                }
+            }
+        } finally {
+            database.transaction { SchemaUtils.dropSchema(Schema(upgradeSchema), cascade = true) }
+        }
+    }
+
+    @Test
     fun `visitor summary allows one row per store and date with nonnegative counts and is removed with the store`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
@@ -1118,24 +1157,27 @@ class AdminApiTest {
     }
 
     @Test
-    fun `event threads require a store and visit date, track updates and are removed with the store`() {
+    fun `event threads require a store, visit date and unique BBS number per store, track updates and are removed with the store`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun insert(store: String?, date: String?) = sql.executeUpdate(
-                    "INSERT INTO event_thread (bar_id, visit_date) " +
-                        "VALUES (${store?.let { "'$it'" }}, ${date?.let { "'$it'" }})",
+                fun insert(store: String?, date: String?, number: Int?) = sql.executeUpdate(
+                    "INSERT INTO event_thread (bar_id, visit_date, bbs_internal_no) " +
+                        "VALUES (${store?.let { "'$it'" }}, ${date?.let { "'$it'" }}, $number)",
                 )
                 fun expectError(state: String, action: () -> Unit) {
                     assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
                 }
-                insert(first, "2026/12/28")
-                insert(first, "2026/12/28")
-                insert(second, "2026/12/28")
-                expectError("23503") { insert(UUID.randomUUID().toString(), "2026/12/28") }
-                expectError("23502") { insert(null, "2026/12/28") }
-                expectError("23502") { insert(first, null) }
+                insert(first, "2026/12/28", 1)
+                insert(first, "2026/12/28", 2)
+                insert(second, "2026/12/28", 1)
+                expectError("23505") { insert(first, "2026/12/29", 1) }
+                expectError("23503") { insert(UUID.randomUUID().toString(), "2026/12/28", 3) }
+                expectError("23502") { insert(null, "2026/12/28", 3) }
+                expectError("23502") { insert(first, null, 3) }
+                expectError("23502") { insert(first, "2026/12/28", null) }
+                expectError("23514") { insert(first, "2026/12/28", -1) }
 
                 sql.executeUpdate("UPDATE event_thread SET visit_date = '2026/12/29' WHERE bar_id = '$second'")
                 sql.executeQuery("""
@@ -1182,7 +1224,7 @@ class AdminApiTest {
                     "SELECT parent_thread_id FROM reply_bbs_info ORDER BY bbs_internal_no",
                 ).use { buildList { while (it.next()) add(it.getObject(1)) } }
 
-                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date) VALUES ('$thread', '$store', '2026/12/28')")
+                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no) VALUES ('$thread', '$store', '2026/12/28', 1)")
                 insert(1, null)
                 insert(2, thread)
                 insert(3, thread)

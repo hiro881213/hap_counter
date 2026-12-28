@@ -33,8 +33,8 @@ interface Database {
   event_thread: {
     thread_id: Generated<string>;
     bar_id: string;
+    bbs_internal_no: string;
     visit_date: string;
-    created_at: Generated<Date>;
   };
   bbs_visit_info: {
     /** 個別投稿型の投稿は bbs_id、返信投稿型の投稿は reply_bbs_id に紐付ける。 */

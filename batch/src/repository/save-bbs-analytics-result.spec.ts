@@ -436,14 +436,22 @@ test(
         assert.equal((await findAnalysisStore(id))?.latestPostNo, '12');
         // 登録済みの最大の投稿Noより小さくても、未登録の返信は同じスレッドに登録する。
         const late = { no: 9, name: '友子', sex: '(女性)', date, content: '友達と行きます' };
-        await run({ ...event, replies: [...event.replies, late] }, visitor);
-        const threads = await client.query('SELECT visit_date::text FROM event_thread WHERE bar_id = $1', [id]);
-        assert.deepEqual(threads.rows, [{ visit_date: '2026-12-28' }]);
+        // 来店日が同じでも、投稿Noが違えば別のスレッドとして登録する。
+        const another = { ...event, no: 8, replies: [{ no: 13, name: '桃子', sex: '(女性)', date }] };
+        await run({ ...event, replies: [...event.replies, late] }, another, visitor);
+        const threads = await client.query(
+          'SELECT bbs_internal_no::integer AS no, visit_date::text AS date FROM event_thread WHERE bar_id = $1 ORDER BY no',
+          [id],
+        );
+        assert.deepEqual(threads.rows, [
+          { no: 8, date: '2026-12-28' },
+          { no: 10, date: '2026-12-28' },
+        ]);
 
-        assert.equal((await analyzeVisitors()).saved, 3);
+        assert.equal((await analyzeVisitors()).saved, 4);
         assert.equal((await analyzeVisitors()).saved, 0);
         const { rows } = await client.query(
-          `SELECT bbs_internal_no::integer AS no, thread.visit_date::text AS event, analysis_status AS status,
+          `SELECT post.bbs_internal_no::integer AS no, thread.bbs_internal_no::integer AS event, analysis_status AS status,
                   visit.visit_date::text AS date, male_count AS male, female_count AS female
            FROM reply_bbs_info post
            LEFT JOIN event_thread thread ON thread.thread_id = post.parent_thread_id
@@ -454,9 +462,10 @@ test(
         assert.deepEqual(
           rows.map(row => Object.values(row)),
           [
-            [9, '2026-12-28', 'ERROR', null, null, null],
-            [11, '2026-12-28', 'AUTO_RULE', '2026-12-28', 0, 1],
+            [9, 10, 'ERROR', null, null, null],
+            [11, 10, 'AUTO_RULE', '2026-12-28', 0, 1],
             [12, null, 'AUTO_RULE', '2026-12-27', 1, 0],
+            [13, 8, 'AUTO_RULE', '2026-12-28', 0, 1],
           ],
         );
       });
