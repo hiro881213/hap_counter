@@ -1,16 +1,25 @@
+import * as v from 'valibot';
 import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 
+const authorError = '掲示板の投稿者名が取得できません。';
+const authorSchema = v.pipe(
+  v.string(authorError),
+  v.check(name => !!name.trim(), authorError),
+);
+
 export function eligibleAuthor(value: unknown, excludedAuthors: readonly string[]): string | undefined {
-  if (typeof value !== 'string' || !value.trim()) throw new Error('掲示板の投稿者名が取得できません。');
-  return excludedAuthors.some(name => value.includes(name)) ? undefined : value;
+  const author = v.parse(authorSchema, value);
+  return excludedAuthors.some(name => author.includes(name)) ? undefined : author;
 }
 
 // NUMERIC(16, 0) は安全な整数の範囲を超えるため文字列のまま扱う。
+const internalNoError = '掲示板内番号が不正です。';
+const internalNoSchema = v.pipe(v.string(internalNoError), v.regex(/^\d{1,16}$/, internalNoError));
+
 export function parseInternalNo(value: unknown): string {
-  if (typeof value !== 'string' || !/^\d{1,16}$/.test(value)) throw new Error('掲示板内番号が不正です。');
-  return value;
+  return v.parse(internalNoSchema, value);
 }
 
 export function parseGender(gender: unknown): BbsPost['authorType'] {
@@ -70,29 +79,32 @@ export function parseVisitTime(timestamp: unknown): { postedAt: Date; internalNo
   return { postedAt, internalNo: parseInternalNo(String(postedAt.getTime())) };
 }
 
-interface VisitFields {
-  name: unknown;
-  gender: unknown;
-  comment: unknown;
-  timestamp: unknown;
-}
+/** 来店予告掲示板の投稿の項目。対象外の投稿は形が違っても失敗にしないよう、値は parseVisitPost で対象の投稿だけ検証する。 */
+export const visitFieldsSchema = v.object({
+  name: v.optional(v.unknown()),
+  gender: v.optional(v.unknown()),
+  comment: v.optional(v.unknown()),
+  timestamp: v.optional(v.unknown()),
+});
+
+const commentSchema = v.string('掲示板の本文が取得できません。');
 
 /** 来店予告掲示板の投稿を変換する。店舗のお知らせと除外投稿者の投稿は undefined を返す。 */
 export function parseVisitPost(
-  { name, gender, comment, timestamp }: VisitFields,
+  { name, gender, comment, timestamp }: v.InferOutput<typeof visitFieldsSchema>,
   excludedAuthors: readonly string[],
 ): BbsPost | undefined {
   // 店舗からのお知らせ（KURONEKO は staff_announcement）は来店予告ではないため、除外投稿者名の設定にかかわらず対象外とする。
   if (gender === 'staff' || gender === 'staff_announcement') return undefined;
   const authorName = eligibleAuthor(name, excludedAuthors);
   if (!authorName) return undefined;
-  if (typeof comment !== 'string') throw new Error('掲示板の本文が取得できません。');
+  const content = v.parse(commentSchema, comment);
   return {
     ...parseVisitTime(timestamp),
     authorName,
     authorType: parseGender(gender),
     // 掲示板にタイトルはない。
     title: '',
-    content: comment,
+    content,
   };
 }

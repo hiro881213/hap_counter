@@ -79,6 +79,16 @@ test('投稿者タイプを変換し、店舗のお知らせと除外投稿者�
   );
 });
 
+test('対象外の投稿は項目の形が違っても失敗にせず、対象の投稿の項目の形が違う場合はエラーにする', () => {
+  const withFields = (gender: string, fields: object) => {
+    const { document } = visitDocument(gender);
+    return JSON.stringify([{ document: { fields: { ...document.fields, ...fields } } }]);
+  };
+  assert.deepEqual(parse(withFields('staff', { name: null, comment: 1, timestamp: null }), []), []);
+  assert.equal(parse(withFields('male', { gender: null }), [])[0].authorType, 'OTHER');
+  assert.throws(() => parse(withFields('male', { comment: null }), []), /本文/);
+});
+
 test('該当する投稿がなければ空とし、形式や必須項目が不正ならエラーにする', () => {
   assert.deepEqual(parse('[{"readTime":"2026-12-17T14:42:33Z"}]', []), []);
   for (const [json, error] of [

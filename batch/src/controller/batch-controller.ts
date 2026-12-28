@@ -1,12 +1,28 @@
 import { closeDatabase } from '../repository/database.ts';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import * as v from 'valibot';
 import { fetchPublicUrl } from '../client/public-http.ts';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
 import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { BbsHttpError, checkBbsUrl } from '../service/check-bbs-url.ts';
 import { isCalendarDate } from '../shared/business-date.ts';
 import { storeIdPattern } from '../shared/store-id.ts';
+
+const checkInputSchema = v.object({ url: v.string() });
+
+const analyzeInputSchema = v.pipe(
+  v.object({
+    storeId: v.pipe(v.string(), v.regex(storeIdPattern)),
+    skipRecentSuccess: v.optional(v.boolean()),
+    targetDate: v.optional(v.custom<string>(isCalendarDate)),
+    untilSavedPost: v.optional(v.boolean()),
+  }),
+  // 取得日付と、登録済みの投稿Noまでの取得は同時に指定できない。
+  v.check(({ targetDate, untilSavedPost }) => !untilSavedPost || targetDate === undefined),
+);
+
+const paths = ['/batch-api/analyze-bbs', '/batch-api/analyze-visitors', '/batch-api/check-bbs-url'];
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   let body = '';
@@ -37,19 +53,10 @@ export async function handleBatchRequest(
   ) => Promise<string | undefined> = analyzeBbs,
   countVisitors: () => Promise<unknown> = analyzeVisitors,
 ): Promise<void> {
-  let field: 'storeId' | 'url' | undefined;
-  switch (request.url) {
-    case '/batch-api/analyze-bbs':
-      field = 'storeId';
-      break;
-    case '/batch-api/analyze-visitors':
-      break;
-    case '/batch-api/check-bbs-url':
-      field = 'url';
-      break;
-    default:
-      response.writeHead(404).end();
-      return;
+  const path = request.url ?? '';
+  if (!paths.includes(path)) {
+    response.writeHead(404).end();
+    return;
   }
 
   if (request.method !== 'POST') {
@@ -70,7 +77,7 @@ export async function handleBatchRequest(
     return;
   }
 
-  if (field === undefined) {
+  if (path === '/batch-api/analyze-visitors') {
     try {
       await countVisitors();
       response.writeHead(204).end();
@@ -81,35 +88,32 @@ export async function handleBatchRequest(
     return;
   }
 
-  const fields = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
-  const value = fields[field];
-  if (typeof value !== 'string' || (field === 'storeId' && !storeIdPattern.test(value))) {
-    response.writeHead(400).end();
-    return;
-  }
-
-  try {
-    if (field === 'url') {
-      await checkBbsUrl(value, requestUrl);
-      response.writeHead(204).end();
-      return;
-    }
-
-    const { skipRecentSuccess, targetDate, untilSavedPost } = fields;
-    if (
-      (skipRecentSuccess !== undefined && typeof skipRecentSuccess !== 'boolean') ||
-      (targetDate !== undefined && !isCalendarDate(targetDate)) ||
-      (untilSavedPost !== undefined && typeof untilSavedPost !== 'boolean') ||
-      (untilSavedPost && targetDate !== undefined)
-    ) {
+  if (path === '/batch-api/check-bbs-url') {
+    const { success, output } = v.safeParse(checkInputSchema, input);
+    if (!success) {
       response.writeHead(400).end();
       return;
     }
-    const html = await runAnalysis(value, { skipRecentSuccess, targetDate, untilSavedPost });
+    try {
+      await checkBbsUrl(output.url, requestUrl);
+      response.writeHead(204).end();
+    } catch {
+      response.writeHead(422).end();
+    }
+    return;
+  }
+
+  const { success, output } = v.safeParse(analyzeInputSchema, input);
+  if (!success) {
+    response.writeHead(400).end();
+    return;
+  }
+  const { storeId, ...options } = output;
+  try {
+    const html = await runAnalysis(storeId, options);
     writeAnalysisResponse(response, html === undefined ? 204 : 200, html);
   } catch (error) {
-    const html = field === 'storeId' && error instanceof BbsHttpError ? error.html : undefined;
-    writeAnalysisResponse(response, 422, html);
+    writeAnalysisResponse(response, 422, error instanceof BbsHttpError ? error.html : undefined);
   }
 }
 
