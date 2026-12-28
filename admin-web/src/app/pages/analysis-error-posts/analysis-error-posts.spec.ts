@@ -204,7 +204,11 @@ describe('AnalysisErrorPostsComponent', () => {
     expect([count('男性'), count('女性'), count('不明')]).toEqual(['2', '1', '0']);
     // 他のカードの人数は変わらない。
     const secondCard = page.querySelectorAll('.post-card')[1];
-    expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+    expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual([
+      '0',
+      '0',
+      '0',
+    ]);
 
     const [visitDate] = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ selector: '.visit-date input' }));
     expect(await visitDate.getValue()).toBe('2026/12/21');
@@ -240,6 +244,26 @@ describe('AnalysisErrorPostsComponent', () => {
     expect(put.request.body).toEqual({ visitDate: today, maleCount: 1, femaleCount: 0, unknownGenderCount: 0 });
     put.flush(null);
     respond('2026-12-15', []);
+  });
+
+  it('uses the event date as the initial visit date of replies to an event', async () => {
+    localStorage.setItem(storeRegionStorageKey, '関東');
+    const { fixture, page, http, loader, respond } = mount();
+    respond('2026-12-21', [
+      { ...kantoPost, eventDate: '2026-12-24' },
+      { ...unknownRegionPost, eventDate: null },
+    ]);
+
+    const dates = await loader.getAllHarnesses(MatDatepickerInputHarness.with({ ancestor: '.post-card' }));
+    expect(await Promise.all(dates.map(date => date.getValue()))).toEqual(['2026/12/24', '2026/12/21']);
+
+    page.querySelector<HTMLButtonElement>('.post-card app-visit-counts button:not(:disabled)')!.click();
+    fixture.detectChanges();
+    await (await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }))).click();
+    const request = http.expectOne(`${happingBarsUrl}/store-kanto/posts/post-kanto/visits`);
+    expect(request.request.body.visitDate).toBe('2026-12-24');
+    request.flush(null);
+    respond('2026-12-21', []);
   });
 
   it('shows the editing icon and an undo button once any count is entered', async () => {
@@ -280,7 +304,10 @@ describe('AnalysisErrorPostsComponent', () => {
     // 削除と同じく、編集中の投稿は削除アイコンを取り消しボタンに切り替える。
     const cardActions = () =>
       Array.from(page.querySelectorAll('.post-card .post-row-action'), button => button.getAttribute('aria-label'));
-    expect(cardActions()).toEqual(['新宿の店舗の投稿No.12の編集を取り消す', '地区未設定の店舗の投稿No.3の編集を取り消す']);
+    expect(cardActions()).toEqual([
+      '新宿の店舗の投稿No.12の編集を取り消す',
+      '地区未設定の店舗の投稿No.3の編集を取り消す',
+    ]);
 
     // 人数を0に戻すと未設定に戻る。
     click(firstCard, '女性を1人減らす');
@@ -291,7 +318,11 @@ describe('AnalysisErrorPostsComponent', () => {
     click(secondCard, '地区未設定の店舗の投稿No.3の編集を取り消す');
     expect(statuses()[1]).toEqual(['NONE', '未設定']);
     expect(await secondDate.getValue()).toBe('2026/12/21');
-    expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual(['0', '0', '0']);
+    expect(Array.from(secondCard.querySelectorAll('output'), output => output.textContent?.trim())).toEqual([
+      '0',
+      '0',
+      '0',
+    ]);
     expect(cardActions()[1]).toBe('地区未設定の店舗の投稿No.3を削除');
   });
 
@@ -465,11 +496,12 @@ describe('AnalysisErrorPostsComponent', () => {
     http.expectOne({ method: 'DELETE', url: `${happingBarsUrl}/store-unknown/posts/post-unknown` }).flush(null);
     fixture.detectChanges();
     // 失敗した投稿があれば、入力と印を残してやり直せるようにする。
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain('保存できなかった投稿があります。もう一度お試しください。');
-    expect(Array.from(page.querySelectorAll('.post-card .post-action-status'), icon => icon.getAttribute('data-action'))).toEqual([
-      'EDIT',
-      'DELETE',
-    ]);
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      '保存できなかった投稿があります。もう一度お試しください。',
+    );
+    expect(
+      Array.from(page.querySelectorAll('.post-card .post-action-status'), icon => icon.getAttribute('data-action')),
+    ).toEqual(['EDIT', 'DELETE']);
 
     await save.click();
     const put = http.expectOne({ method: 'PUT', url: `${happingBarsUrl}/store-kanto/posts/post-kanto/visits` });
@@ -513,17 +545,18 @@ describe('AnalysisErrorPostsComponent', () => {
     vi.spyOn(TestBed.inject(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(true),
     } as unknown as ReturnType<MatDialog['open']>);
-    for (const button of Array.from(page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action'))) button.click();
+    for (const button of Array.from(page.querySelectorAll<HTMLButtonElement>('.post-card .post-row-action')))
+      button.click();
     fixture.detectChanges();
 
     const save = await loader.getHarness(MatButtonHarness.with({ text: '一括保存' }));
     await save.click();
-    http
-      .expectOne(`${happingBarsUrl}/store-kanto/posts/post-kanto`)
-      .flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne(`${happingBarsUrl}/store-kanto/posts/post-kanto`).flush(null, { status: 500, statusText: 'Error' });
     http.expectOne(`${happingBarsUrl}/store-unknown/posts/post-unknown`).flush(null);
     fixture.detectChanges();
-    expect(page.querySelector('[role="alert"]')?.textContent).toContain('削除できなかった投稿があります。もう一度お試しください。');
+    expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+      '削除できなかった投稿があります。もう一度お試しください。',
+    );
     expect(page.querySelectorAll('.post-card.post-deleted')).toHaveLength(2);
 
     // やり直したときは、削除済みで見つからない投稿も削除できたものとして扱う。

@@ -1,6 +1,10 @@
 package com.example.hapcounter.repository
 
 import java.time.LocalDate
+import java.util.UUID
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.ColumnSet
+import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.ColumnType
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.java.javaUUID
@@ -60,7 +64,8 @@ internal object ExcludedAuthors : Table("bbs_excluded_author") {
     val name = varchar("author_name", 32)
 }
 
-internal object BbsPosts : Table("single_bbs_info") {
+/** 個別投稿型と返信投稿型の投稿に共通する列。visitPostId は、来店情報を投稿に紐付ける BbsVisits の列。 */
+internal sealed class PostTable(name: String, val visitPostId: Column<UUID?>) : Table(name) {
     val postId = javaUUID("bbs_id")
     val internalNo = decimal("bbs_internal_no", 16, 0)
     val title = varchar("title", 126)
@@ -71,6 +76,31 @@ internal object BbsPosts : Table("single_bbs_info") {
     val author = varchar("author_name", 32)
     val analysisStatus = registerColumn("analysis_status", PostgresEnumColumnType("bbs_analysis_status")).nullable()
     val authorType = registerColumn("author_type", PostgresEnumColumnType("bbs_author_type"))
+
+    /** 投稿が返信したイベントの来店日の列。withEvent で結合した場合だけ読める。イベントがない投稿の表では null になる。 */
+    open val eventDate: Column<LocalDate>? get() = null
+
+    /** 投稿に、返信したイベントを結合する。イベントがない投稿の表では何も結合しない。 */
+    open fun withEvent(): ColumnSet = this
+}
+
+/** 個別投稿型の掲示板の投稿 */
+internal object BbsPosts : PostTable("single_bbs_info", BbsVisits.postId)
+
+/** 返信投稿型の掲示板の投稿 */
+internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId) {
+    val parentThreadId = javaUUID("parent_thread_id").nullable()
+
+    override val eventDate get() = EventThreads.visitDate
+
+    override fun withEvent() = join(EventThreads, JoinType.LEFT, parentThreadId, EventThreads.threadId)
+}
+
+/** 返信投稿型の掲示板で、店舗が投稿したイベントのスレッド */
+internal object EventThreads : Table("event_thread") {
+    val threadId = javaUUID("thread_id")
+    val storeId = javaUUID("bar_id")
+    val visitDate = date("visit_date")
 }
 
 internal object StoreVisitorSummaries : Table("store_visitor_summary") {
@@ -100,7 +130,8 @@ internal object ProcessedVisits : Table("bbs_processed_visit") {
 }
 
 internal object BbsVisits : Table("bbs_visit_info") {
-    val postId = javaUUID("bbs_id")
+    val postId = javaUUID("bbs_id").nullable()
+    val replyPostId = javaUUID("reply_bbs_id").nullable()
     val visitDate = date("visit_date")
     val maleCount = integer("male_count")
     val femaleCount = integer("female_count")

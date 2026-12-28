@@ -13,6 +13,7 @@ const post = (internalNo: string, fields: Partial<UncountedPost> = {}): Uncounte
   content: '行きます',
   postedAt: new Date('2026-12-17T12:00:00+09:00'),
   createdAt: new Date('2026-12-18T12:00:00+09:00'),
+  eventDate: null,
   ...fields,
 });
 
@@ -54,4 +55,62 @@ test('dryRun では保存せず、集計だけを返す', async () => {
   });
   assert.equal(result.counted, 1);
   assert.equal(result.saved, 0);
+});
+
+test('イベントへの返信は親スレッドの来店日とし、日付の入ったタイトルを除いて数える', async () => {
+  const title = 'Re: 12月18日(金)の営業◆昼の部：月一パーティー';
+  let saved: readonly VisitorAnalysis[] = [];
+  await analyzeVisitors({
+    findPosts: async () => [
+      post('1', { title, eventDate: '2026-12-18' }),
+      post('2', { title, eventDate: '2026-12-18', content: '友達と行きます' }),
+      post('3', { title }),
+    ],
+    save: async analyses => {
+      saved = analyses;
+      return analyses.length;
+    },
+  });
+  assert.deepEqual(saved, [
+    { postId: 'post-1', visitDate: '2026-12-18', count: { male: 1, female: 0 } },
+    { postId: 'post-2', visitDate: '2026-12-18', count: null },
+    { postId: 'post-3', visitDate: '2026-12-17', count: null },
+  ]);
+});
+
+test('「明日」と曜日の略記の来店日で保存し、決められない投稿は要確認とする', async () => {
+  // 2026-12-17 は木曜日。
+  let saved: readonly VisitorAnalysis[] = [];
+  const result = await analyzeVisitors({
+    findPosts: async () => [
+      post('1', { content: '明日行きます' }),
+      post('2', { title: '金夜' }),
+      post('3', { content: '明日行きます', eventDate: '2026-12-18' }),
+      post('4', { content: '明日行きます', eventDate: '2026-12-19' }),
+      post('5', { title: '金夜か土昼' }),
+      post('6', { content: '明日行けたら行きます' }),
+    ],
+    save: async analyses => {
+      saved = analyses;
+      return analyses.length;
+    },
+  });
+  const man = { male: 1, female: 0 };
+  assert.deepEqual(
+    saved.filter(({ count }) => count),
+    ['1', '2', '3'].map(no => ({ postId: `post-${no}`, visitDate: '2026-12-18', count: man })),
+  );
+  // 来店日を1つに決められない投稿は、来店日なしの要確認とする。
+  assert.deepEqual(
+    saved.filter(({ visitDate }) => !visitDate).map(({ postId }) => postId),
+    ['post-4', 'post-5'],
+  );
+  assert.deepEqual(
+    result.review.map(({ internalNo, reason }) => [internalNo, reason]),
+    [
+      ['4', '別の日の来店の可能性'],
+      ['5', '別の日の来店の可能性'],
+      ['6', '来店が未定'],
+    ],
+  );
 });

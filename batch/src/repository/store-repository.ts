@@ -31,7 +31,9 @@ export async function findAnalysisStore(storeId: string): Promise<AnalysisStore 
         .whereRef('excluded.bar_id', '=', 'store.id')})`.as('excludedAuthors'),
       sql<string | null>`greatest(${selectFrom('single_bbs_info as post')
         .select(({ fn }) => fn.max('post.bbs_internal_no').as('latestNo'))
-        .whereRef('post.bar_id', '=', 'store.id')}, ${selectFrom('bbs_processed_visit as processed')
+        .whereRef('post.bar_id', '=', 'store.id')}, ${selectFrom('reply_bbs_info as reply')
+        .select(({ fn }) => fn.max('reply.bbs_internal_no').as('latestNo'))
+        .whereRef('reply.bar_id', '=', 'store.id')}, ${selectFrom('bbs_processed_visit as processed')
         .select(({ fn }) => fn.max('processed.bbs_internal_no').as('latestNo'))
         .whereRef('processed.bar_id', '=', 'store.id')})`.as('latestPostNo'),
     ])

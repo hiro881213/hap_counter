@@ -1,5 +1,5 @@
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
-import type { BbsPost } from '../model/bbs-post.ts';
+import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchBar440, parseBar440 } from './bar-440.ts';
@@ -15,15 +15,21 @@ import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 import { fetchRomantic, parseRomantic } from './romantic.ts';
+import { fetchRusk, parseRusk } from './rusk.ts';
 import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
 
-interface BbsAnalyzer {
+interface BaseAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
-  fetch?: (url: URL, access: AccessBbs, range: AnalysisRange) => Promise<string[]>;
-  parse: (html: string, excludedAuthors: readonly string[], range: AnalysisRange) => BbsPost[];
+  fetch?: (url: URL, access: AccessBbs, range: AnalysisRange, excludedAuthors: readonly string[]) => Promise<string[]>;
   /** 複数ページの原文を1つにまとめる。省略時は JSON の配列にする。 */
   join?: (pages: string[]) => string;
 }
+
+type Parse<Result> = (html: string, excludedAuthors: readonly string[], range: AnalysisRange) => Result;
+
+/** 個別投稿型の掲示板は parse、返信投稿型の掲示板は parseReplyBbs で解析する。 */
+type BbsAnalyzer = BaseAnalyzer &
+  ({ parse: Parse<BbsPost[]>; parseReplyBbs?: never } | { parse?: never; parseReplyBbs: Parse<ReplyBbs> });
 
 const joinJson = (pages: string[]) => `[${pages.join(',\n')}]`;
 const joinHtml = (pages: string[]) => pages.join('\n');
@@ -125,8 +131,16 @@ const analyzers = new Map<string, BbsAnalyzer>([
   [
     '440',
     {
-      fetch: fetchBar440,
+      fetch: (url, access, range) => fetchBar440(url, access, range),
       parse: parseBar440,
+      join: joinHtml,
+    },
+  ],
+  [
+    'RUSK',
+    {
+      fetch: fetchRusk,
+      parseReplyBbs: parseRusk,
       join: joinHtml,
     },
   ],
@@ -140,9 +154,9 @@ export function resolveAnalyzer(identifier: Store['identifier'], url: string) {
   const parsed = URL.parse(url);
   if (!isHttpUrl(parsed)) throw new Error('解析に対応していない掲示板URLです。');
   return {
-    fetch: async (access: AccessBbs, range: AnalysisRange) =>
-      analyzer.fetch ? analyzer.fetch(parsed, access, range) : [await access(url)],
-    parse: analyzer.parse,
+    ...analyzer,
+    fetch: async (access: AccessBbs, range: AnalysisRange, excludedAuthors: readonly string[]) =>
+      analyzer.fetch ? analyzer.fetch(parsed, access, range, excludedAuthors) : [await access(url)],
     join: (pages: string[]) => (pages.length > 1 ? (analyzer.join ?? joinJson)(pages) : (pages[0] ?? '')),
   };
 }

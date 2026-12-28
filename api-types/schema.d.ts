@@ -189,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Aggregates the visitor counts of the given stores by visit date, replacing the saved aggregates in the range
-         * @description After aggregating, moves every post of the given stores whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range.
+         * @description After aggregating, moves every post of the given stores whose visits are all before the current business day (Japan time, starting at 5:00) to the author visit history and deletes the post, regardless of the range. Then deletes the event threads whose visit date is before that day, except those that still have replies.
          */
         post: operations["aggregateStoreVisits"];
         delete?: never;
@@ -497,6 +497,11 @@ export interface components {
              * @enum {string|null}
              */
             analysisStatus?: "ERROR" | "AUTO_AI" | "MANUAL" | "AUTO_RULE" | null;
+            /**
+             * Format: date
+             * @description Visit date of the event the post replies to, null if it is not a reply to an event
+             */
+            eventDate?: string | null;
         };
         AnalysisErrorPostInfo: {
             /** Format: uuid */
@@ -519,6 +524,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             postedAt?: string | null;
+            /**
+             * Format: date
+             * @description Visit date of the event the post replies to, null if it is not a reply to an event
+             */
+            eventDate?: string | null;
         };
         HappingBarInfo: {
             /** Format: uuid */

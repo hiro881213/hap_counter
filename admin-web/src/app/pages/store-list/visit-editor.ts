@@ -14,6 +14,9 @@ interface VisitEditorOptions {
   readonly defaultDate?: Date | null;
 }
 
+/** APIの日付（YYYY-MM-DD）を、日付の入力欄で使うその日の0:00に変換する。 */
+export const toDate = (date: string) => new Date(`${date}T00:00:00`);
+
 export class VisitEditor {
   readonly state = signal<'idle' | 'saving' | 'failed'>('idle');
   readonly saving = computed(() => this.state() === 'saving');
@@ -32,7 +35,7 @@ export class VisitEditor {
     this.date = signal(defaultDate);
     for (const visit of visits) this.saved.set(visit.visitDate, visit);
     const initial = visits.find(visit => visit.visitDate === preferredDate) ?? visits[0];
-    if (initial) this.select(new Date(initial.visitDate + 'T00:00:00'));
+    if (initial) this.select(toDate(initial.visitDate));
   }
 
   select(date: Date | null): void {

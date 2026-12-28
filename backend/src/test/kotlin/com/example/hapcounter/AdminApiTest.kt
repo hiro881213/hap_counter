@@ -313,6 +313,63 @@ class AdminApiTest {
     }
 
     @Test
+    fun `reply posts are listed by posted date and by visit date`() {
+        val id = createStore("店舗").read<String>("$.id")
+        val other = createStore("別店舗").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insert(store: String, number: Int, postedAt: String, status: String?, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, posted_at, analysis_status)
+                        VALUES ('$post', '$store', $number, '投稿者', 'WOMAN', 'Re: イベント', '行きます', '$postedAt',
+                            ${status?.let { "'$it'" }})
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, male_count, female_count)
+                            VALUES ('$post', '$it', 0, 1)
+                        """.trimIndent())
+                    }
+                }
+                // イベントの前日に投稿した返信は、来店日が投稿日付と異なる。
+                insert(id, 9, "2026-12-05 04:59:59+09", "AUTO_RULE", "2026-12-05")
+                insert(id, 10, "2026-12-04 05:00+09", "ERROR")
+                insert(id, 11, "2026-12-05 05:00+09", "AUTO_RULE", "2026-12-05")
+                insert(other, 12, "2026-12-04 12:00+09", "AUTO_RULE", "2026-12-05")
+                sql.executeUpdate("""
+                    WITH thread AS (
+                        INSERT INTO event_thread (bar_id, visit_date, bbs_internal_no) VALUES ('$id', '2026-12-06', 1)
+                        RETURNING thread_id
+                    )
+                    UPDATE reply_bbs_info SET parent_thread_id = thread_id FROM thread WHERE bbs_internal_no IN (10, 11)
+                """.trimIndent())
+            }
+        }
+        fun search(date: String, type: String) = JsonPath.parse(
+            mvc.perform(get("$stores/$id/posts?date=$date&dateType=$type"))
+                .andExpect(status().isOk).andReturn().response.contentAsByteArray.inputStream(),
+        )
+        val posted = search("2026-12-04", "POSTED")
+        assertEquals(listOf("9", "10"), posted.read<List<String>>("$[*].internalNo"))
+        assertEquals(listOf("AUTO_RULE", "ERROR"), posted.read<List<String>>("$[*].analysisStatus"))
+        assertEquals("WOMAN", posted.read<String>("$[0].authorType"))
+        assertEquals("Re: イベント", posted.read<String>("$[0].title"))
+        assertEquals(listOf("2026-12-05"), posted.read<List<String>>("$[0].visits[*].visitDate"))
+        assertEquals(listOf(1), posted.read<List<Int>>("$[0].visits[*].femaleCount"))
+        assertEquals(emptyList<Any>(), posted.read<List<Any>>("$[1].visits"))
+        val visited = search("2026-12-05", "VISITED")
+        assertEquals(listOf("11", "9"), visited.read<List<String>>("$[*].internalNo"))
+        // イベントへの返信だけ、来店情報の有無にかかわらずイベントの来店日を返す。
+        fun eventDates(posts: DocumentContext) = posts.read<List<Map<String, Any?>>>("$").map { it["eventDate"] }
+        assertEquals(listOf(null, "2026-12-06"), eventDates(posted))
+        assertEquals(listOf("2026-12-06", null), eventDates(visited))
+        assertEquals(listOf("11"), search("2026-12-05", "POSTED").read<List<String>>("$[*].internalNo"))
+        assertEquals(emptyList<Any>(), search("2026-12-04", "VISITED").read<List<Any>>("$"))
+    }
+
+    @Test
     fun `visit summary totals saved counts for the store and visit date`() {
         val id = createStore("店舗").read<String>("$.id")
         val other = createStore("別店舗").read<String>("$.id")
@@ -504,6 +561,55 @@ class AdminApiTest {
     }
 
     @Test
+    fun `visits of reply posts are totaled with the other visits and stay the same when aggregated again`() {
+        val reply = createStore("返信型").read<String>("$.id")
+        val single = createStore("個別型").read<String>("$.id")
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun insertReply(number: Int, vararg visits: String) {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info (bbs_id, bar_id, bbs_internal_no, author_name, title, content)
+                        VALUES ('$post', '$reply', $number, '投稿者', '', '')
+                    """.trimIndent())
+                    visits.forEach {
+                        sql.executeUpdate("""
+                            INSERT INTO bbs_visit_info
+                                (reply_bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+                            VALUES ('$post', $it)
+                        """.trimIndent())
+                    }
+                }
+                insertReply(1, "'2026-12-05', 1, 2, 0", "'2026-12-06', 9, 8, 7")
+                insertReply(2, "'2026-12-05', 3, 0, 4")
+                insertReply(3)
+                sql.insertPost(single, 1, "'2026-12-05', 7, 6, 5")
+            }
+        }
+        fun read(url: String) = JsonPath.parse(
+            mvc.perform(get(url)).andExpect(status().isOk).andReturn().response.contentAsString,
+        )
+        val keys = listOf("storeId", "visitDate", "maleCount", "femaleCount", "unknownGenderCount")
+        fun rows(url: String) = read(url).read<List<Map<String, Any>>>("$").map { keys.map(it::getValue) }.toSet()
+        val onFifth = setOf(listOf<Any>(reply, "2026-12-05", 4, 2, 4), listOf<Any>(single, "2026-12-05", 7, 6, 5))
+        val onSixth = listOf<Any>(reply, "2026-12-06", 9, 8, 7)
+        fun checkLive() {
+            assertEquals(
+                listOf(4, 2, 4),
+                read("$stores/$reply/visit-summary?date=2026-12-05").let { json -> keys.drop(2).map { json.read<Int>("$.$it") } },
+            )
+            assertEquals(onFifth, rows("/api/admin/visit-summaries/live?date=2026-12-05"))
+        }
+        checkLive()
+        repeat(2) {
+            mvc.perform(post("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06&storeId=$reply&storeId=$single"))
+                .andExpect(status().isNoContent)
+            assertEquals(onFifth.plusElement(onSixth), rows("/api/admin/visit-summaries?from=2026-12-05&to=2026-12-06"))
+            checkLive()
+        }
+    }
+
+    @Test
     fun `aggregating moves past visits to the author histories and deletes only the processed posts`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
@@ -595,6 +701,84 @@ class AdminApiTest {
                     histories(first).first(),
                 )
                 assertEquals(listOf("14", "16"), posts())
+            }
+        }
+    }
+
+    @Test
+    fun `aggregating moves past reply posts to the author histories and deletes past event threads without replies`() {
+        val id = createStore("返信型").read<String>("$.id")
+        val other = createStore("対象外").read<String>("$.id")
+        val service = context.getBean(HappingBarService::class.java)
+        fun aggregate(now: String) = service.aggregateVisits(
+            LocalDate.parse("2026-12-16"), LocalDate.parse("2026-12-22"),
+            listOf(UUID.fromString(id)), OffsetDateTime.parse(now).toInstant(),
+        )
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                fun rows(query: String) = sql.executeQuery(query).use { rows ->
+                    generateSequence {
+                        if (rows.next()) (1..rows.metaData.columnCount).map { rows.getString(it) } else null
+                    }.toList()
+                }
+                fun thread(store: String, number: Int, date: String) = UUID.randomUUID().also {
+                    sql.executeUpdate("""
+                        INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
+                        VALUES ('$it', '$store', '$date', $number)
+                    """.trimIndent())
+                }
+                fun reply(number: Int, thread: UUID?, visit: String?, status: String = "AUTO_RULE") {
+                    val post = UUID.randomUUID()
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bar_id, bbs_internal_no, author_name, author_type, title, content, analysis_status,
+                             parent_thread_id)
+                        VALUES ('$post', '$id', $number, '花子', 'WOMAN', '', '', '$status', ${thread?.let { "'$it'" }})
+                    """.trimIndent())
+                    if (visit != null) sql.executeUpdate(
+                        "INSERT INTO bbs_visit_info (reply_bbs_id, visit_date, female_count) VALUES ('$post', '$visit', 1)",
+                    )
+                }
+                fun posts() = rows("SELECT bbs_internal_no FROM reply_bbs_info ORDER BY 1").map { it.single() }
+                fun threads() = rows("SELECT bbs_internal_no FROM event_thread ORDER BY 1").map { it.single() }
+                fun histories() = rows("SELECT author_name, author_type, array_to_string(visit_dates, ',') FROM bbs_author_visit_history")
+                fun women(date: String) = JsonPath.read<Int>(
+                    mvc.perform(get("$stores/$id/visit-summary?date=$date")).andReturn().response.contentAsString, "$.femaleCount",
+                )
+
+                val past = thread(id, 1, "2026-12-21")
+                val unresolved = thread(id, 2, "2026-12-21") // 要確認の返信が残っている
+                val latest = thread(id, 3, "2026-12-22")
+                thread(id, 4, "2026-12-20") // 返信がない
+                thread(other, 5, "2026-12-21") // 集計の対象外の店舗
+                reply(11, past, "2026-12-21")
+                reply(12, unresolved, "2026-12-21")
+                reply(13, unresolved, null, "ERROR")
+                reply(14, latest, "2026-12-22")
+                reply(15, null, "2026-12-20") // 通常の投稿
+                sql.insertPost(id, 16, "'2026-12-19', 0, 1, 0", author = "花子", type = "WOMAN")
+
+                // 来店日は日本時間の5:00に過ぎる。
+                aggregate("2026-12-23T04:59:59+09:00")
+                assertEquals(listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21")), histories())
+                assertEquals(listOf("13", "14"), posts())
+                assertEquals(listOf("2", "3", "5"), threads())
+                assertEquals(2, women("2026-12-21"))
+
+                // 集計と同時に動いたBBS解析が処理済みの返信を登録し直しても、二重に数えずに削除する。
+                reply(11, null, "2026-12-21")
+                repeat(2) {
+                    aggregate("2026-12-23T05:00:00+09:00")
+                    assertEquals(listOf(listOf("花子", "WOMAN", "2026-12-19,2026-12-20,2026-12-21,2026-12-22")), histories())
+                    assertEquals(listOf("13"), posts())
+                    assertEquals(listOf("2", "5"), threads())
+                    assertEquals(listOf(2, 1), listOf("2026-12-21", "2026-12-22").map(::women))
+                }
+
+                // 残っていた返信がなくなれば、次の集計でスレッドも削除する。
+                sql.executeUpdate("DELETE FROM reply_bbs_info")
+                aggregate("2026-12-23T05:00:00+09:00")
+                assertEquals(listOf("5"), threads())
             }
         }
     }
@@ -730,6 +914,78 @@ class AdminApiTest {
         assertEquals("[]", empty.contentAsString)
         mvc.perform(get("/api/admin/analysis-error-posts?date=invalid")).andExpect(status().isBadRequest)
         mvc.perform(get("/api/admin/analysis-error-posts")).andExpect(status().isBadRequest)
+    }
+
+    @Test
+    fun `analysis error replies are listed with their event dates and can be saved or deleted`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        val reply = UUID.randomUUID()
+        val normal = UUID.randomUUID()
+        fun errorPosts() = JsonPath.parse(
+            mvc.perform(get("/api/admin/analysis-error-posts?date=2026-12-02"))
+                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                val thread = UUID.randomUUID()
+                sql.executeUpdate("""
+                    INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
+                    VALUES ('$thread', '$second', '2026-12-05', 1)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status, parent_thread_id)
+                    VALUES ('$reply', '$second', 9, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR', '$thread'),
+                           ('$normal', '$second', 10, '投稿者', '', '', '2026-12-02 05:00+09', 'ERROR', NULL),
+                           (gen_random_uuid(), '$second', 11, '投稿者', '', '', '2026-12-02 12:00+09', 'AUTO_RULE', '$thread'),
+                           (gen_random_uuid(), '$second', 12, '投稿者', '', '', '2026-12-03 05:00+09', 'ERROR', '$thread'),
+                           (gen_random_uuid(), '$second', 13, '投稿者', '', '', '2026-12-02 04:59:59+09', 'ERROR', NULL)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status)
+                    VALUES (gen_random_uuid(), '$first', 2, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR'),
+                           (gen_random_uuid(), '$first', 3, '投稿者', '', '', '2026-12-02 12:00+09', 'ERROR')
+                """.trimIndent())
+
+                // 個別投稿型の投稿と合わせて、投稿日時の新しい順、同じ日時なら店舗名順に並べる。
+                val posts = errorPosts()
+                assertEquals(listOf("2", "9", "3", "10"), posts.read<List<String>>("$[*].internalNo"))
+                assertEquals(
+                    listOf(null, "2026-12-05", null, null),
+                    posts.read<List<Map<String, Any?>>>("$").map { it["eventDate"] },
+                )
+
+                fun save(store: String, day: String, women: Int) = mvc.perform(jsonRequest(
+                    put("$stores/$store/posts/$reply/visits"), "visitDate" to day,
+                    "maleCount" to 0, "femaleCount" to women, "unknownGenderCount" to 0,
+                ))
+                save(first, "2026-12-05", 1).andExpect(status().isNotFound)
+                save(second, "2026-12-05", 1).andExpect(status().isNoContent)
+                // 来店日を変えて保存し直しても、来店情報を増やさずに上書きする。
+                save(second, "2026-12-06", 2).andExpect(status().isNoContent)
+                sql.executeQuery("""
+                    SELECT post.analysis_status, visit.bbs_id, visit.visit_date::text, visit.female_count
+                    FROM reply_bbs_info post JOIN bbs_visit_info visit ON visit.reply_bbs_id = post.bbs_id
+                """.trimIndent()).use { rows ->
+                    assertEquals(
+                        listOf(listOf("MANUAL", null, "2026-12-06", 2)),
+                        buildList { while (rows.next()) add((1..4).map(rows::getObject)) },
+                    )
+                }
+
+                mvc.perform(delete("$stores/$first/posts/$normal")).andExpect(status().isNotFound)
+                mvc.perform(delete("$stores/$second/posts/$normal")).andExpect(status().isNoContent)
+                mvc.perform(delete("$stores/$second/posts/$normal")).andExpect(status().isNotFound)
+                assertEquals(listOf("2", "3"), errorPosts().read<List<String>>("$[*].internalNo"))
+                mvc.perform(delete("$stores/$second/posts/$reply")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT count(*) FROM bbs_visit_info").use {
+                    it.next()
+                    assertEquals(0, it.getInt(1))
+                }
+            }
+        }
     }
 
     @Test
@@ -1079,6 +1335,45 @@ class AdminApiTest {
     }
 
     @Test
+    fun `adding BBS numbers to event threads fills the saved threads and keeps their replies`() {
+        val upgradeSchema = "${schema}_upgrade"
+        val flyway = configureFlyway(dataSource).schemas(upgradeSchema)
+        try {
+            flyway.target("26").load().migrate()
+            dataSource.connection.use { connection ->
+                connection.createStatement().use { sql ->
+                    sql.executeUpdate("SET search_path TO $upgradeSchema")
+                    val store = UUID.randomUUID()
+                    sql.executeUpdate("INSERT INTO happing_bar_info (id, name, identifier) VALUES ('$store', '店舗', 'RUSK')")
+                    sql.executeUpdate(
+                        "INSERT INTO event_thread (bar_id, visit_date) VALUES ('$store', '2026-12-28'), ('$store', '2026-12-29')",
+                    )
+                    sql.executeUpdate("""
+                        INSERT INTO reply_bbs_info
+                            (bbs_id, bbs_internal_no, author_name, title, content, bar_id, parent_thread_id)
+                        SELECT gen_random_uuid(), 1, '投稿者', '', '', bar_id, thread_id
+                        FROM event_thread WHERE visit_date = '2026-12-29'
+                    """.trimIndent())
+                    flyway.target("27").load().migrate()
+                    sql.executeQuery("""
+                        SELECT thread.visit_date::text, thread.bbs_internal_no::integer, reply.bbs_internal_no::integer
+                        FROM event_thread thread
+                        LEFT JOIN reply_bbs_info reply ON reply.parent_thread_id = thread.thread_id
+                        ORDER BY 1
+                    """.trimIndent()).use { rows ->
+                        assertEquals(
+                            listOf(listOf("2026-12-28", 66411, null), listOf("2026-12-29", 66526, 1)),
+                            buildList { while (rows.next()) add((1..3).map(rows::getObject)) },
+                        )
+                    }
+                }
+            }
+        } finally {
+            database.transaction { SchemaUtils.dropSchema(Schema(upgradeSchema), cascade = true) }
+        }
+    }
+
+    @Test
     fun `visitor summary allows one row per store and date with nonnegative counts and is removed with the store`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
@@ -1118,24 +1413,27 @@ class AdminApiTest {
     }
 
     @Test
-    fun `event threads require a store and visit date, track updates and are removed with the store`() {
+    fun `event threads require a store, visit date and unique BBS number per store, track updates and are removed with the store`() {
         val first = createStore("店舗A").read<String>("$.id")
         val second = createStore("店舗B").read<String>("$.id")
         dataSource.connection.use { connection ->
             connection.createStatement().use { sql ->
-                fun insert(store: String?, date: String?) = sql.executeUpdate(
-                    "INSERT INTO event_thread (bar_id, visit_date) " +
-                        "VALUES (${store?.let { "'$it'" }}, ${date?.let { "'$it'" }})",
+                fun insert(store: String?, date: String?, number: Int?) = sql.executeUpdate(
+                    "INSERT INTO event_thread (bar_id, visit_date, bbs_internal_no) " +
+                        "VALUES (${store?.let { "'$it'" }}, ${date?.let { "'$it'" }}, $number)",
                 )
                 fun expectError(state: String, action: () -> Unit) {
                     assertEquals(state, assertThrows(SQLException::class.java) { action() }.sqlState)
                 }
-                insert(first, "2026/12/28")
-                insert(first, "2026/12/28")
-                insert(second, "2026/12/28")
-                expectError("23503") { insert(UUID.randomUUID().toString(), "2026/12/28") }
-                expectError("23502") { insert(null, "2026/12/28") }
-                expectError("23502") { insert(first, null) }
+                insert(first, "2026/12/28", 1)
+                insert(first, "2026/12/28", 2)
+                insert(second, "2026/12/28", 1)
+                expectError("23505") { insert(first, "2026/12/29", 1) }
+                expectError("23503") { insert(UUID.randomUUID().toString(), "2026/12/28", 3) }
+                expectError("23502") { insert(null, "2026/12/28", 3) }
+                expectError("23502") { insert(first, null, 3) }
+                expectError("23502") { insert(first, "2026/12/28", null) }
+                expectError("23514") { insert(first, "2026/12/28", -1) }
 
                 sql.executeUpdate("UPDATE event_thread SET visit_date = '2026/12/29' WHERE bar_id = '$second'")
                 sql.executeQuery("""
@@ -1182,7 +1480,7 @@ class AdminApiTest {
                     "SELECT parent_thread_id FROM reply_bbs_info ORDER BY bbs_internal_no",
                 ).use { buildList { while (it.next()) add(it.getObject(1)) } }
 
-                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date) VALUES ('$thread', '$store', '2026/12/28')")
+                sql.executeUpdate("INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no) VALUES ('$thread', '$store', '2026/12/28', 1)")
                 insert(1, null)
                 insert(2, thread)
                 insert(3, thread)
@@ -1457,6 +1755,16 @@ class AdminApiTest {
         assertEquals(true, hasPosts()[withPosts])
         mvc.perform(delete("$stores/$withPosts/posts/${posts[1]}")).andExpect(status().isNoContent)
         assertEquals(false, hasPosts()[withPosts])
+        // 返信投稿型の掲示板の投稿も、続きから解析を始める目印になる。
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info (bbs_id, bbs_internal_no, author_name, title, content, bar_id)
+                    VALUES (gen_random_uuid(), 1, '投稿者', '', '', '$withPosts')
+                """.trimIndent())
+            }
+        }
+        assertEquals(mapOf<Any?, Any?>(withPosts to true, withoutPosts to false), hasPosts())
     }
 
     @Test

@@ -12,7 +12,6 @@ import com.example.hapcounter.model.businessDayStart
 import java.time.LocalDate
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
-import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -24,7 +23,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.exists
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.inSubQuery
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.or
@@ -70,6 +68,7 @@ internal class HappingBarRepository {
         val executedAt = latest[AnalyticsResults.executedAt]
         // 来店履歴に登録して削除した投稿も、BBS解析を続きから始める目印になる。
         val hasPosts = exists(BbsPosts.select(BbsPosts.postId).where { BbsPosts.storeId eq Stores.id }) or
+            exists(ReplyPosts.select(ReplyPosts.storeId).where { ReplyPosts.storeId eq Stores.id }) or
             exists(ProcessedVisits.select(ProcessedVisits.storeId).where { ProcessedVisits.storeId eq Stores.id })
         return Stores.join(latest, JoinType.LEFT, lateral = true, additionalConstraint = { Op.TRUE })
             .select(Stores.columns + listOf(status, executedAt, hasPosts))
@@ -110,55 +109,61 @@ internal class HappingBarRepository {
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
-    /** 投稿日時が不明な投稿は、取得した日時で並べ替えと絞り込みをする。 */
-    private val postTime = Coalesce(BbsPosts.postedAt, BbsPosts.createdAt)
+    private val postTables = listOf(BbsPosts, ReplyPosts)
 
-    private fun postedOn(date: LocalDate): Op<Boolean> {
+    /** 投稿日時が不明な投稿は、取得した日時で並べ替えと絞り込みをする。 */
+    private fun postTime(table: PostTable) = Coalesce(table.postedAt, table.createdAt)
+
+    private fun postedOn(table: PostTable, date: LocalDate): Op<Boolean> {
         val start = businessDayStart(date)
-        return (postTime greaterEq start) and (postTime less start.plusDays(1))
+        return (postTime(table) greaterEq start) and (postTime(table) less start.plusDays(1))
     }
 
-    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
-        id,
-        postedOn(date),
-        postTime to SortOrder.DESC,
-        BbsPosts.internalNo to SortOrder.DESC,
-    )
+    fun postsByPostedDate(id: UUID, date: LocalDate): List<BbsPost> =
+        posts(id) { postedOn(it, date) }.sortedWith(
+            compareByDescending<BbsPost> { (it.postedAt ?: it.createdAt).toInstant() }
+                .thenByDescending { it.internalNo.toBigDecimal() },
+        )
 
     fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> =
-        BbsPosts.join(Stores, JoinType.INNER, BbsPosts.storeId, Stores.id)
-            .select(BbsPosts.columns + listOf(Stores.name, Stores.locationId))
-            .where { (BbsPosts.analysisStatus eq "ERROR") and postedOn(date) }
-            .orderBy(postTime to SortOrder.DESC, Stores.name to SortOrder.ASC, BbsPosts.internalNo to SortOrder.DESC)
-            .map {
-                AnalysisErrorPost(
-                    id = it[BbsPosts.postId],
-                    storeId = it[BbsPosts.storeId],
-                    storeName = it[Stores.name],
-                    storeLocationId = it[Stores.locationId],
-                    internalNo = it[BbsPosts.internalNo].toPlainString(),
-                    authorName = it[BbsPosts.author],
-                    authorType = it[BbsPosts.authorType],
-                    title = it[BbsPosts.title],
-                    content = it[BbsPosts.content],
-                    createdAt = it[BbsPosts.createdAt],
-                    postedAt = it[BbsPosts.postedAt],
-                )
-            }
+        postTables.flatMap { table ->
+            table.withEvent().join(Stores, JoinType.INNER, table.storeId, Stores.id)
+                .select(table.columns + listOf(Stores.name, Stores.locationId) + listOfNotNull(table.eventDate))
+                .where { (table.analysisStatus eq "ERROR") and postedOn(table, date) }
+                .map {
+                    AnalysisErrorPost(
+                        id = it[table.postId],
+                        storeId = it[table.storeId],
+                        storeName = it[Stores.name],
+                        storeLocationId = it[Stores.locationId],
+                        internalNo = it[table.internalNo].toPlainString(),
+                        authorName = it[table.author],
+                        authorType = it[table.authorType],
+                        title = it[table.title],
+                        content = it[table.content],
+                        createdAt = it[table.createdAt],
+                        postedAt = it[table.postedAt],
+                        eventDate = table.eventDate?.let(it::getOrNull),
+                    )
+                }
+        }.sortedWith(
+            compareByDescending<AnalysisErrorPost> { (it.postedAt ?: it.createdAt).toInstant() }
+                .thenBy { it.storeName }
+                .thenByDescending { it.internalNo.toBigDecimal() },
+        )
 
-    fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> = posts(
-        id,
-        BbsPosts.postId inSubQuery BbsVisits.select(BbsVisits.postId).where { BbsVisits.visitDate eq date },
-        BbsPosts.internalNo to SortOrder.DESC,
-    )
+    fun postsByVisitDate(id: UUID, date: LocalDate): List<BbsPost> =
+        posts(id) { table ->
+            exists(
+                BbsVisits.select(BbsVisits.visitDate)
+                    .where { (table.visitPostId eq table.postId) and (BbsVisits.visitDate eq date) },
+            )
+        }.sortedByDescending { it.internalNo.toBigDecimal() }
 
     /** 保存中の投稿の来店情報と、来店履歴に登録して削除した投稿の来店情報を合わせたもの。 */
     private class AllVisits {
-        private val visits = BbsVisits.join(BbsPosts, JoinType.INNER, BbsVisits.postId, BbsPosts.postId)
-            .select(
-                BbsPosts.storeId, BbsVisits.visitDate,
-                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
-            )
+        private val visits = savedVisits(BbsPosts)
+            .unionAll(savedVisits(ReplyPosts))
             .unionAll(
                 with(ProcessedVisits) { select(storeId, visitDate, maleCount, femaleCount, unknownGenderCount) },
             )
@@ -168,6 +173,12 @@ internal class HappingBarRepository {
         val maleTotal = visits[BbsVisits.maleCount].sum()
         val femaleTotal = visits[BbsVisits.femaleCount].sum()
         val unknownGenderTotal = visits[BbsVisits.unknownGenderCount].sum()
+
+        private fun savedVisits(table: PostTable) =
+            BbsVisits.join(table, JoinType.INNER, table.visitPostId, table.postId).select(
+                table.storeId, BbsVisits.visitDate,
+                BbsVisits.maleCount, BbsVisits.femaleCount, BbsVisits.unknownGenderCount,
+            )
 
         /** 条件に合う来店人数を、店舗と来店日ごとに合計する。来店情報がない店舗と日付は含めない。 */
         fun totals(condition: Op<Boolean>) =
@@ -228,12 +239,14 @@ internal class HappingBarRepository {
 
     /** 集計と同時にBBS解析が動き、処理済みの投稿が再び登録されていた場合は、二重に数えないよう削除する。 */
     fun deleteProcessedPosts(storeIds: List<UUID>) {
-        BbsPosts.deleteWhere {
-            (storeId inList storeIds) and exists(
-                ProcessedVisits.select(ProcessedVisits.storeId).where {
-                    (ProcessedVisits.storeId eq storeId) and (ProcessedVisits.internalNo eq internalNo)
-                },
-            )
+        postTables.forEach { table ->
+            table.deleteWhere {
+                (table.storeId inList storeIds) and exists(
+                    ProcessedVisits.select(ProcessedVisits.storeId).where {
+                        (ProcessedVisits.storeId eq table.storeId) and (ProcessedVisits.internalNo eq table.internalNo)
+                    },
+                )
+            }
         }
     }
 
@@ -241,46 +254,68 @@ internal class HappingBarRepository {
      * 指定した店舗の、来店日がすべて today より前の投稿を、投稿者ごとの来店履歴に登録し、投稿を削除する。
      * 名前を入力していない投稿は誰の来店か分からないため、来店履歴には登録しない。
      */
-    fun moveVisitsToHistories(today: LocalDate, storeIds: List<UUID>) {
+    fun moveVisitsToHistories(today: LocalDate, storeIds: List<UUID>) =
+        postTables.forEach { moveVisitsToHistories(it, today, storeIds) }
+
+    private fun moveVisitsToHistories(table: PostTable, today: LocalDate, storeIds: List<UUID>) {
         fun visitsOf(condition: Op<Boolean>) =
-            BbsVisits.select(BbsVisits.postId).where { (BbsVisits.postId eq BbsPosts.postId) and condition }
+            BbsVisits.select(table.visitPostId).where { (table.visitPostId eq table.postId) and condition }
 
         // 集計中に管理画面で保存された来店情報を失わないよう、投稿をロックしてから来店情報を読む。
-        val lockedIds = BbsPosts.select(BbsPosts.postId)
+        val lockedIds = table.select(table.postId)
             .where {
-                (BbsPosts.storeId inList storeIds) and
+                (table.storeId inList storeIds) and
                     exists(visitsOf(BbsVisits.visitDate less today)) and
                     notExists(visitsOf(BbsVisits.visitDate greaterEq today))
             }
             .forUpdate()
-            .map { it[BbsPosts.postId] }
+            .map { it[table.postId] }
         val posts = lockedIds.chunked(maxListSize).flatMap { ids ->
-            BbsPosts.join(BbsVisits, JoinType.INNER, BbsPosts.postId, BbsVisits.postId)
+            table.join(BbsVisits, JoinType.INNER, table.postId, table.visitPostId)
                 .select(
-                    listOf(BbsPosts.postId, BbsPosts.storeId, BbsPosts.internalNo, BbsPosts.author, BbsPosts.authorType) +
+                    listOf(table.postId, table.storeId, table.internalNo, table.author, table.authorType) +
                         BbsVisits.columns,
                 )
-                .where { BbsPosts.postId inList ids }
+                .where { table.postId inList ids }
                 .toList()
-        }.groupBy { it[BbsPosts.postId] }.filterValues { rows -> rows.all { it[BbsVisits.visitDate] < today } }
+        }.groupBy { it[table.postId] }.filterValues { rows -> rows.all { it[BbsVisits.visitDate] < today } }
         if (posts.isEmpty()) return
 
         val rows = posts.values.flatten()
         saveHistories(
             rows.groupBy(
-                { HistoryAuthor(it[BbsPosts.storeId], it[BbsPosts.author].trim(), it[BbsPosts.authorType]) },
+                { HistoryAuthor(it[table.storeId], it[table.author].trim(), it[table.authorType]) },
                 { it[BbsVisits.visitDate] },
             ).filterKeys { it.name.isNotEmpty() && it.name !in anonymousAuthors },
         )
         ProcessedVisits.batchInsert(rows, shouldReturnGeneratedValues = false) { row ->
-            this[ProcessedVisits.storeId] = row[BbsPosts.storeId]
-            this[ProcessedVisits.internalNo] = row[BbsPosts.internalNo]
+            this[ProcessedVisits.storeId] = row[table.storeId]
+            this[ProcessedVisits.internalNo] = row[table.internalNo]
             this[ProcessedVisits.visitDate] = row[BbsVisits.visitDate]
             this[ProcessedVisits.maleCount] = row[BbsVisits.maleCount]
             this[ProcessedVisits.femaleCount] = row[BbsVisits.femaleCount]
             this[ProcessedVisits.unknownGenderCount] = row[BbsVisits.unknownGenderCount]
         }
-        posts.keys.chunked(maxListSize).forEach { ids -> BbsPosts.deleteWhere { postId inList ids } }
+        posts.keys.chunked(maxListSize).forEach { ids -> table.deleteWhere { table.postId inList ids } }
+    }
+
+    /**
+     * 指定した店舗の、来店日が today より前のイベントスレッドを削除する。
+     * 要確認などで返信が残っているスレッドは、その返信の来店日が分からなくならないよう残す。
+     */
+    fun deletePastEventThreads(today: LocalDate, storeIds: List<UUID>) {
+        // BBS解析が返信を登録している間は待ち、登録された返信を確認してから削除できるよう、先にロックする。
+        val pastIds = EventThreads.select(EventThreads.threadId)
+            .where { (EventThreads.storeId inList storeIds) and (EventThreads.visitDate less today) }
+            .forUpdate()
+            .map { it[EventThreads.threadId] }
+        pastIds.chunked(maxListSize).forEach { ids ->
+            EventThreads.deleteWhere {
+                (threadId inList ids) and notExists(
+                    ReplyPosts.select(ReplyPosts.postId).where { ReplyPosts.parentThreadId eq threadId },
+                )
+            }
+        }
     }
 
     /** 来店履歴で同じ人とみなす単位。投稿者名が同じでも、性別が違えば別の人とする。 */
@@ -331,32 +366,32 @@ internal class HappingBarRepository {
             .sortedByDescending { it.visitDates.firstOrNull() ?: LocalDate.MIN }
     }
 
-    private fun posts(
-        id: UUID,
-        condition: Op<Boolean>,
-        vararg order: Pair<Expression<*>, SortOrder>,
-    ): List<BbsPost> =
-        BbsPosts.join(BbsVisits, JoinType.LEFT, BbsPosts.postId, BbsVisits.postId)
-            .select(BbsPosts.columns + BbsVisits.columns)
-            .where { (BbsPosts.storeId eq id) and condition }
-            .orderBy(*order, BbsVisits.visitDate to SortOrder.DESC)
-            .groupBy { it[BbsPosts.postId] }
-            .map { (postId, rows) ->
-                val post = rows.first()
-                BbsPost(
-                    id = postId,
-                    internalNo = post[BbsPosts.internalNo].toPlainString(),
-                    authorName = post[BbsPosts.author],
-                    authorType = post[BbsPosts.authorType],
-                    title = post[BbsPosts.title],
-                    content = post[BbsPosts.content],
-                    createdAt = post[BbsPosts.createdAt],
-                    postedAt = post[BbsPosts.postedAt],
-                    analysisStatus = post[BbsPosts.analysisStatus],
-                    // 来店情報がない投稿は、結合した列がすべて null の1行になる。
-                    visits = rows.filter { it.getOrNull(BbsVisits.postId) != null }.map(::visit),
-                )
-            }
+    /** 個別投稿型と返信投稿型の両方から、条件に合う店舗の投稿を返す。並び順は呼び出し側で決める。 */
+    private fun posts(id: UUID, condition: (PostTable) -> Op<Boolean>): List<BbsPost> =
+        postTables.flatMap { table ->
+            table.withEvent().join(BbsVisits, JoinType.LEFT, table.postId, table.visitPostId)
+                .select(table.columns + BbsVisits.columns + listOfNotNull(table.eventDate))
+                .where { (table.storeId eq id) and condition(table) }
+                .orderBy(BbsVisits.visitDate to SortOrder.DESC)
+                .groupBy { it[table.postId] }
+                .map { (postId, rows) ->
+                    val post = rows.first()
+                    BbsPost(
+                        id = postId,
+                        internalNo = post[table.internalNo].toPlainString(),
+                        authorName = post[table.author],
+                        authorType = post[table.authorType],
+                        title = post[table.title],
+                        content = post[table.content],
+                        createdAt = post[table.createdAt],
+                        postedAt = post[table.postedAt],
+                        analysisStatus = post[table.analysisStatus],
+                        // 来店情報がない投稿は、結合した列がすべて null の1行になる。
+                        visits = rows.filter { it.getOrNull(table.visitPostId) != null }.map(::visit),
+                        eventDate = table.eventDate?.let(post::getOrNull),
+                    )
+                }
+        }
 
     private fun visit(row: ResultRow) = BbsVisit(
         row[BbsVisits.visitDate],
@@ -366,23 +401,24 @@ internal class HappingBarRepository {
     )
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit): Boolean {
-        val updated = BbsPosts.update({ (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId) }) {
-            it[analysisStatus] = "MANUAL"
-        }
-        if (updated == 0) return false
+        val table = postTables.firstOrNull { table ->
+            table.update({ (table.storeId eq id) and (table.postId eq postId) }) {
+                it[table.analysisStatus] = "MANUAL"
+            } != 0
+        } ?: return false
         // 投稿の行ロックを取得した後で、同日を優先し、なければ最新の来店日を選ぶ。
         with(BbsVisits) {
             val targetDate = select(visitDate)
-                .where { BbsVisits.postId eq postId }
+                .where { table.visitPostId eq postId }
                 .orderBy((visitDate eq visit.visitDate) to SortOrder.DESC, visitDate to SortOrder.DESC)
                 .limit(1).singleOrNull()?.get(visitDate)
             if (targetDate == null) {
                 insert {
-                    it[BbsVisits.postId] = postId
+                    it[table.visitPostId] = postId
                     it.setVisit(visit)
                 }
             } else {
-                update({ (BbsVisits.postId eq postId) and (visitDate eq targetDate) }) { it.setVisit(visit) }
+                update({ (table.visitPostId eq postId) and (visitDate eq targetDate) }) { it.setVisit(visit) }
             }
         }
         return true
@@ -395,9 +431,9 @@ internal class HappingBarRepository {
         this[BbsVisits.unknownGenderCount] = visit.unknownGenderCount
     }
 
-    fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {
-        (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId)
-    } != 0
+    fun deletePost(id: UUID, postId: UUID): Boolean = postTables.any { table ->
+        table.deleteWhere { (table.storeId eq id) and (table.postId eq postId) } != 0
+    }
 
     fun postAuthors(id: UUID) = BbsPosts.select(BbsPosts.author).withDistinct()
         .where { BbsPosts.storeId eq id }.orderBy(BbsPosts.author).map { it[BbsPosts.author] }

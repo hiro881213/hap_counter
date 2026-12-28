@@ -1,5 +1,7 @@
 import { resolveAnalyzer } from '../analyzer/analyzer-registry.ts';
+import type { BbsPost } from '../model/bbs-post.ts';
 import { saveBbsPosts } from '../repository/bbs-post-repository.ts';
+import { saveReplyBbs } from '../repository/reply-bbs-repository.ts';
 import { findAnalysisStore } from '../repository/store-repository.ts';
 import { saveBbsAnalyticsResult } from '../repository/save-bbs-analytics-result.ts';
 import { fetchBbsHtml } from './check-bbs-url.ts';
@@ -13,6 +15,7 @@ interface AnalyzeBbsOptions {
   findStore?: typeof findAnalysisStore;
   accessBbs?: typeof fetchBbsHtml;
   savePosts?: typeof saveBbsPosts;
+  saveReplies?: typeof saveReplyBbs;
   saveResult?: typeof saveBbsAnalyticsResult;
 }
 
@@ -25,6 +28,7 @@ export async function analyzeBbs(
     findStore = findAnalysisStore,
     accessBbs = fetchBbsHtml,
     savePosts = saveBbsPosts,
+    saveReplies = saveReplyBbs,
     saveResult = saveBbsAnalyticsResult,
   }: AnalyzeBbsOptions = {},
 ): Promise<string | undefined> {
@@ -40,16 +44,19 @@ export async function analyzeBbs(
   try {
     const analyzer = resolveAnalyzer(identifier, url);
     const range = untilSavedPost ? { latestSavedNo: store.latestPostNo ?? undefined } : { targetDate };
-    const pages = await analyzer.fetch(accessBbs, range);
+    const pages = await analyzer.fetch(accessBbs, range, store.excludedAuthors);
     html = analyzer.join(pages);
-    // ページを順に取得する間に新しい投稿が増えると、同じ投稿が次のページにも現れるため1件にまとめる。
-    const posts = [
-      ...new Map(
-        pages.flatMap(page => analyzer.parse(page, store.excludedAuthors, range)).map(post => [post.internalNo, post]),
-      ).values(),
-    ];
     // 途中で失敗して最大の投稿Noだけが進まないよう、全ページの取得後にまとめて登録する。
-    if (posts.length) await savePosts(id, posts, executedAt);
+    const { parse, parseReplyBbs } = analyzer;
+    if (parseReplyBbs) {
+      const parsed = pages.map(page => parseReplyBbs(page, store.excludedAuthors, range));
+      const events = uniquePosts(parsed.flatMap(page => page.events));
+      const posts = uniquePosts(parsed.flatMap(page => page.posts));
+      if (events.length || posts.length) await saveReplies(id, { events, posts }, executedAt);
+    } else {
+      const posts = uniquePosts(pages.flatMap(page => parse(page, store.excludedAuthors, range)));
+      if (posts.length) await savePosts(id, posts, executedAt);
+    }
   } catch (error) {
     analysisError = error instanceof Error ? error : new Error(String(error));
   }
@@ -65,4 +72,9 @@ export async function analyzeBbs(
     throw analysisError;
   }
   return html;
+}
+
+/** ページを順に取得する間に新しい投稿が増えると、同じ投稿が次のページにも現れるため1件にまとめる。 */
+function uniquePosts<Post extends Pick<BbsPost, 'internalNo'>>(posts: readonly Post[]): Post[] {
+  return [...new Map(posts.map(post => [post.internalNo, post])).values()];
 }

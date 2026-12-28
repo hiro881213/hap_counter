@@ -1,10 +1,23 @@
 import { Kysely, PostgresDialect } from 'kysely';
-import type { Compilable } from 'kysely';
+import type { Compilable, Generated } from 'kysely';
 import pg from 'pg';
 import type { BbsAnalyticsResultStatus } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 
-interface Database {
+interface PostTable {
+  analysis_status: 'ERROR' | 'AUTO_AI' | 'MANUAL' | 'AUTO_RULE' | null;
+  bbs_id: string;
+  bar_id: string;
+  bbs_internal_no: string;
+  author_name: string;
+  title: string;
+  content: string;
+  author_type: BbsPost['authorType'];
+  posted_at: Date | null;
+  created_at: Date;
+}
+
+export interface Database {
   happing_bar_info: {
     id: string;
     identifier: string | null;
@@ -14,20 +27,19 @@ interface Database {
     bar_id: string;
     author_name: string;
   };
-  single_bbs_info: {
-    analysis_status: 'ERROR' | 'AUTO_AI' | 'MANUAL' | 'AUTO_RULE' | null;
-    bbs_id: string;
+  single_bbs_info: PostTable;
+  /** 返信投稿型の掲示板の投稿 */
+  reply_bbs_info: PostTable & { parent_thread_id: string | null };
+  event_thread: {
+    thread_id: Generated<string>;
     bar_id: string;
     bbs_internal_no: string;
-    author_name: string;
-    title: string;
-    content: string;
-    author_type: BbsPost['authorType'];
-    posted_at: Date | null;
-    created_at: Date;
+    visit_date: string;
   };
   bbs_visit_info: {
-    bbs_id: string;
+    /** 個別投稿型の投稿は bbs_id、返信投稿型の投稿は reply_bbs_id に紐付ける。 */
+    bbs_id: string | null;
+    reply_bbs_id: string | null;
     visit_date: string;
     male_count: number;
     female_count: number;

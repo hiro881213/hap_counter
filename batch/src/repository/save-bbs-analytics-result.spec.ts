@@ -5,8 +5,10 @@ import { test } from 'node:test';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
+import { ruskHtml } from '../analyzer/rusk-testing.ts';
 import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { getDatabase, closeDatabase } from './database.ts';
+import { saveReplyBbs } from './reply-bbs-repository.ts';
 import { findAnalysisStore } from './store-repository.ts';
 import { saveBbsAnalyticsResult } from './save-bbs-analytics-result.ts';
 import { findUncountedPosts } from './visitor-count-repository.ts';
@@ -412,6 +414,119 @@ test(
           assert.deepEqual(await saved(otherStore), [[1, 'AUTO_RULE', '2026-12-16', 1, 0, 0]]);
         },
       );
+      await t.test('RUSK はイベントスレッドと投稿を重複なく登録し、人数解析で来店日を使い分ける', async () => {
+        const id = randomUUID();
+        await client.query(
+          `INSERT INTO happing_bar_info (id, name, identifier, hp_bbs_url, post_type)
+           VALUES ($1, '返信型店舗', 'RUSK', 'https://example.org/bbs/', 'REPLY')`,
+          [id],
+        );
+        await client.query("INSERT INTO bbs_excluded_author (bar_id, author_name) VALUES ($1, '店舗')", [id]);
+        const date = '2026/12/27(Sun) 23:00:00';
+        const event = {
+          no: 10,
+          name: '店舗',
+          title: '12月28日(月)の営業',
+          date,
+          replies: [{ no: 11, name: '花子', sex: '(女性)', date }],
+        };
+        const visitor = { no: 12, name: '太郎', sex: '(男性)', date };
+        const run = (...threads: Parameters<typeof ruskHtml>[0]) =>
+          analyzeBbs(id, { accessBbs: async () => ruskHtml(threads), skipRecentSuccess: false, untilSavedPost: true });
+        await run(event, visitor);
+        assert.equal((await findAnalysisStore(id))?.latestPostNo, '12');
+        // 登録済みの最大の投稿Noより小さくても、未登録の返信は同じスレッドに登録する。
+        const late = { no: 9, name: '友子', sex: '(女性)', date, content: '友達と行きます' };
+        // 来店日が同じでも、投稿Noが違えば別のスレッドとして登録する。
+        const another = { ...event, no: 8, replies: [{ no: 13, name: '桃子', sex: '(女性)', date }] };
+        await run({ ...event, replies: [...event.replies, late] }, another, visitor);
+        const threads = await client.query(
+          'SELECT bbs_internal_no::integer AS no, visit_date::text AS date FROM event_thread WHERE bar_id = $1 ORDER BY no',
+          [id],
+        );
+        assert.deepEqual(threads.rows, [
+          { no: 8, date: '2026-12-28' },
+          { no: 10, date: '2026-12-28' },
+        ]);
+
+        assert.equal((await analyzeVisitors()).saved, 4);
+        assert.equal((await analyzeVisitors()).saved, 0);
+        const { rows } = await client.query(
+          `SELECT post.bbs_internal_no::integer AS no, thread.bbs_internal_no::integer AS event, analysis_status AS status,
+                  visit.visit_date::text AS date, male_count AS male, female_count AS female
+           FROM reply_bbs_info post
+           LEFT JOIN event_thread thread ON thread.thread_id = post.parent_thread_id
+           LEFT JOIN bbs_visit_info visit ON visit.reply_bbs_id = post.bbs_id
+           WHERE post.bar_id = $1 ORDER BY no`,
+          [id],
+        );
+        assert.deepEqual(
+          rows.map(row => Object.values(row)),
+          [
+            [9, 10, 'ERROR', null, null, null],
+            [11, 10, 'AUTO_RULE', '2026-12-28', 0, 1],
+            [12, null, 'AUTO_RULE', '2026-12-27', 1, 0],
+            [13, 8, 'AUTO_RULE', '2026-12-28', 0, 1],
+          ],
+        );
+      });
+      await t.test('RUSK は集計で来店履歴に移した投稿と、来店日を過ぎて削除したスレッドを登録し直さない', async () => {
+        const id = randomUUID();
+        await client.query("INSERT INTO happing_bar_info (id, name, identifier) VALUES ($1, '返信型店舗2', 'RUSK')", [
+          id,
+        ]);
+        const events = [
+          { internalNo: '1', visitDate: '2026-12-28' },
+          { internalNo: '2', visitDate: '2026-12-29' },
+        ];
+        const reply = (internalNo: string, eventNo: string | null) => ({
+          internalNo,
+          eventNo,
+          postedAt: null,
+          authorName: '花子',
+          authorType: 'WOMAN' as const,
+          title: '',
+          content: '',
+        });
+        const saved = async () => {
+          const { rows } = await client.query(
+            `SELECT 'event' AS kind, bbs_internal_no::integer AS no, NULL::integer AS parent FROM event_thread WHERE bar_id = $1
+             UNION ALL
+             SELECT 'post', post.bbs_internal_no::integer, thread.bbs_internal_no::integer
+             FROM reply_bbs_info post LEFT JOIN event_thread thread ON thread.thread_id = post.parent_thread_id
+             WHERE post.bar_id = $1 ORDER BY kind, no`,
+            [id],
+          );
+          return rows.map(row => Object.values(row));
+        };
+        const posts = [reply('3', '1'), reply('4', '2'), reply('5', null)];
+        // 来店日は日本時間の5:00に過ぎる。
+        const beforeFive = new Date('2026-12-29T04:59:59+09:00');
+        const atFive = new Date('2026-12-29T05:00:00+09:00');
+        await client.query(
+          "INSERT INTO bbs_processed_visit (bar_id, bbs_internal_no, visit_date) VALUES ($1, 3, '2026-12-28')",
+          [id],
+        );
+        await saveReplyBbs(id, { events, posts }, atFive);
+        const upcoming = [
+          ['event', 2, null],
+          ['post', 4, 2],
+          ['post', 5, null],
+        ];
+        assert.deepEqual(await saved(), upcoming);
+
+        // 来店日を過ぎたスレッドも、未登録の返信がある間は親スレッドとして登録する。
+        await saveReplyBbs(id, { events, posts: [...posts, reply('6', '1')] }, atFive);
+        assert.deepEqual(await saved(), [['event', 1, null], ...upcoming, ['post', 6, 1]]);
+
+        await client.query('DELETE FROM reply_bbs_info WHERE bar_id = $1', [id]);
+        await client.query('DELETE FROM event_thread WHERE bar_id = $1', [id]);
+        await saveReplyBbs(id, { events, posts: [] }, beforeFive);
+        assert.deepEqual(await saved(), [
+          ['event', 1, null],
+          ['event', 2, null],
+        ]);
+      });
       const otherHistory = await client.query('SELECT result_status FROM bbs_analytics_result WHERE bar_id = $1', [
         otherId,
       ]);
