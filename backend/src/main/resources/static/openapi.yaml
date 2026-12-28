@@ -805,6 +805,11 @@ components:
           type: string
           nullable: true
           format: date-time
+        eventDate:
+          type: string
+          nullable: true
+          format: date
+          description: Visit date of the event the post replies to, null if it is not a reply to an event
     HappingBarInfo:
       type: object
       required: [id, name, bbsAnalysisEnabled, postType, createdAt, updatedAt]

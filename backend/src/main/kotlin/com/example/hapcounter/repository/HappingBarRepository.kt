@@ -12,6 +12,8 @@ import com.example.hapcounter.model.businessDayStart
 import java.time.LocalDate
 import java.util.UUID
 import org.jetbrains.exposed.v1.core.Coalesce
+import org.jetbrains.exposed.v1.core.Column
+import org.jetbrains.exposed.v1.core.ColumnSet
 import org.jetbrains.exposed.v1.core.JoinType
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -109,6 +111,8 @@ internal class HappingBarRepository {
     fun excludedAuthors(id: UUID) = ExcludedAuthors.select(ExcludedAuthors.name)
         .where { ExcludedAuthors.storeId eq id }.orderBy(ExcludedAuthors.name).map { it[ExcludedAuthors.name] }
 
+    private val postTables = listOf(BbsPosts, ReplyPosts)
+
     /** 投稿日時が不明な投稿は、取得した日時で並べ替えと絞り込みをする。 */
     private fun postTime(table: PostTable) = Coalesce(table.postedAt, table.createdAt)
 
@@ -123,24 +127,40 @@ internal class HappingBarRepository {
                 .thenByDescending { it.internalNo.toBigDecimal() },
         )
 
-    fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> =
-        BbsPosts.join(Stores, JoinType.INNER, BbsPosts.storeId, Stores.id)
-            .select(BbsPosts.columns + listOf(Stores.name, Stores.locationId))
-            .where { (BbsPosts.analysisStatus eq "ERROR") and postedOn(BbsPosts, date) }
-            .orderBy(postTime(BbsPosts) to SortOrder.DESC, Stores.name to SortOrder.ASC, BbsPosts.internalNo to SortOrder.DESC)
+    fun analysisErrorPosts(date: LocalDate): List<AnalysisErrorPost> {
+        val replies = ReplyPosts.join(EventThreads, JoinType.LEFT, ReplyPosts.parentThreadId, EventThreads.threadId)
+        return (analysisErrorPosts(BbsPosts, BbsPosts, date) +
+            analysisErrorPosts(ReplyPosts, replies, date, EventThreads.visitDate)).sortedWith(
+            compareByDescending<AnalysisErrorPost> { (it.postedAt ?: it.createdAt).toInstant() }
+                .thenBy { it.storeName }
+                .thenByDescending { it.internalNo.toBigDecimal() },
+        )
+    }
+
+    /** eventDate は、投稿が返信したイベントの来店日の列。イベントがない投稿の表では省略する。 */
+    private fun analysisErrorPosts(
+        table: PostTable,
+        source: ColumnSet,
+        date: LocalDate,
+        eventDate: Column<LocalDate>? = null,
+    ): List<AnalysisErrorPost> =
+        source.join(Stores, JoinType.INNER, table.storeId, Stores.id)
+            .select(table.columns + listOf(Stores.name, Stores.locationId) + listOfNotNull(eventDate))
+            .where { (table.analysisStatus eq "ERROR") and postedOn(table, date) }
             .map {
                 AnalysisErrorPost(
-                    id = it[BbsPosts.postId],
-                    storeId = it[BbsPosts.storeId],
+                    id = it[table.postId],
+                    storeId = it[table.storeId],
                     storeName = it[Stores.name],
                     storeLocationId = it[Stores.locationId],
-                    internalNo = it[BbsPosts.internalNo].toPlainString(),
-                    authorName = it[BbsPosts.author],
-                    authorType = it[BbsPosts.authorType],
-                    title = it[BbsPosts.title],
-                    content = it[BbsPosts.content],
-                    createdAt = it[BbsPosts.createdAt],
-                    postedAt = it[BbsPosts.postedAt],
+                    internalNo = it[table.internalNo].toPlainString(),
+                    authorName = it[table.author],
+                    authorType = it[table.authorType],
+                    title = it[table.title],
+                    content = it[table.content],
+                    createdAt = it[table.createdAt],
+                    postedAt = it[table.postedAt],
+                    eventDate = eventDate?.let(it::getOrNull),
                 )
             }
 
@@ -333,7 +353,7 @@ internal class HappingBarRepository {
 
     /** 個別投稿型と返信投稿型の両方から、条件に合う店舗の投稿を返す。並び順は呼び出し側で決める。 */
     private fun posts(id: UUID, condition: (PostTable) -> Op<Boolean>): List<BbsPost> =
-        listOf(BbsPosts, ReplyPosts).flatMap { table ->
+        postTables.flatMap { table ->
             table.join(BbsVisits, JoinType.LEFT, table.postId, table.visitPostId)
                 .select(table.columns + BbsVisits.columns)
                 .where { (table.storeId eq id) and condition(table) }
@@ -365,23 +385,24 @@ internal class HappingBarRepository {
     )
 
     fun saveVisit(id: UUID, postId: UUID, visit: BbsVisit): Boolean {
-        val updated = BbsPosts.update({ (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId) }) {
-            it[analysisStatus] = "MANUAL"
-        }
-        if (updated == 0) return false
+        val table = postTables.firstOrNull { table ->
+            table.update({ (table.storeId eq id) and (table.postId eq postId) }) {
+                it[table.analysisStatus] = "MANUAL"
+            } != 0
+        } ?: return false
         // 投稿の行ロックを取得した後で、同日を優先し、なければ最新の来店日を選ぶ。
         with(BbsVisits) {
             val targetDate = select(visitDate)
-                .where { BbsVisits.postId eq postId }
+                .where { table.visitPostId eq postId }
                 .orderBy((visitDate eq visit.visitDate) to SortOrder.DESC, visitDate to SortOrder.DESC)
                 .limit(1).singleOrNull()?.get(visitDate)
             if (targetDate == null) {
                 insert {
-                    it[BbsVisits.postId] = postId
+                    it[table.visitPostId] = postId
                     it.setVisit(visit)
                 }
             } else {
-                update({ (BbsVisits.postId eq postId) and (visitDate eq targetDate) }) { it.setVisit(visit) }
+                update({ (table.visitPostId eq postId) and (visitDate eq targetDate) }) { it.setVisit(visit) }
             }
         }
         return true
@@ -394,9 +415,9 @@ internal class HappingBarRepository {
         this[BbsVisits.unknownGenderCount] = visit.unknownGenderCount
     }
 
-    fun deletePost(id: UUID, postId: UUID): Boolean = BbsPosts.deleteWhere {
-        (BbsPosts.storeId eq id) and (BbsPosts.postId eq postId)
-    } != 0
+    fun deletePost(id: UUID, postId: UUID): Boolean = postTables.any { table ->
+        table.deleteWhere { (table.storeId eq id) and (table.postId eq postId) } != 0
+    }
 
     fun postAuthors(id: UUID) = BbsPosts.select(BbsPosts.author).withDistinct()
         .where { BbsPosts.storeId eq id }.orderBy(BbsPosts.author).map { it[BbsPosts.author] }

@@ -51,6 +51,7 @@ internal class AdminHappingBarController(
                 .storeLocationId(it.storeLocationId).internalNo(it.internalNo).authorName(it.authorName)
                 .authorType(AnalysisErrorPostInfo.AuthorTypeEnum.valueOf(it.authorType))
                 .title(it.title).content(it.content).createdAt(it.createdAt).postedAt(it.postedAt)
+                .eventDate(it.eventDate)
         })
 
     override fun getBbsVisitSummary(id: UUID, date: LocalDate): ResponseEntity<BbsVisitInfo> =

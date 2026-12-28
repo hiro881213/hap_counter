@@ -80,7 +80,15 @@ internal sealed class PostTable(name: String, val visitPostId: Column<UUID?>) : 
 internal object BbsPosts : PostTable("single_bbs_info", BbsVisits.postId)
 
 /** 返信投稿型の掲示板の投稿 */
-internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId)
+internal object ReplyPosts : PostTable("reply_bbs_info", BbsVisits.replyPostId) {
+    val parentThreadId = javaUUID("parent_thread_id").nullable()
+}
+
+/** 返信投稿型の掲示板で、店舗が投稿したイベントのスレッド */
+internal object EventThreads : Table("event_thread") {
+    val threadId = javaUUID("thread_id")
+    val visitDate = date("visit_date")
+}
 
 internal object StoreVisitorSummaries : Table("store_visitor_summary") {
     val storeId = javaUUID("bar_id")

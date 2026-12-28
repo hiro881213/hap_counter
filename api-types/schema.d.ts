@@ -519,6 +519,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             postedAt?: string | null;
+            /**
+             * Format: date
+             * @description Visit date of the event the post replies to, null if it is not a reply to an event
+             */
+            eventDate?: string | null;
         };
         HappingBarInfo: {
             /** Format: uuid */

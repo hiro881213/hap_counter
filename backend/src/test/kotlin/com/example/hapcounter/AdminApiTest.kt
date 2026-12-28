@@ -778,6 +778,78 @@ class AdminApiTest {
     }
 
     @Test
+    fun `analysis error replies are listed with their event dates and can be saved or deleted`() {
+        val first = createStore("店舗A").read<String>("$.id")
+        val second = createStore("店舗B").read<String>("$.id")
+        val reply = UUID.randomUUID()
+        val normal = UUID.randomUUID()
+        fun errorPosts() = JsonPath.parse(
+            mvc.perform(get("/api/admin/analysis-error-posts?date=2026-12-02"))
+                .andExpect(status().isOk).andReturn().response.getContentAsString(Charsets.UTF_8),
+        )
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                val thread = UUID.randomUUID()
+                sql.executeUpdate("""
+                    INSERT INTO event_thread (thread_id, bar_id, visit_date, bbs_internal_no)
+                    VALUES ('$thread', '$second', '2026-12-05', 1)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO reply_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status, parent_thread_id)
+                    VALUES ('$reply', '$second', 9, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR', '$thread'),
+                           ('$normal', '$second', 10, '投稿者', '', '', '2026-12-02 05:00+09', 'ERROR', NULL),
+                           (gen_random_uuid(), '$second', 11, '投稿者', '', '', '2026-12-02 12:00+09', 'AUTO_RULE', '$thread'),
+                           (gen_random_uuid(), '$second', 12, '投稿者', '', '', '2026-12-03 05:00+09', 'ERROR', '$thread'),
+                           (gen_random_uuid(), '$second', 13, '投稿者', '', '', '2026-12-02 04:59:59+09', 'ERROR', NULL)
+                """.trimIndent())
+                sql.executeUpdate("""
+                    INSERT INTO single_bbs_info
+                        (bbs_id, bar_id, bbs_internal_no, author_name, title, content, posted_at, analysis_status)
+                    VALUES (gen_random_uuid(), '$first', 2, '投稿者', '', '', '2026-12-03 04:59:59+09', 'ERROR'),
+                           (gen_random_uuid(), '$first', 3, '投稿者', '', '', '2026-12-02 12:00+09', 'ERROR')
+                """.trimIndent())
+
+                // 個別投稿型の投稿と合わせて、投稿日時の新しい順、同じ日時なら店舗名順に並べる。
+                val posts = errorPosts()
+                assertEquals(listOf("2", "9", "3", "10"), posts.read<List<String>>("$[*].internalNo"))
+                assertEquals(
+                    listOf(null, "2026-12-05", null, null),
+                    posts.read<List<Map<String, Any?>>>("$").map { it["eventDate"] },
+                )
+
+                fun save(store: String, day: String, women: Int) = mvc.perform(jsonRequest(
+                    put("$stores/$store/posts/$reply/visits"), "visitDate" to day,
+                    "maleCount" to 0, "femaleCount" to women, "unknownGenderCount" to 0,
+                ))
+                save(first, "2026-12-05", 1).andExpect(status().isNotFound)
+                save(second, "2026-12-05", 1).andExpect(status().isNoContent)
+                // 来店日を変えて保存し直しても、来店情報を増やさずに上書きする。
+                save(second, "2026-12-06", 2).andExpect(status().isNoContent)
+                sql.executeQuery("""
+                    SELECT post.analysis_status, visit.bbs_id, visit.visit_date::text, visit.female_count
+                    FROM reply_bbs_info post JOIN bbs_visit_info visit ON visit.reply_bbs_id = post.bbs_id
+                """.trimIndent()).use { rows ->
+                    assertEquals(
+                        listOf(listOf("MANUAL", null, "2026-12-06", 2)),
+                        buildList { while (rows.next()) add((1..4).map(rows::getObject)) },
+                    )
+                }
+
+                mvc.perform(delete("$stores/$first/posts/$normal")).andExpect(status().isNotFound)
+                mvc.perform(delete("$stores/$second/posts/$normal")).andExpect(status().isNoContent)
+                mvc.perform(delete("$stores/$second/posts/$normal")).andExpect(status().isNotFound)
+                assertEquals(listOf("2", "3"), errorPosts().read<List<String>>("$[*].internalNo"))
+                mvc.perform(delete("$stores/$second/posts/$reply")).andExpect(status().isNoContent)
+                sql.executeQuery("SELECT count(*) FROM bbs_visit_info").use {
+                    it.next()
+                    assertEquals(0, it.getInt(1))
+                }
+            }
+        }
+    }
+
+    @Test
     fun `post list returns each stored analysis status and null when it is not set`() {
         val id = createStore("店舗").read<String>("$.id")
         dataSource.connection.use { connection ->

@@ -48,4 +48,6 @@ internal data class AnalysisErrorPost(
     val content: String,
     val createdAt: OffsetDateTime,
     val postedAt: OffsetDateTime?,
+    /** 返信したイベントの来店日。イベントへの返信でなければ null になる。 */
+    val eventDate: LocalDate?,
 )
