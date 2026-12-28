@@ -34,7 +34,7 @@ services:
       - sh
       - -ec
       - |
-        cp -R /workspace/backend/pom.xml /workspace/backend/src /app/
+        cp -R /workspace/backend/pom.xml /workspace/backend/.editorconfig /workspace/backend/src /app/
         exec mvn -B -ntp test
 
 volumes:

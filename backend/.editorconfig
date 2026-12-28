@@ -1,0 +1,10 @@
+root = true
+
+[*.{kt,kts}]
+max_line_length = 120
+ktlint_code_style = intellij_idea
+# 1行に収まるコンストラクターや式の関数も、読みやすさに合わせて改行できるようにする。
+ktlint_standard_class-signature = disabled
+ktlint_standard_function-signature = disabled
+# 文で書くテスト名は、1行の長さの制限から除く。
+ktlint_ignore_back_ticked_identifier = true

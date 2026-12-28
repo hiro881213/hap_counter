@@ -90,6 +90,17 @@ FROM location_master;
 | `npm run format` | TypeScript と ESLint 設定を整形 |
 | `npm --prefix batch run typecheck` | Node.js で直接実行するバッチとテストの型を検査 |
 
+## Kotlin の共通チェック
+
+バックエンドの Kotlin は、Spotless から ktlint を実行して整形・検査します。ルールは `backend/.editorconfig` で管理します。`mvn test`（Backend CI を含む）でも検査し、整形が必要なファイルがあると失敗します。
+
+起動中の `backend` コンテナーで、ルートから実行します。
+
+| コマンド | 用途 |
+| --- | --- |
+| `docker compose exec backend mvn spotless:check` | 整形が必要なファイルと違反を確認 |
+| `docker compose exec backend mvn spotless:apply` | Kotlin を整形（自動で直せない違反は表示） |
+
 ## 稼働確認
 
 `GET /actuator/health` は正常時に HTTP 200 と `{"status":"UP"}` を返します。Actuator の公開対象は health のみで、個別の構成情報は返しません。

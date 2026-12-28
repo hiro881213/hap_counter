@@ -21,6 +21,8 @@
         <plexus-utils.version>4.3.0</plexus-utils.version>
         <plexus-utils-3.version>3.7.0</plexus-utils-3.version>
         <openapi-generator.version>7.29.0</openapi-generator.version>
+        <spotless.version>3.12.0</spotless.version>
+        <ktlint.version>1.8.0</ktlint.version>
     </properties>
     <dependencies>
         <dependency>
@@ -197,6 +199,29 @@
                         <version>${plexus-utils-3.version}</version>
                     </dependency>
                 </dependencies>
+            </plugin>
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <kotlin>
+                        <includes>
+                            <include>src/**/*.kt</include>
+                        </includes>
+                        <ktlint>
+                            <version>${ktlint.version}</version>
+                        </ktlint>
+                    </kotlin>
+                </configuration>
+                <executions>
+                    <!-- mvn test（CI）では検査し、spring-boot:run での起動は妨げない。 -->
+                    <execution>
+                        <id>check</id>
+                        <phase>test</phase>
+                        <goals><goal>check</goal></goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
