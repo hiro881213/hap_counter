@@ -49,18 +49,19 @@ function readThreads($: CheerioAPI): Thread[] {
     .map(element => {
       const entry = $(element);
       const no = parseInternalNo(entry.attr('id')?.match(/^e(\d+)$/)?.[1]);
-      const match = entry
-        .find('.entry_date')
-        .first()
-        .text()
-        .match(/(\d{4})\/(\d{2})\/(\d{2})\s+(\d{2}):(\d{2})/);
-      const postedAt = match && japanTime(match[1], match[2], match[3], match[4], match[5]);
+      const postedAt = readTime(entry.find('.entry_date').first().text());
       if (!postedAt) throw new Error('掲示板のスレッドの投稿日時が取得できません。');
       const postedDate = businessDate(postedAt);
       const period = parsePeriod(entry.find('.entry_header').first().text(), postedDate);
       // 期間が始まる前から来店予告が書き込まれるため、投稿日から受け付けているとみなす。
       return { no, from: period && period.start < postedDate ? period.start : postedDate, to: period?.end ?? null };
     });
+}
+
+/** スレッドの「2026/12/20 10:49」（日付と時刻は別の要素）と、コメントの「2026/12/21(22:13)」を日本時間として読む。 */
+function readTime(text: string): Date | null {
+  const match = text.match(/(\d{4})\/(\d{2})\/(\d{2})[\s(]+(\d{2}):(\d{2})(?!\d)/);
+  return match && japanTime(match[1], match[2], match[3], match[4], match[5]);
 }
 
 const datePattern = String.raw`(?:(\d{1,2})[月/])?(\d{1,2})日?(?:\([^)]*\))?`;
@@ -122,11 +123,7 @@ export function parseMiyako(html: string, excludedAuthors: readonly string[], ra
     if (!authorName || authorName === staffName) continue;
 
     const internalNo = parseInternalNo(comment.attr('id')?.match(/^comment(\d+)$/)?.[1]);
-    const match = footer
-      .eq(0)
-      .text()
-      .match(/(\d{4})\/(\d{2})\/(\d{2})\((\d{2}):(\d{2})\)/);
-    const postedAt = match && japanTime(match[1], match[2], match[3], match[4], match[5]);
+    const postedAt = readTime(footer.eq(0).text());
     if (!isInRange({ internalNo, postedAt }, range)) continue;
 
     const body = comment.children('.sub_body');

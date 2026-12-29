@@ -91,6 +91,7 @@ test('スレッドが1つだけの場合と、期間を読めないスレッド�
 
 test('スレッドやコメント欄が見つからない場合は失敗とする', async () => {
   await assert.rejects(openedThreads('<html><body>準備中</body></html>', {}), /スレッドが取得できません/);
+  await assert.rejects(openedThreads(topPage([66, '22日〜30日', '', '']), {}), /スレッドの投稿日時が取得できません/);
   assert.throws(() => parseMiyako('<html><body>準備中</body></html>', []), /コメント欄が取得できません/);
 });
 
@@ -155,6 +156,16 @@ test('コメントを表示順に返し、店舗・非公開・除外投稿者�
       content: '行きます',
     },
   ]);
+});
+
+test('末尾の「URL」がリンクでも投稿者名に含めず、読めない投稿日時は null にする', () => {
+  const html = threadPage({ no: 1, date: '2026/02/30(12:00)' }).replace(
+    ' URL</li>',
+    ' <a href="https://example.org/">URL</a></li>',
+  );
+  const [post] = parseMiyako(html, []);
+  assert.equal(post.authorName, 'ゆか');
+  assert.equal(post.postedAt, null);
 });
 
 test('取得日付（5:00区切り）と登録済みの投稿Noで絞り込む', () => {
