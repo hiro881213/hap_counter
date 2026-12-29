@@ -1,6 +1,35 @@
-:host {
-  display: block;
-  font-family: 'Geist Variable', 'Noto Sans JP Variable', system-ui, sans-serif;
-  font-size: 1rem;
+// 配色は管理画面とそろえ、Ionic の変数に割り当てる。
+:root {
+  --ion-font-family: 'Geist Variable', 'Noto Sans JP Variable', system-ui, sans-serif;
+  --ion-background-color: #f6f6f8;
+  --ion-background-color-rgb: 246, 246, 248;
+  --ion-text-color: #3b3b47;
+  --ion-text-color-rgb: 59, 59, 71;
+  --ion-border-color: #e4e4e9;
+  --ion-toolbar-background: #fff;
+  --ion-card-background: #fff;
+  --ion-color-primary: #5d5fe8;
+  --ion-color-primary-rgb: 93, 95, 232;
+  --ion-color-primary-contrast: #fff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #4f4bd8;
+  --ion-color-primary-tint: #6d6fea;
+}
+
+.page {
+  max-inline-size: 60rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 5vw, 3rem);
   line-height: 1.65;
+
+  h1 {
+    margin: 0 0 1.25rem;
+    font-size: clamp(1.5rem, 3.5vw, 1.875rem);
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  ion-card {
+    margin-inline: 0;
+  }
 }
