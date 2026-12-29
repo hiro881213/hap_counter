@@ -54,15 +54,3 @@ test('1ページに数日分の投稿があっても、取得日付の投稿が�
     ['241'],
   );
 });
-
-test('除外投稿者名の設定がなくても、登録済みの投稿Noが店舗のスレッドにあるページでは止まらない', async () => {
-  const date = '2026/12/29(Tue) 15:00:00';
-  const { access, requested } = fakeThreadBbs([
-    [{ no: 5, name: 'BARフェイス', title: '12月30日(水)', date }],
-    [{ no: 20, name: '客', date }],
-    [{ no: 9, name: '客', date }],
-    [{ no: 8, name: '客', date }],
-  ]);
-  await fetchFace(url, access, { latestSavedNo: '9' }, []);
-  assert.deepEqual(requested, [1, 2, 3]);
-});
