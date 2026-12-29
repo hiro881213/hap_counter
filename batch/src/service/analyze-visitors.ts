@@ -8,6 +8,7 @@ export interface VisitorAnalysisSummary {
   counted: number;
   male: number;
   female: number;
+  unknown: number;
   /** ルールで読めず、要確認とした投稿。 */
   review: Array<{ storeId: string; internalNo: string; reason: string }>;
   /** 保存した投稿の件数。dryRun では 0 になる。 */
@@ -24,7 +25,7 @@ export async function analyzeVisitors({
   findPosts?: typeof findUncountedPosts;
   save?: typeof saveVisitorAnalyses;
 } = {}): Promise<VisitorAnalysisSummary> {
-  const summary: VisitorAnalysisSummary = { counted: 0, male: 0, female: 0, review: [], saved: 0 };
+  const summary: VisitorAnalysisSummary = { counted: 0, male: 0, female: 0, unknown: 0, review: [], saved: 0 };
   const analyses = (await findPosts()).map(post => {
     // イベントへの返信のタイトルは、イベントのタイトル（日付や企画名）の写しで来店の記載ではないため、本文だけで数える。
     const { title, content } = post;
@@ -34,6 +35,7 @@ export async function analyzeVisitors({
       summary.counted++;
       summary.male += result.count.male;
       summary.female += result.count.female;
+      summary.unknown += result.count.unknown;
     } else {
       summary.review.push({ storeId: post.storeId, internalNo: post.internalNo, reason: result.reason });
     }

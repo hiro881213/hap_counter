@@ -365,6 +365,8 @@ test(
           await addPost(5, '行きます', 'AUTO_AI');
           await addVisit(await addPost(6, '行きます'));
           const raced = await addPost(7, '行きます');
+          const unknownGender = await addPost(8, '行きます');
+          await client.query("UPDATE single_bbs_info SET author_type = 'OTHER' WHERE bbs_id = $1", [unknownGender]);
           await addPost(1, '行きます', null, otherStore);
           // 先のテストで登録した投稿を除き、件数を確認できるようにする。
           await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bar_id NOT IN ($1, $2)", [
@@ -382,7 +384,7 @@ test(
               )
             ).rows.map(row => Object.values(row));
           const before = await saved();
-          assert.equal((await analyzeVisitors({ dryRun: true })).counted, 3);
+          assert.equal((await analyzeVisitors({ dryRun: true })).counted, 4);
           assert.deepEqual(await saved(), before);
 
           const summary = await analyzeVisitors({
@@ -394,7 +396,7 @@ test(
               return posts;
             },
           });
-          assert.equal(summary.saved, 3);
+          assert.equal(summary.saved, 4);
           assert.deepEqual(
             summary.review.map(post => post.internalNo),
             ['2'],
@@ -407,6 +409,7 @@ test(
             [5, 'AUTO_AI', null, null, null, null],
             [6, null, '2026-12-01', 0, 5, 0],
             [7, 'MANUAL', '2026-12-01', 0, 5, 0],
+            [8, 'AUTO_RULE', '2026-12-16', 0, 0, 1],
           ];
           assert.deepEqual(await saved(), expected);
           assert.equal((await analyzeVisitors()).saved, 0);

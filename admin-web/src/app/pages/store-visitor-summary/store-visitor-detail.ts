@@ -8,7 +8,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
-import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { ChartComponent } from '../../shared/chart/chart';
 import { stackedBarOptions } from '../../shared/chart/chart-options';
 import { postAvatars } from '../store-list/post-avatars';
@@ -44,7 +43,6 @@ const chartDays = 14;
 @Component({
   selector: 'app-store-visitor-detail',
   imports: [
-    AutoAnimateDirective,
     ChartComponent,
     DatePipe,
     DecimalPipe,
