@@ -82,12 +82,14 @@ export async function saveVisitorAnalyses(analyses: readonly VisitorAnalysis[]):
       visit_date: visitDate,
       male_count: count?.male ?? null,
       female_count: count?.female ?? null,
+      unknown_gender_count: count?.unknown ?? null,
     })),
   );
   const { rows: saved } = await sql<{ bbs_id: string }>`
     WITH analysis AS (
       SELECT * FROM jsonb_to_recordset(${rows}::jsonb)
-        AS a(bbs_id uuid, visit_date date, male_count integer, female_count integer)
+        AS a(bbs_id uuid, visit_date date, male_count integer, female_count integer,
+             unknown_gender_count integer)
     ), status AS (
       SELECT bbs_id, (CASE WHEN male_count IS NULL THEN 'ERROR' ELSE 'AUTO_RULE' END)::bbs_analysis_status AS value
       FROM analysis
@@ -106,8 +108,8 @@ export async function saveVisitorAnalyses(analyses: readonly VisitorAnalysis[]):
       UNION ALL
       SELECT bbs_id, NULL, bbs_id FROM updated_reply
     ), inserted AS (
-      INSERT INTO bbs_visit_info (bbs_id, reply_bbs_id, visit_date, male_count, female_count)
-      SELECT single_id, reply_id, visit_date, male_count, female_count
+      INSERT INTO bbs_visit_info (bbs_id, reply_bbs_id, visit_date, male_count, female_count, unknown_gender_count)
+      SELECT single_id, reply_id, visit_date, male_count, female_count, unknown_gender_count
       FROM analysis JOIN updated USING (bbs_id)
       WHERE male_count IS NOT NULL
     )

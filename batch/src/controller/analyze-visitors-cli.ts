@@ -15,7 +15,7 @@ try {
         console.log(`要確認: 店舗 ${storeId} No.${internalNo} ${reason}`);
       }
       console.log(
-        `自動: ${result.counted}件（男性${result.male}人・女性${result.female}人）、要確認: ${result.review.length}件、` +
+        `自動: ${result.counted}件（男性${result.male}人・女性${result.female}人・性別不明${result.unknown}人）、要確認: ${result.review.length}件、` +
           (argument === dryRun ? '保存なし（確認のみ）' : `保存: ${result.saved}件`),
       );
     },

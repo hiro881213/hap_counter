@@ -33,15 +33,16 @@ test('日本時間の5:00を起点に来店日を決め、読めない投稿は�
     },
   });
   assert.deepEqual(saved, [
-    { postId: 'post-1', visitDate: '2026-12-16', count: { male: 1, female: 0 } },
-    { postId: 'post-2', visitDate: '2026-12-17', count: { male: 1, female: 1 } },
-    { postId: 'post-3', visitDate: '2026-12-18', count: { male: 1, female: 0 } },
+    { postId: 'post-1', visitDate: '2026-12-16', count: { male: 1, female: 0, unknown: 0 } },
+    { postId: 'post-2', visitDate: '2026-12-17', count: { male: 1, female: 1, unknown: 0 } },
+    { postId: 'post-3', visitDate: '2026-12-18', count: { male: 1, female: 0, unknown: 0 } },
     { postId: 'post-4', visitDate: '2026-12-17', count: null },
   ]);
   assert.deepEqual(result, {
     counted: 3,
     male: 3,
     female: 1,
+    unknown: 0,
     review: [{ storeId: 'store', internalNo: '4', reason: '同伴者の可能性' }],
     saved: 4,
   });
@@ -72,9 +73,9 @@ test('イベントへの返信は親スレッドの来店日とし、日付の�
     },
   });
   assert.deepEqual(saved, [
-    { postId: 'post-1', visitDate: '2026-12-18', count: { male: 1, female: 0 } },
+    { postId: 'post-1', visitDate: '2026-12-18', count: { male: 1, female: 0, unknown: 0 } },
     { postId: 'post-2', visitDate: '2026-12-18', count: null },
-    { postId: 'post-3', visitDate: '2026-12-17', count: null },
+    { postId: 'post-3', visitDate: null, count: null },
   ]);
 });
 
@@ -88,17 +89,18 @@ test('「明日」と曜日の略記の来店日で保存し、決められな�
       post('3', { content: '明日行きます', eventDate: '2026-12-18' }),
       post('4', { content: '明日行きます', eventDate: '2026-12-19' }),
       post('5', { title: '金夜か土昼' }),
-      post('6', { content: '明日行けたら行きます' }),
+      post('6', { content: '明日行きたいな' }),
+      post('7', { content: '明日行けたら行きます' }),
     ],
     save: async analyses => {
       saved = analyses;
       return analyses.length;
     },
   });
-  const man = { male: 1, female: 0 };
+  const man = { male: 1, female: 0, unknown: 0 };
   assert.deepEqual(
     saved.filter(({ count }) => count),
-    ['1', '2', '3'].map(no => ({ postId: `post-${no}`, visitDate: '2026-12-18', count: man })),
+    ['1', '2', '3', '7'].map(no => ({ postId: `post-${no}`, visitDate: '2026-12-18', count: man })),
   );
   // 来店日を1つに決められない投稿は、来店日なしの要確認とする。
   assert.deepEqual(

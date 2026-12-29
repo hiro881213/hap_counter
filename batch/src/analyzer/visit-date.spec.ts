@@ -40,7 +40,8 @@ test('曜日ではない言葉は投稿日のままとする', () => {
   for (const content of [
     '本日夜に伺います',
     '今日昼から行きます',
-    '28日夜',
+    '10日ぶりに行きます',
+    '3日間ずっと行きます',
     '今月昼は初めて行きます',
     '月夜がきれい',
   ]) {
@@ -62,6 +63,38 @@ test('「明日」の来店は投稿日の翌日とし、人数を数える文�
   assert.deepEqual(result?.text, { title: '', content: '伺います' });
 });
 
+test('日付と曜日の来店は、投稿日から14日以内のその日とし、人数を数える文から除く', () => {
+  for (const [content, expected] of [
+    ['30日昼間頃伺わせていただきます！', '2026-12-30'],
+    ['1/9の18:00くらいに東京からうかがいます', '2027-01-09'],
+    ['1月9日に行きます', '2027-01-09'],
+    ['１２／２９に行きます', '2026-12-29'],
+    ['27日の夜行きます', '2026-12-27'],
+    ['火曜日の夜の部伺います', '2026-12-29'],
+    ['明日28日に行きます', '2026-12-28'],
+  ]) {
+    assert.equal(visitDate(content), expected, content);
+  }
+  for (const [title, expected] of [
+    ['12/29昼', '2026-12-29'],
+    ['28日夜', '2026-12-28'],
+    ['水曜朝', '2026-12-30'],
+    ['1/10昼', '2027-01-10'],
+  ]) {
+    assert.equal(visitDate('お伺いします', { title }), expected, title);
+  }
+  // 日付が変わっても、日本時間の5:00までは前日の投稿として数える。
+  assert.equal(visitDate('29日に行きます', { postedAt: '2026-12-30T04:59:59+09:00' }), '2026-12-29');
+  assert.equal(visitDate('29日に行きます', { postedAt: '2026-12-30T05:00:00+09:00' }), null);
+  assert.equal(visitDate('29日に行きます', { eventDate: '2026-12-29' }), '2026-12-29');
+  assert.equal(visitDate('30日に行きます', { eventDate: '2026-12-29' }), null);
+  const result = readVisitDate(
+    { title: '12/29昼', content: '火曜日に伺います' },
+    { postedAt: new Date(sunday), createdAt: new Date(sunday), eventDate: null },
+  );
+  assert.deepEqual(result?.text, { title: '昼', content: 'に伺います' });
+});
+
 test('イベントへの返信は、記載がイベントの来店日と一致する場合だけ読む', () => {
   assert.equal(visitDate('明日行きます', { eventDate: '2026-12-28' }), '2026-12-28');
   assert.equal(visitDate('月昼に行きます', { eventDate: '2026-12-28' }), '2026-12-28');
@@ -76,6 +109,11 @@ test('来店日を1つに決められない投稿は読まない', () => {
     '明日は仕事なので早めに行きます',
     '明日は早いから少しだけ行きます',
     '明日が楽しみ',
+    '26日に行きました',
+    '1/11に行きます',
+    '13/45に行きます',
+    '1月6日をもって、しばらく離れます。残りの夜に行きます',
+    '29日は仕事なので30日に行きます',
     '月昼か、明後日ではなく明日の番組を見て行きます。火夜',
   ]) {
     assert.equal(visitDate(content), null, content);

@@ -5,7 +5,9 @@ import { countVisitors } from './visitor-count.ts';
 
 const count = (authorType: BbsPost['authorType'], content: string, { title = '', authorName = '投稿者' } = {}) => {
   const result = countVisitors({ authorType, authorName, title, content });
-  return result.count ? [result.count.male, result.count.female] : result.reason;
+  if (!result.count) return result.reason;
+  const { male, female, unknown } = result.count;
+  return unknown ? [male, female, unknown] : [male, female];
 };
 
 test('同伴者の記載がなければ、投稿者の区分から人数を数える', () => {
@@ -29,10 +31,46 @@ test('男女別の人数と連名を数える', () => {
   assert.equal(count('WOMAN', '男女2人で行きます'), '人数の内訳が不明');
   assert.equal(count('CAPPLE', '行きます', { authorName: 'あきら&さくら&ゆうき' }), '投稿者名の人数が不明');
   assert.equal(count('OTHER', '男1人で行きます'), '人数の内訳が不明');
-  assert.equal(count('OTHER', '行きます'), '投稿者の性別が不明');
   assert.deepEqual(count('WOMAN', 'お伺いします', { authorName: 'あややん&ともみん♪' }), [0, 2]);
   assert.deepEqual(count('WOMAN', 'お伺いします', { authorName: 'あややん＆ともみん' }), [0, 2]);
   assert.equal(count('MAN', '行きます', { authorName: 'D&G' }), '投稿者名の人数が不明');
+  assert.deepEqual(count('CAPPLE', '行きます', { authorName: 'よひ＆M' }), [1, 1]);
+  assert.deepEqual(count('WOMAN', '2名でちょっと行きます！！', { authorName: 'M&A' }), [0, 2]);
+  assert.deepEqual(count('WOMAN', '2人で行きます'), [0, 2]);
+  assert.deepEqual(count('MAN', '2人で行きます'), [2, 0]);
+});
+
+test('性別が分からない投稿者は、投稿者名の記載から読み取り、なければ性別不明として数える', () => {
+  assert.deepEqual(count('OTHER', '伺います'), [0, 0, 1]);
+  assert.deepEqual(count('OTHER', '伺います', { authorName: 'あややん&ともみん' }), [0, 0, 2]);
+  assert.deepEqual(count('OTHER', '伺います', { authorName: 'だいすけ (男性)' }), [1, 0]);
+  assert.deepEqual(count('OTHER', '伺います', { authorName: 'おかむら♂' }), [1, 0]);
+  assert.deepEqual(count('OTHER', '伺います', { authorName: 'ゆい（女性）' }), [0, 1]);
+  assert.deepEqual(count('OTHER', '伺います', { authorName: 'ゆい♀とけん♂' }), [1, 1]);
+  // 掲示板の区分がある場合は、そちらを優先する。
+  assert.deepEqual(count('WOMAN', '伺います', { authorName: 'ゆい♂' }), [0, 1]);
+  assert.equal(count('OTHER', '伺います', { authorName: 'D&G' }), '投稿者名の人数が不明');
+});
+
+test('「行けたら」や、来る時間・今年最後の来店だけの短い投稿も来店として数える', () => {
+  for (const content of [
+    'いけたら！',
+    '行けたら行きます',
+    '昼と夜はちょっと行くかも',
+    '元気だったら夜の部行こうかな',
+    '19時ごろ',
+    '22時50分頃',
+    '年内さいご！20:30頃',
+    '初昼',
+    '納めます',
+    '朝活納め✨ 今年もありがとうございました',
+    '年末のご挨拶に伺います',
+    '初めてです！一緒に楽しみましょう',
+    '間に合えば顔出します',
+    '行ってみます！',
+  ]) {
+    assert.deepEqual(count('WOMAN', content), [0, 1], content);
+  }
 });
 
 test('時刻・年齢・身長などの数字は人数として数えない', () => {
@@ -55,12 +93,22 @@ test('人数や来店日を確実に読めない投稿は、理由を付けて�
     ['すみません\n行けなくなりました。', '取消・不参加の可能性'],
     ['今日は行けません', '取消・不参加の可能性'],
     ['行こうか迷っています', '来店が未定'],
+    ['行きたいな', '来店が未定'],
+    ['行けたらよかったのに', '取消・不参加の可能性'],
+    ['行けないかも', '取消・不参加の可能性'],
+    ['先週の金曜に行きました', '別の日の来店の可能性'],
+    ['毎週土曜に行きます', '別の日の来店の可能性'],
+    ['来年行きます', '別の日の来店の可能性'],
+    ['先週は楽しかったです', '別の日の来店の可能性'],
+    ['夜は混んでました', '来店の記載なし'],
+    ['昼は暖かかったですね', '来店の記載なし'],
+    [`${'昼ごはんの話です。'.repeat(5)}`, '来店の記載なし'],
     ['明日行きます', '別の日の来店の可能性'],
     ['20日に行きます', '別の日の来店の可能性'],
     ['昨日はありがとうございました', '別の日の来店の可能性'],
     ['今、女性いますか', '質問'],
     ['混んでますか？', '質問'],
-    ['2人で行きます', '人数の内訳が不明'],
+    ['3人で行きます', '人数の内訳が不明'],
     ['女性2人と行きます', '人数の内訳が不明'],
     ['男性1人と行きます', '人数の内訳が不明'],
     ['数人で行きます', '人数の内訳が不明'],
