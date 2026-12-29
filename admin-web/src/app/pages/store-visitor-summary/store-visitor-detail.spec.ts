@@ -1,9 +1,11 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
+import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { StoreVisitorDetailComponent } from './store-visitor-detail';
 import { dailyVisitors, type StoreVisitor, visitDateLabels, visitorOverview } from './store-visitors';
 
@@ -31,6 +33,7 @@ function setup(items = visitors) {
   fixture.detectChanges();
   const page: HTMLElement = fixture.nativeElement;
   return {
+    fixture,
     page,
     names: () => Array.from(page.querySelectorAll('.visitor-name'), name => name.textContent?.trim()),
     count: () => page.querySelector('.visitor-count')?.textContent?.trim(),
@@ -106,6 +109,12 @@ describe('StoreVisitorDetailComponent', () => {
     press('すべて');
     search('abc');
     expect(names()).toEqual(['ＡＢＣ']);
+  });
+
+  it('数百人の行を一度に動かすと検索の入力が止まるため、一覧の行はアニメーションさせない', () => {
+    const { fixture } = setup();
+    expect(fixture.debugElement.query(By.css('.visitor-scroll tbody'))).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(AutoAnimateDirective))).toBeNull();
   });
 
   it('条件に合う来店者がいないときに知らせ、条件をクリアすると全員に戻す', () => {
