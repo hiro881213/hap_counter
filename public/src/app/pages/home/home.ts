@@ -1,28 +1,29 @@
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { IonCard, IonCardContent, IonContent } from '@ionic/angular';
+import { IonCard, IonCardContent } from '@ionic/angular';
 import type { paths } from '../../../../../api-types/schema';
-import { PageHeader } from '../../shared/page-header';
+import { PageLayout } from '../../shared/page-layout';
 
 const testUrl = '/api/test' satisfies keyof paths;
 
 @Component({
   selector: 'app-home',
   host: { class: 'ion-page' },
-  imports: [IonCard, IonCardContent, IonContent, PageHeader],
+  imports: [IonCard, IonCardContent, PageLayout],
   template: `
-    <app-page-header />
-    <ion-content>
-      <div class="page">
-        <h1>ホーム</h1>
-        <ion-card>
-          <ion-card-content>
-            <p role="status">{{ message() }}</p>
-          </ion-card-content>
-        </ion-card>
-      </div>
-    </ion-content>
+    <app-page-layout heading="ホーム">
+      <ion-card>
+        <ion-card-content>
+          <p role="status">{{ message() }}</p>
+        </ion-card-content>
+      </ion-card>
+    </app-page-layout>
+  `,
+  styles: `
+    ion-card {
+      margin-inline: 0;
+    }
   `,
 })
 export class HomePage {

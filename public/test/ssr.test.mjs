@@ -7,6 +7,7 @@ import { after, before, test } from 'node:test';
 
 const server = new URL('../dist/public/server/server.mjs', import.meta.url).pathname;
 const apiRequests = [];
+let apiStatus = 200;
 let api;
 let ssr;
 let port;
@@ -16,7 +17,7 @@ async function get(path, headers = {}) {
   const [response] = await once(request({ port, path, headers }).end(), 'response');
   let body = '';
   for await (const chunk of response) body += chunk;
-  return { status: response.statusCode, body };
+  return { status: response.statusCode, body, headers: response.headers };
 }
 
 async function freePort() {
@@ -30,6 +31,7 @@ async function freePort() {
 before(async () => {
   api = createServer((req, res) => {
     apiRequests.push(req.url);
+    res.statusCode = apiStatus;
     res.setHeader('content-type', 'text/plain');
     res.end('SSR-API');
   }).listen(0);
@@ -51,7 +53,7 @@ test('API の結果と Ionic の部品を含む HTML を返し、取得結果を
   const { status, body } = await get('/');
   assert.equal(status, 200);
   assert.match(body, /<title>hap_counter<\/title>/);
-  assert.match(body, /<p role="status">SSR-API<\/p>/);
+  assert.match(body, /<p[^>]* role="status">SSR-API<\/p>/);
   assert.match(body, /<ion-toolbar[^>]*hydrated/);
   assert.match(body, /<script id="ng-state"[^>]*>[^<]*SSR-API/);
 });
@@ -62,6 +64,29 @@ test('JavaScript の読み込み前に本文を隠さない', async () => {
   assert.doesNotMatch(body, /class="[^"]*ion-page-invisible/);
 });
 
+test('API に接続できなくても画面を返す', async () => {
+  apiStatus = 503;
+  try {
+    const { status, body } = await get('/');
+    assert.equal(status, 200);
+    assert.match(body, /APIに接続できませんでした。/);
+  } finally {
+    apiStatus = 200;
+  }
+});
+
+test('1年間キャッシュさせるファイルの名前には、内容ごとに変わるハッシュを付ける', async () => {
+  const { body } = await get('/');
+  const files = [...body.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(([, file]) => file);
+  assert.ok(files.some(file => file.startsWith('main')) && files.some(file => file.startsWith('styles')));
+  for (const file of files) {
+    assert.match(file, /-[\w-]{8,}\.(js|css)$/);
+    const { status, headers } = await get(`/${file}`);
+    assert.equal(status, 200, file);
+    assert.equal(headers['cache-control'], 'public, max-age=31536000');
+  }
+});
+
 test('存在しないページは 404 で返す', async () => {
   const { status, body } = await get('/missing');
   assert.equal(status, 404);
@@ -69,7 +94,8 @@ test('存在しないページは 404 で返す', async () => {
 });
 
 test('公開画面で使う API だけを転送する', async () => {
-  assert.deepEqual(await get('/api/test'), { status: 200, body: 'SSR-API' });
+  const { status, body } = await get('/api/test');
+  assert.deepEqual([status, body], [200, 'SSR-API']);
   apiRequests.length = 0;
   for (const path of ['/api/admin/locations', '/API/admin/locations', '/api/test/../admin/locations']) {
     assert.equal((await get(path)).status, 404, path);

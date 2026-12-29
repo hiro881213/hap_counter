@@ -1,7 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "files": [],
-  "include": [
-    "src/**/*.spec.ts"
-  ]
+  "include": ["src/**/*.spec.ts"]
 }

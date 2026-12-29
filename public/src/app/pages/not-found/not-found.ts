@@ -1,20 +1,15 @@
 import { Component, inject, RESPONSE_INIT } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IonContent } from '@ionic/angular';
-import { PageHeader } from '../../shared/page-header';
+import { PageLayout } from '../../shared/page-layout';
 
 @Component({
   selector: 'app-not-found',
   host: { class: 'ion-page' },
-  imports: [IonContent, PageHeader, RouterLink],
+  imports: [PageLayout, RouterLink],
   template: `
-    <app-page-header />
-    <ion-content>
-      <div class="page">
-        <h1>ページが見つかりません</h1>
-        <p><a routerLink="/">ホームに戻る</a></p>
-      </div>
-    </ion-content>
+    <app-page-layout heading="ページが見つかりません">
+      <p><a routerLink="/">ホームに戻る</a></p>
+    </app-page-layout>
   `,
 })
 export class NotFoundPage {

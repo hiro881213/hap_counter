@@ -1,23 +1,14 @@
-import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { RESPONSE_INIT } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { provideIonicAngular } from '@ionic/angular';
 import { describe, expect, it } from 'vitest';
-import { routes } from './app.routes';
+import { appConfig } from './app.config';
 
 describe('公開画面', () => {
   async function open(url: string, response: ResponseInit = {}) {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter(routes),
-        provideIonicAngular({ mode: 'md' }),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: RESPONSE_INIT, useValue: response },
-      ],
+      providers: [...appConfig.providers, provideHttpClientTesting(), { provide: RESPONSE_INIT, useValue: response }],
     });
     const harness = await RouterTestingHarness.create(url);
     return { harness, page: harness.routeNativeElement!, http: TestBed.inject(HttpTestingController) };

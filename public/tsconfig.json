@@ -6,16 +6,10 @@
     "strict": true,
     "experimentalDecorators": true,
     "skipLibCheck": true,
-    "types": [
-      "node"
-    ]
+    "types": ["node"]
   },
   "angularCompilerOptions": {
     "strictTemplates": true
   },
-  "files": [
-    "src/main.ts",
-    "src/main.server.ts",
-    "src/server.ts"
-  ]
+  "files": ["src/main.ts", "src/main.server.ts", "src/server.ts"]
 }

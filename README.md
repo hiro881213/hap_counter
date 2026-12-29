@@ -50,7 +50,7 @@ npm start
 
 ## 公開画面の構成
 
-ページは `public/src/app/pages/` に置き、`app.routes.ts` に追加します。共通のヘッダーは `<app-page-header />`、ページのコンポーネントには Ionic の画面遷移に必要な `ion-page` クラスを付けます。
+ページは `public/src/app/pages/` に置き、`app.routes.ts` に追加します。ヘッダーと見出しは共通の `<app-page-layout heading="見出し">` で表示し、ページのコンポーネントには Ionic の画面遷移に必要な `ion-page` クラスを付けます。
 
 - すべてのページをリクエストごとにサーバーで描画します。SSR で取得した API の結果はブラウザーに引き継ぎ、二重に取得しません。
 - Ionic は描画後に要素を並べ替えるため、`ion-app` は Angular のハイドレーションの対象外とし、ブラウザーで描画し直します。`window` や `document` を直接使う処理は `afterNextRender` などブラウザーでだけ動く場所に書きます。

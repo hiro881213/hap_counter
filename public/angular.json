@@ -27,16 +27,14 @@
               "src/styles.scss"
             ],
             "outputPath": "dist/public",
+            "outputHashing": "all",
             "server": "src/main.server.ts",
             "ssr": {
               "entry": "src/server.ts"
             },
             "outputMode": "server",
             "security": {
-              "allowedHosts": [
-                "localhost",
-                "127.0.0.1"
-              ]
+              "allowedHosts": ["localhost", "127.0.0.1"]
             },
             "inlineStyleLanguage": "scss"
           }
@@ -46,10 +44,7 @@
           "options": {
             "buildTarget": "public:build",
             "proxyConfig": "proxy.conf.cjs",
-            "allowedHosts": [
-              "localhost",
-              "127.0.0.1"
-            ]
+            "allowedHosts": ["localhost", "127.0.0.1"]
           }
         },
         "test": {
