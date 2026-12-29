@@ -12,6 +12,7 @@ import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-o
 import { fetchHoneyTrap, parseHoneyTrap } from './honey-trap.ts';
 import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
 import { fetchMadonna, parseMadonna } from './madonna.ts';
+import { fetchMiyako, parseMiyako } from './miyako.ts';
 import { fetchPapillon, parsePapillon } from './papillon.ts';
 import { isInRange } from './post-fields.ts';
 import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honten-2.ts';
@@ -159,6 +160,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchFace,
       parseReplyBbs: parseFace,
+      join: joinHtml,
+    },
+  ],
+  [
+    'MIYAKO',
+    {
+      fetch: (url, access, range) => fetchMiyako(url, access, range),
+      parse: parseMiyako,
       join: joinHtml,
     },
   ],

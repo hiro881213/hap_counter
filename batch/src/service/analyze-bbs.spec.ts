@@ -374,6 +374,29 @@ test('440 は投稿Noまでの解析で、店舗のお知らせ・返信・除�
   );
 });
 
+test('MIYAKO は該当するスレッドのコメントから、店舗を除いて新しい投稿だけを保存する', async t => {
+  const hpBbsUrl = 'http://members.miyako-cafe-k.jp/';
+  const top = `<div id="main_contents"><div class="entry" id="e66"><h2 class="entry_header">来店予告</h2>
+    <ul class="entry_date"><li>2026/12/01</li> <li>10:49</li></ul></div></div>`;
+  const comment = (no: number, name: string) => `<div class="sub_content" id="comment${no}">
+    <h4 class="sub_title"></h4><div class="sub_body">行きます</div>
+    <ul class="sub_footer"><li>2026/12/22(12:00)</li><li>${name} URL</li></ul></div>`;
+  const thread = `<div id="cm">${comment(7, '登録済み')}${comment(8, 'かずや')}${comment(9, 'miyako')}</div>`;
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'MIYAKO', hpBbsUrl, latestPostNo: '7' }),
+    accessBbs: async url => (url === hpBbsUrl ? top : thread),
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, thread);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['8']],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。
