@@ -48,15 +48,3 @@ test('取得日付のページは1日1ページの見当で探す', async () => 
   );
   assert.deepEqual(requested.slice(0, 2), [1, 4]);
 });
-
-test('除外投稿者名の設定がなくても、登録済みの投稿Noが店舗のスレッドにあるページでは止まらない', async () => {
-  const date = '2026/12/28(Mon) 18:00:00';
-  const { access, requested } = fakeThreadBbs([
-    [{ no: 5, name: 'Honey Trap', title: '12月29日(火)', date }],
-    [{ no: 20, name: '客', date }],
-    [{ no: 9, name: '客', date }],
-    [{ no: 8, name: '客', date }],
-  ]);
-  await fetchHoneyTrap(url, access, { latestSavedNo: '9' }, []);
-  assert.deepEqual(requested, [1, 2, 3]);
-});

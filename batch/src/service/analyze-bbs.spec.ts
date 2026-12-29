@@ -837,6 +837,7 @@ test('投稿Noまでの解析では、登録済みの最大の投稿Noより新�
 for (const { identifier, staffName, excludedAuthors } of [
   { identifier: 'RUSK', staffName: 'BAR RUSK', excludedAuthors: ['BAR RUSK'] },
   { identifier: 'HONEY_TRAP', staffName: 'Honey Trap', excludedAuthors: [] },
+  { identifier: 'FACE', staffName: 'BARフェイス', excludedAuthors: [] },
 ]) {
   test(`${identifier} は全ページのイベントと投稿を1件ずつにまとめて履歴より先に保存し、途中のページで失敗したら保存しない`, async t => {
     const date = '2026/12/27(Sun) 23:00:00';

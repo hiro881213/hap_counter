@@ -7,7 +7,7 @@ import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } fr
 import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseInternalNo } from './post-fields.ts';
 
 const threadsPerPage = 10;
-/** ページ送りには最新の20ページしか表示されないため、実際のページ数（2026年12月で RUSK は500以上、HONEY_TRAP は700以上）より大きい値にする。 */
+/** ページ送りには最新の20ページしか表示されないため、実際のページ数（2026年12月で RUSK は500以上、HONEY_TRAP は700以上、FACE は80以上）より大きい値にする。 */
 const lastPage = 2_000;
 
 interface ThreadBbsOptions {
@@ -24,7 +24,7 @@ interface AuthorNames {
   excluded: readonly string[];
 }
 
-/** RUSK・HONEY_TRAP など同じ仕組みの返信投稿型の掲示板（`dl.block_all`、1ページ10件）の取得と解析を作る。 */
+/** RUSK・HONEY_TRAP・FACE など同じ仕組みの返信投稿型の掲示板（`dl.block_all`、1ページ10件）の取得と解析を作る。 */
 export function createThreadBbs({ pagesPerDay, staffNames }: ThreadBbsOptions) {
   const authorNames = (excludedAuthors: readonly string[]): AuthorNames => ({
     staff: staffNames ?? excludedAuthors,

@@ -148,6 +148,19 @@ test('登録済みの投稿Noがイベントのスレッドや返信にあって
   assert.deepEqual(requested, [1, 2, 3, 4]);
 });
 
+test('店舗の投稿者名を指定した掲示板では、除外投稿者名の設定がなくても、店舗のスレッドにある登録済みの番号で止まらない', async () => {
+  const date = '2026/12/28(Mon) 12:00:00';
+  const { access, requested } = fakeThreadBbs([
+    [event(5, '12月29日(火)の営業', date)],
+    [visitor(20)],
+    [visitor(9)],
+    [visitor(8)],
+  ]);
+  const { fetch } = createThreadBbs({ pagesPerDay: 1, staffNames: staff });
+  await fetch(url, access, { latestSavedNo: '9' }, []);
+  assert.deepEqual(requested, [1, 2, 3]);
+});
+
 test('掲示板の最後まで登録済みの投稿が現れなければ、投稿のないページで止まる', async () => {
   const { requested, fetch } = fakeBbs([[visitor(75)], [visitor(74)]]);
   await fetch({ latestSavedNo: '1' });
