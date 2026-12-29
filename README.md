@@ -1,6 +1,6 @@
 # hap_counter
 
-`public` は公開画面の Angular モジュールです。Kotlin / Spring Boot の `GET /api/test` を呼び出し、`TEST` を表示します。`admin-web` は管理画面用の独立した Angular モジュールです。
+`public` は公開画面の Angular モジュールです。Ionic の部品を使い、サーバーサイドレンダリング（SSR）で表示します。Kotlin / Spring Boot の `GET /api/test` を呼び出し、`TEST` を表示します。`admin-web` は管理画面用の独立した Angular モジュールです。
 
 ## Docker で起動
 
@@ -47,6 +47,30 @@ npm start
 ```
 
 公開画面はポート 4200、管理画面はポート 4300 で起動します。どちらの Angular 開発サーバーも `/api` 以下のリクエストをポート 8080 の Spring Boot に転送します。管理画面の `/batch-api` はポート 8090 のバッチ API に転送されます。
+
+## 公開画面の構成
+
+ページは `public/src/app/pages/` に置き、`app.routes.ts` に追加します。ヘッダーと見出しは共通の `<app-page-layout heading="見出し">` で表示し、ページのコンポーネントには Ionic の画面遷移に必要な `ion-page` クラスを付けます。
+
+- すべてのページをリクエストごとにサーバーで描画します。SSR で取得した API の結果はブラウザーに引き継ぎ、二重に取得しません。
+- Ionic は描画後に要素を並べ替えるため、`ion-app` は Angular のハイドレーションの対象外とし、ブラウザーで描画し直します。`window` や `document` を直接使う処理は `afterNextRender` などブラウザーでだけ動く場所に書きます。
+- 表示の切り替わりを防ぐため、端末の種類によらず Ionic の Material Design に固定しています。
+
+| `public` で実行するコマンド | 用途 |
+| --- | --- |
+| `npm test` | 画面のテスト |
+| `npm run test:ssr` | ビルドして SSR サーバーの応答をテスト |
+| `npm run build` の後に `npm run serve:ssr` | ビルド済みの SSR サーバーをポート 4000 で起動 |
+
+ビルド済みの SSR サーバーは次の環境変数を使います。
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `PORT` | 待ち受けるポート（省略時は 4000） |
+| `API_TARGET` | バックエンドの URL（省略時は `http://127.0.0.1:8080`） |
+| `NG_ALLOWED_HOSTS` | 公開するホスト名（カンマ区切り）。`localhost` と `127.0.0.1` 以外で公開する場合に必要で、許可していないホスト名には HTTP 400 を返します |
+
+SSR サーバーがブラウザーからの要求をバックエンドに転送するのは、`public/src/app/api-target.server.ts` の `publicApiPaths` に書いたパスだけです。公開画面で新しい API を使うときは追加します。管理 API（`/api/admin`）は追加しません。
 
 ## Neon の開発用 PostgreSQL
 
