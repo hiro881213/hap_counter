@@ -5,7 +5,7 @@ import type { BbsPost } from '../model/bbs-post.ts';
 import { dayMs } from '../shared/business-date.ts';
 import { childPageUrl, loadBbsHtml, paragraphsText } from './html-page.ts';
 import { fetchPagesInRange, summarizePosts, type PagedBbs, type PageSummary } from './paging.ts';
-import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
 
 /**
  * 1ページは7件で、1日に6ページほど増える。ページ送りから最後のページが分からないため、
@@ -117,19 +117,11 @@ export function parseBar440(html: string, excludedAuthors: readonly string[], ra
     posts.push({
       ...info,
       authorName,
-      authorType: parseAuthorType(authorName),
+      // 掲示板に性別の欄はなく、アイコンも動物の絵のため、投稿者名の記号で判定する。
+      authorType: parseAuthorSymbol(authorName),
       title: thread.find('.threadTitle h2').first().text().trim(),
       content: paragraphsText($, body),
     });
   }
   return posts;
-}
-
-/** 掲示板に性別の欄はなく、アイコンも動物の絵のため、投稿者名に書かれた記号だけで判定する。 */
-function parseAuthorType(authorName: string): BbsPost['authorType'] {
-  const man = authorName.includes('♂');
-  const woman = authorName.includes('♀');
-  if (man && woman) return 'CAPPLE';
-  if (man) return 'MAN';
-  return woman ? 'WOMAN' : 'OTHER';
 }

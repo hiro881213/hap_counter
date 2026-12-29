@@ -37,6 +37,15 @@ export function parseGender(gender: unknown): BbsPost['authorType'] {
   }
 }
 
+/** 性別の欄がない掲示板で、投稿者名に書かれた「♂」「♀」から投稿者タイプを判定する。 */
+export function parseAuthorSymbol(authorName: string): BbsPost['authorType'] {
+  const man = authorName.includes('♂');
+  const woman = authorName.includes('♀');
+  if (man && woman) return 'CAPPLE';
+  if (man) return 'MAN';
+  return woman ? 'WOMAN' : 'OTHER';
+}
+
 const japanOffsetMs = 9 * 60 * 60 * 1000;
 
 /** 日本時間の年月日・時分秒の文字列から日時を返す。存在しない日時は null にする。 */
