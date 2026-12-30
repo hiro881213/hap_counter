@@ -54,6 +54,47 @@ main {
   gap: 0.625rem;
 }
 
+// 投稿のすぐ上に置き、どこまでスクロールしても一括保存できるようにする。
+.post-save {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-block-start: 0.5rem;
+  padding-block: 0.5rem;
+  background: var(--color-surface);
+
+  // 上に残ったボタンの下で、投稿が急に途切れて見えないようにぼかす。
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    block-size: 0.75rem;
+    background: linear-gradient(var(--color-surface), transparent);
+    pointer-events: none;
+  }
+
+  + .post-thread {
+    margin-block-start: 0;
+  }
+}
+
+.post-edited {
+  color: var(--color-accent-strong);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &.empty {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
+}
+
 .post-count {
   @include admin-page.count-badge;
 }
@@ -234,6 +275,10 @@ main {
   ));
 }
 
+.skip-label {
+  margin-inline-start: 0.375rem;
+}
+
 .html-placeholder {
   margin-block-start: 1.5rem;
   color: var(--color-text-muted);
@@ -346,7 +391,7 @@ main {
 
 @include row-actions.buttons('.post');
 
-.post-delete {
+.post-row-action {
   flex: none;
 
   &:disabled {
@@ -366,12 +411,15 @@ main {
   border-radius: 0.875rem;
   background: var(--color-surface);
 
-  > button {
-    justify-self: end;
-    @include mat.button-overrides((
-      filled-container-height: 2.25rem,
-      filled-horizontal-padding: 1rem,
-    ));
+  // 解析エラー投稿一覧の編集中の投稿と同じ配色にする。
+  .post-editing & {
+    border-color: var(--color-accent-line);
+    background: color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-surface));
+  }
+
+  .post-editing &:has(> [role='alert']) {
+    border-color: var(--color-danger);
+    background: var(--color-danger-soft);
   }
 
   > [role='alert'] {
@@ -380,7 +428,7 @@ main {
   }
 
   @container message (min-width: 35rem) {
-    grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr);
   }
 }
 
@@ -407,9 +455,12 @@ main {
     clip-path: polygon(0 0, 100% 18%, 85% 100%, 35% 60%);
   }
 
+  // 返信ではスレッド名が長く続くため、本文より控えめにする。
   h4 {
     margin: 0;
-    color: var(--color-text);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-meta);
+    line-height: 1.6;
 
     &:not(:empty) {
       margin-block-end: 0.25rem;
@@ -480,6 +531,10 @@ main {
 }
 
 @container posts (max-width: 23rem) {
+  .post-meta span:last-child {
+    margin-inline-start: 0;
+  }
+
   .post {
     grid-template-columns: 2rem minmax(0, 1fr) auto;
     align-items: center;
@@ -490,7 +545,7 @@ main {
     display: contents;
   }
 
-  .post-delete {
+  .post-row-action {
     grid-area: 1 / 3;
   }
 

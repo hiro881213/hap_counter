@@ -18,6 +18,7 @@ import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
+import { saveBbsVisit } from '../store-list/bbs-visit-api';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { VisitCountsComponent } from '../store-list/visit-counts';
 import { toDate, VisitEditor } from '../store-list/visit-editor';
@@ -153,12 +154,7 @@ export class AnalysisErrorPostsComponent {
   private save(deletions: readonly AnalysisErrorPost[], registrations: readonly Registration[]): void {
     // 1件失敗しても残りは処理する。やり直したときに削除済みの投稿で失敗しないよう、削除の404は削除できたものとして扱う。
     const request = forkJoin([
-      ...registrations.map(({ post, visit }) =>
-        this.http.put<void>(`${bbsPostUrl(post.storeId, post.id)}/visits`, visit).pipe(
-          map(() => true),
-          catchError(() => of(false)),
-        ),
-      ),
+      ...registrations.map(({ post, visit }) => saveBbsVisit(this.http, post.storeId, post.id, visit)),
       ...deletions.map(post =>
         this.http.delete<void>(bbsPostUrl(post.storeId, post.id)).pipe(
           map(() => true),

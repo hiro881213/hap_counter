@@ -34,15 +34,47 @@ describe('VisitEditor', () => {
     expect(new VisitEditor([visit], { defaultDate }).value()).toEqual(visit);
   });
 
-  it('resets the visit date, counts and failed state', () => {
-    const editor = new VisitEditor([{ visitDate: '2026-12-20', maleCount: 2, femaleCount: 1, unknownGenderCount: 0 }]);
+  it('returns to the saved visit on reset, including after another save', () => {
+    const visit = { visitDate: '2026-12-20', maleCount: 2, femaleCount: 1, unknownGenderCount: 0 };
+    const editor = new VisitEditor([visit]);
+    editor.change('maleCount', 1);
     editor.state.set('failed');
-    expect(editor.filled()).toBe(true);
 
     editor.reset();
-    expect(editor.date()).toBeNull();
-    expect(editor.counts()).toEqual({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    expect(editor.value()).toEqual(visit);
     expect(editor.state()).toBe('idle');
-    expect(editor.filled()).toBe(false);
+
+    editor.select(new Date('2026-12-21T00:00:00'));
+    const moved = { ...visit, visitDate: '2026-12-21' };
+    editor.markSaved(moved);
+    editor.change('femaleCount', 1);
+    editor.reset();
+    expect(editor.value()).toEqual(moved);
+  });
+
+  it('is edited only while the input differs from the saved visit or the initial state', () => {
+    const visit = { visitDate: '2026-12-20', maleCount: 2, femaleCount: 1, unknownGenderCount: 0 };
+    const saved = new VisitEditor([visit]);
+    expect(saved.edited()).toBe(false);
+    saved.change('maleCount', 1);
+    expect(saved.edited()).toBe(true);
+    saved.change('maleCount', -1);
+    expect(saved.edited()).toBe(false);
+    saved.select(new Date('2026-12-21T00:00:00'));
+    expect(saved.edited()).toBe(true);
+    saved.markSaved(saved.value()!);
+    expect(saved.edited()).toBe(false);
+
+    const empty = new VisitEditor([], { defaultDate: new Date('2026-12-21T00:00:00') });
+    expect(empty.edited()).toBe(false);
+    empty.select(new Date('2026-12-20T00:00:00'));
+    expect(empty.edited()).toBe(true);
+    empty.reset();
+    expect(empty.edited()).toBe(false);
+
+    const undated = new VisitEditor();
+    undated.change('femaleCount', 1);
+    expect(undated.edited()).toBe(true);
+    expect(undated.value()).toBeNull();
   });
 });
