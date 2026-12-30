@@ -24,6 +24,12 @@
       color: var(--color-danger);
     }
 
+    // 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+    &[appListUndo] {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
     &:focus-visible {
       outline: 2px solid currentColor;
       outline-offset: 2px;

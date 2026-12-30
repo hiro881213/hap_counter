@@ -117,12 +117,6 @@
   margin-inline-start: auto;
 }
 
-// 削除・編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
-.post-row-action[appListUndo] {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 // 左に投稿内容、右に来店情報の入力を並べる。カードが狭いときは縦に積む。
 .post-card-body {
   display: grid;

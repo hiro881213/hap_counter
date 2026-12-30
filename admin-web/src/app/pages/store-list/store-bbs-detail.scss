@@ -400,12 +400,6 @@ main {
   }
 }
 
-// 編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
-.post-row-action[appListUndo] {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .visit-controls {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

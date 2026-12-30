@@ -39,6 +39,7 @@ import { currentPostDate } from '../../shared/post-date';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
+import { saveBbsVisit } from './bbs-visit-api';
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
 import { PostAvatarComponent } from './post-avatar';
@@ -237,15 +238,12 @@ export class StoreBbsDetailComponent {
       const visit = editor.value();
       if (!visit || editor.saving()) return [];
       editor.state.set('saving');
-      return this.http.put<void>(`${bbsPostUrl(storeId, id)}/visits`, visit).pipe(
-        map(() => {
-          editor.markSaved(visit);
-          analysisStatus.set('MANUAL');
-          return true;
-        }),
-        catchError(() => {
-          editor.state.set('failed');
-          return of(false);
+      return saveBbsVisit(this.http, storeId, id, visit).pipe(
+        tap(saved => {
+          if (saved) {
+            editor.markSaved(visit);
+            analysisStatus.set('MANUAL');
+          } else editor.state.set('failed');
         }),
       );
     });

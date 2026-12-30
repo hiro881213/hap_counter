@@ -107,8 +107,8 @@
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
         <app-visit-summary [summary]="visitSummary" />
-        @if (list?.items?.length) {
-          @let edited = list!.edited();
+        @if (list && list.items.length) {
+          @let edited = list.edited();
           <div class="post-save">
             <span class="post-edited" role="status" [class.empty]="!edited.length">{{ edited.length ? '編集中 ' + edited.length + '件' : '編集中の投稿はありません' }}</span>
             <!-- 編集中の投稿があるときだけ押せる。 -->
@@ -151,7 +151,7 @@
                           [attr.aria-label]="'投稿No.' + post.internalNo + 'の編集を取り消す'"
                           [disabled]="saving" (click)="editor.reset()"></button>
                       } @else {
-                        <button appListDelete class="post-row-action post-delete" matTooltip="投稿を削除"
+                        <button appListDelete class="post-row-action" matTooltip="投稿を削除"
                           [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
                           [disabled]="deleteState() === 'deleting' || running() || savingVisit" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
                       }
