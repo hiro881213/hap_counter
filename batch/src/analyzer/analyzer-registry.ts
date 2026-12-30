@@ -176,7 +176,7 @@ const analyzers = new Map<string, BbsAnalyzer>([
     'AGREEABLE',
     {
       fetch: (url, access, range) => fetchAgreeable(url, access, range),
-      parse: parseAgreeable,
+      parseReplyBbs: parseAgreeable,
       join: joinHtml,
     },
   ],

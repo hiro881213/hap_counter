@@ -1,15 +1,13 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
-import type { BbsPost } from '../model/bbs-post.ts';
+import type { ReplyBbs } from '../model/bbs-post.ts';
 import { businessDate, dayMs, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml } from './html-page.ts';
-import { eligibleAuthor, isInRange, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, isNewerNo, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
+import { readVisitDate } from './visit-date.ts';
 
-/**
- * 店舗は朝に新しいスレッドを作り、前日までに届いた当日の来店予告を、投稿者名にこの印を付けて書き写す。
- * 元の投稿が前日までのスレッドにあり、両方を保存すると来店を二重に数えるため、写しは対象外とする。
- */
-const copiedNotice = /来店予告済み?\s*$/;
+/** 店舗が前日までに届いた当日の来店予告を、当日のスレッドに書き写すときに、投稿者名の後に付ける印。 */
+const copiedMark = /\s*来店予告済み?$/;
 
 /** 「12月30日（水）のアグリーアブル！！」のような日ごとのスレッド。 */
 interface Thread {
@@ -21,8 +19,8 @@ interface Thread {
 const previousDate = (date: string) => new Date(Date.parse(date) - dayMs).toISOString().slice(0, 10);
 
 /**
- * 取得日付、省略した場合は今日と前日（5:00区切り）の投稿があるスレッドを開き、コメントのあるページを返す。
- * スレッドは5:00より前に作られるため、前の日の投稿は、その日と次の日のスレッドに分かれることがある。
+ * 取得日付のスレッド、省略した場合は今日と前日（5:00区切り）のスレッドを開き、コメントのあるページを返す。
+ * 次の日のスレッドは5:00より前に作られるため、取得日付を省略した場合は、次の日のスレッドがあればそれも開く。
  */
 export async function fetchAgreeable(
   url: URL,
@@ -48,7 +46,8 @@ export async function fetchAgreeable(
   for (const [index, { no, date }] of threads.entries()) {
     // 次のスレッドができるまでは、休業日などで日付が過ぎても同じスレッドに書き込まれる。
     const nextDate = threads[index - 1]?.date;
-    if (previousDate(date) <= to && (!nextDate || from < nextDate)) {
+    const isOpen = targetDate ? date === targetDate : previousDate(date) <= to && (!nextDate || from < nextDate);
+    if (isOpen) {
       // コメントは全件がスレッドのページに表示される。
       pages.push(await access(childPageUrl(url, `${no}/`)));
     }
@@ -74,29 +73,40 @@ function readThreads($: CheerioAPI): Thread[] {
 }
 
 /**
- * スレッドへの来店予告を表示順に返す。取得日付や登録済みの投稿Noを指定した場合は、その範囲の投稿だけを返す。
- * 店舗の投稿と、店舗が書き写した来店予告は、除外投稿者名の設定にかかわらず対象外とする。
+ * 日ごとのスレッドをイベントとして、その日付と来店予告を表示順に返す。来店日は、スレッドの日付に統一する。
+ * 「明日行きます」のような後の日の来店予告は、店舗がその日のスレッドに書き写すため、二重に数えないよう
+ * 書き写された投稿だけを対象とする。取得日付はスレッドを選ぶときに使い、投稿日時では絞り込まない。
+ *店舗の投稿は、除外投稿者名の設定にかかわらず対象外とする。
  */
-export function parseAgreeable(html: string, excludedAuthors: readonly string[], range: AnalysisRange = {}): BbsPost[] {
+export function parseAgreeable(
+  html: string,
+  excludedAuthors: readonly string[],
+  { latestSavedNo }: AnalysisRange = {},
+): ReplyBbs {
   const $ = loadBbsHtml(html);
   const comments = $('.comment-list');
   if (!comments.length) throw new Error('掲示板のコメント欄が取得できません。');
-  const posts: BbsPost[] = [];
+  const event = readEvent($);
+  const posts: ReplyBbs['posts'] = [];
   // 来店予告への返信（.children の中）は店舗のお礼のため、直下のコメントだけを対象とする。
   for (const element of comments.children('li.comment')) {
     const comment = $(element);
     // byuser は、ログインして投稿した店舗のコメントに付く。
     if (comment.hasClass('byuser')) continue;
     const body = comment.children('.comment-body');
-    const authorName = eligibleAuthor(body.find('.comment-author .fn').text().trim(), excludedAuthors);
-    if (!authorName || copiedNotice.test(authorName)) continue;
+    const name = body.find('.comment-author .fn').text().trim().replace(copiedMark, '');
+    const authorName = eligibleAuthor(name, excludedAuthors);
+    if (!authorName) continue;
 
     const internalNo = parseInternalNo(comment.attr('id')?.replace(/^comment-/, ''));
     const postedAt = parsePostedAt(body.find('.comment-meta').text());
-    if (!isInRange({ internalNo, postedAt }, range)) continue;
+    if (latestSavedNo && !isNewerNo(internalNo, latestSavedNo)) continue;
 
-    const content = body.children('.well');
-    if (!content.length) throw new Error('掲示板の本文が取得できません。');
+    const well = body.children('.well');
+    if (!well.length) throw new Error('掲示板の本文が取得できません。');
+    // 本文の改行は br にならず、入力されたまま入っている。
+    const content = well.text().replace(/\r\n?/g, '\n').trim();
+    if (isForLaterDate(content, postedAt, event.visitDate)) continue;
     posts.push({
       internalNo,
       postedAt,
@@ -105,11 +115,34 @@ export function parseAgreeable(html: string, excludedAuthors: readonly string[],
       authorType: parseAuthorSymbol(authorName),
       // 掲示板にタイトルはない。
       title: '',
-      // 本文の改行は br にならず、入力されたまま入っている。
-      content: content.text().replace(/\r\n?/g, '\n').trim(),
+      content,
+      eventNo: event.internalNo,
     });
   }
-  return posts;
+  return { events: [event], posts };
+}
+
+/** スレッドの番号と、「2026年12月30日(水)のご来店予告」の見出しの日付を返す。 */
+function readEvent($: CheerioAPI): ReplyBbs['events'][number] {
+  const internalNo = parseInternalNo(
+    $('link[rel="canonical"]')
+      .attr('href')
+      ?.match(/\/(\d+)\/?$/)?.[1],
+  );
+  const [, year, month, day] =
+    $('.comment .pagesubttl')
+      .text()
+      .match(/(\d{4})年(\d{1,2})月(\d{1,2})日/) ?? [];
+  const visitDate = `${year}-${month?.padStart(2, '0')}-${day?.padStart(2, '0')}`;
+  if (!isCalendarDate(visitDate)) throw new Error('掲示板のスレッドの日付が取得できません。');
+  return { internalNo, visitDate };
+}
+
+/** 本文に書かれた来店日が、スレッドの日付より後かを返す。記載がなければ、日付が過ぎてからの投稿でも false を返す。 */
+function isForLaterDate(content: string, postedAt: Date | null, eventDate: string): boolean {
+  if (!postedAt) return false;
+  const visit = readVisitDate({ title: '', content }, { postedAt, createdAt: postedAt, eventDate: null });
+  return !!visit && visit.visitDate > eventDate && visit.visitDate > businessDate(postedAt);
 }
 
 /** 「2026年12月30日 23:57:46」の形式の日本時間を読む。 */
