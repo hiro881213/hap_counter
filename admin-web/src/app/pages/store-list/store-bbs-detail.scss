@@ -48,10 +48,34 @@ main {
   container: posts / inline-size;
 }
 
+// 投稿が多いときも、どこまでスクロールしても一括保存できるようにする。
 .post-list-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+  // ボタンの高さと余白で下がる分を戻し、左の見出しと高さをそろえる。
+  margin-block-start: -1rem;
+  padding-block: 0.5rem;
+  background: var(--color-surface);
+}
+
+.post-save {
   display: flex;
   align-items: center;
   gap: 0.625rem;
+  margin-inline-start: auto;
+}
+
+.post-edited {
+  color: var(--color-accent-strong);
+  font-size: var(--font-size-meta);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .post-count {
@@ -346,13 +370,19 @@ main {
 
 @include row-actions.buttons('.post');
 
-.post-delete {
+.post-row-action {
   flex: none;
 
   &:disabled {
     cursor: default;
     color: var(--color-text-subtle);
   }
+}
+
+// 編集を取り消せるよう、取り消しボタンはホバーしなくても表示する。
+.post-row-action[appListUndo] {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .visit-controls {
@@ -366,12 +396,8 @@ main {
   border-radius: 0.875rem;
   background: var(--color-surface);
 
-  > button {
-    justify-self: end;
-    @include mat.button-overrides((
-      filled-container-height: 2.25rem,
-      filled-horizontal-padding: 1rem,
-    ));
+  .post-editing & {
+    border-color: var(--color-accent);
   }
 
   > [role='alert'] {
@@ -380,7 +406,7 @@ main {
   }
 
   @container message (min-width: 35rem) {
-    grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(9.5rem, 11rem) minmax(0, 1fr);
   }
 }
 
@@ -490,7 +516,7 @@ main {
     display: contents;
   }
 
-  .post-delete {
+  .post-row-action {
     grid-area: 1 / 3;
   }
 

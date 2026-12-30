@@ -88,6 +88,18 @@
           <h3 id="post-list-title">投稿内容リスト</h3>
           @if (list && !list.failed) {
             <span class="post-count">{{ list.items.length }}件</span>
+            @if (list.items.length) {
+              @let edited = list.edited();
+              <div class="post-save">
+                @if (edited.length) {
+                  <span class="post-edited" role="status">編集中 {{ edited.length }}件</span>
+                }
+                <!-- 編集中の投稿があるときだけ押せる。 -->
+                <button mat-flat-button type="button"
+                  [disabled]="!canSave(edited) || savingVisit || running() || deleteState() === 'deleting'"
+                  (click)="saveVisits(store.id, edited)">{{ savingVisit ? '保存中…' : '一括保存' }}</button>
+              </div>
+            }
           }
         </div>
         @let dateLabel = dateType() === 'VISITED' ? '来店日付' : '投稿日付';
@@ -129,12 +141,22 @@
             @if (list) {
               <div appAutoAnimate>
                 @for (post of list.items; track post.id) {
-                  <article class="post">
+                  @let editor = post.editor;
+                  @let saving = editor.saving();
+                  @let postEdited = editor.edited();
+                  <article class="post" [class.post-editing]="postEdited">
                     <div class="post-author-actions">
                       <svg [appPostAvatar]="post.authorType"></svg>
-                      <button appListDelete class="post-delete" matTooltip="投稿を削除"
-                        [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                        [disabled]="deleteState() === 'deleting' || running() || post.editor.saving()" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
+                      <!-- 解析エラー投稿一覧と同じく、編集中の投稿は削除アイコンを編集の取り消しボタンに切り替える。 -->
+                      @if (postEdited) {
+                        <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
+                          [attr.aria-label]="'投稿No.' + post.internalNo + 'の編集を取り消す'"
+                          [disabled]="saving" (click)="editor.reset()"></button>
+                      } @else {
+                        <button appListDelete class="post-row-action post-delete" matTooltip="投稿を削除"
+                          [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
+                          [disabled]="deleteState() === 'deleting' || running() || savingVisit" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
+                      }
                     </div>
                     <div class="post-body">
                       <div class="post-meta">
@@ -153,8 +175,6 @@
                           <h4>{{ post.title }}</h4>
                           <div class="post-content">{{ post.content }}</div>
                         </div>
-                        @let editor = post.editor;
-                        @let saving = editor.saving();
                         <div class="visit-controls">
                           <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
                             <mat-label>来店年月日</mat-label>
@@ -164,12 +184,10 @@
                             <mat-datepicker #visitPicker />
                           </mat-form-field>
                           <app-visit-counts [editor]="editor" />
-                          <button mat-flat-button type="button" [disabled]="!editor.date() || saving || running() || deleteState() === 'deleting'"
-                            (click)="saveVisit(store.id, post)">
-                            {{ saving ? '保存中…' : '保存' }}
-                          </button>
                           @if (editor.state() === 'failed') {
                             <span role="alert">保存できませんでした。もう一度お試しください。</span>
+                          } @else if (postEdited && !editor.date()) {
+                            <span role="alert">来店年月日を選択すると保存できます。</span>
                           }
                         </div>
                       </div>

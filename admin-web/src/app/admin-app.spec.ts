@@ -26,6 +26,8 @@ describe('AdminAppComponent', () => {
     });
   });
 
+  const bulkSaveButton = (page: HTMLElement) => page.querySelector<HTMLButtonElement>('.post-save button')!;
+
   function visitSummaryRequest(id = 'store-a') {
     return TestBed.inject(HttpTestingController).expectOne(req => req.url === `${happingBarsUrl}/${id}/visit-summary`);
   }
@@ -363,12 +365,9 @@ describe('AdminAppComponent', () => {
     const { fixture, page, respond, deletion, show, posts } = await openPostList();
     expect(page.querySelectorAll('.post-author-actions > .post-avatar + .post-delete')).toHaveLength(2);
     expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
-    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > app-visit-counts + button');
-    expect(saveButtons).toHaveLength(2);
-    for (const button of saveButtons) {
-      expect(button.textContent?.trim()).toBe('保存');
-      expect(button.disabled).toBe(true);
-    }
+    expect(page.querySelector('.visit-controls > button')).toBeNull();
+    expect(bulkSaveButton(page).textContent?.trim()).toBe('一括保存');
+    expect(bulkSaveButton(page).disabled).toBe(true);
     const dates = page.querySelectorAll<HTMLInputElement>('.visit-date input');
     const [, toggle] = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
       MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
@@ -396,9 +395,9 @@ describe('AdminAppComponent', () => {
     expect(women()).toBe('0');
   });
 
-  it('来店日と人数を投稿ごとに保存し、失敗時の再試行と再表示ができる', async () => {
+  it('来店日と人数を保存し、失敗時の再試行と再表示ができる', async () => {
     const { fixture, page, http, url, show, posts } = await openPostList();
-    const save = page.querySelector<HTMLButtonElement>('.visit-controls > button')!;
+    const save = bulkSaveButton(page);
     const [toggle] = await TestbedHarnessEnvironment.loader(fixture).getAllHarnesses(
       MatDatepickerToggleHarness.with({ ancestor: '.visit-date' }),
     );
@@ -480,11 +479,12 @@ describe('AdminAppComponent', () => {
     // 保存済みの来店日はイベントの来店日より優先し、イベントへの返信でない投稿は未入力のままにする。
     const dates = Array.from(page.querySelectorAll<HTMLInputElement>('.visit-date input'), input => input.value);
     expect(dates).toEqual(['2026/12/24', '2026/12/1', '']);
-    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
-    expect(Array.from(saveButtons, button => button.disabled)).toEqual([false, false, true]);
+    // 初期値のままの投稿は編集中として扱わない。
+    expect(bulkSaveButton(page).disabled).toBe(true);
 
     page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
-    saveButtons[0].click();
+    fixture.detectChanges();
+    bulkSaveButton(page).click();
     const request = http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
     const saved = { visitDate: '2026-12-24', maleCount: 0, femaleCount: 1, unknownGenderCount: 0 };
     expect(request.request.body).toEqual(saved);
@@ -505,7 +505,8 @@ describe('AdminAppComponent', () => {
     await toggle.openCalendar();
     await (await toggle.getCalendar()).selectCell({ text: '2日' });
     await expect.poll(() => toggle.isCalendarOpen()).toBe(false);
-    page.querySelector<HTMLButtonElement>('.visit-controls > button')!.click();
+    fixture.detectChanges();
+    bulkSaveButton(page).click();
     const update = http.expectOne({ method: 'PUT', url: url + '/post-a/visits' });
     expect(update.request.body).toEqual({ ...visit, visitDate: '2026-12-02' });
     update.flush(null, { status: 204, statusText: 'No Content' });
@@ -552,16 +553,78 @@ describe('AdminAppComponent', () => {
     fixture.detectChanges();
     expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：未設定', '解析：自動']);
 
-    const saveButtons = page.querySelectorAll<HTMLButtonElement>('.visit-controls > button');
-    saveButtons[3].click();
+    page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')[3].click();
+    fixture.detectChanges();
+    bulkSaveButton(page).click();
     http.expectOne(url + '/3/visits').flush(null, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(labels()[3]).toBe('解析：未設定');
-    saveButtons[3].click();
+    bulkSaveButton(page).click();
     http.expectOne(url + '/3/visits').flush(null, { status: 204, statusText: 'No Content' });
     visitSummaryRequest().flush(visits[0]);
     fixture.detectChanges();
     expect(labels()).toEqual(['解析：AI', '解析：手動', '解析：エラー', '解析：手動', '解析：自動']);
+  });
+
+  it('編集した投稿だけを一括保存し、失敗した投稿だけをやり直せる', async () => {
+    const toasts = spyOnToasts();
+    const { fixture, page, http, url, show, posts } = await openPostList();
+    const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush([
+      ...['a', 'b', 'c'].map(id => ({ ...posts[0], id, internalNo: id, visits: [visit] })),
+      { ...posts[0], id: 'no-date', internalNo: 'no-date', visits: [] },
+    ]);
+    fixture.detectChanges();
+    const add = (index: number) => {
+      page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')[index].click();
+      fixture.detectChanges();
+    };
+    const save = bulkSaveButton(page);
+    const edited = () => page.querySelector('.post-edited')?.textContent;
+    const put = (id: string) => http.expectOne({ method: 'PUT', url: `${url}/${id}/visits` });
+    const noContent = { status: 204, statusText: 'No Content' };
+    const saved = { ...visit, femaleCount: 1 };
+
+    // 来店年月日が未入力の投稿だけでは保存できず、理由を投稿に表示する。
+    add(3);
+    expect(edited()).toBe('編集中 1件');
+    expect(save.disabled).toBe(true);
+    expect(page.querySelector('.visit-controls [role="alert"]')?.textContent).toContain('来店年月日を選択');
+
+    add(0);
+    add(1);
+    add(2);
+    expect(edited()).toBe('編集中 4件');
+    page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.cの編集を取り消す"]')!.click();
+    fixture.detectChanges();
+    expect(edited()).toBe('編集中 3件');
+    expect(page.querySelector('button[aria-label="投稿No.cを削除"]')).not.toBeNull();
+
+    save.click();
+    fixture.detectChanges();
+    http.expectNone(`${url}/c/visits`);
+    http.expectNone(`${url}/no-date/visits`);
+    expect(save.disabled).toBe(true);
+    const [first, second] = [put('a'), put('b')];
+    expect([first.request.body, second.request.body]).toEqual([saved, saved]);
+    first.flush(null, noContent);
+    expect(toasts()).toEqual([]);
+    second.flush(null, { status: 500, statusText: 'Server Error' });
+    visitSummaryRequest().flush(saved);
+    fixture.detectChanges();
+    expect(toasts()).toEqual([['保存に失敗しました', 'error-toast']]);
+    expect(edited()).toBe('編集中 2件');
+
+    save.click();
+    http.expectNone(`${url}/a/visits`);
+    put('b').flush(null, noContent);
+    visitSummaryRequest().flush(saved);
+    fixture.detectChanges();
+    expect(toasts().at(-1)).toEqual(['保存に成功しました', 'success-toast']);
+    expect(edited()).toBe('編集中 1件');
+    expect(save.disabled).toBe(true);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {

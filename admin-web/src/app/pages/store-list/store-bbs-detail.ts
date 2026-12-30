@@ -20,6 +20,7 @@ import {
   distinctUntilChanged,
   filter,
   finalize,
+  forkJoin,
   fromEvent,
   map,
   merge,
@@ -30,6 +31,7 @@ import {
   tap,
 } from 'rxjs';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
+import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
@@ -44,7 +46,14 @@ import { toDate, VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import { bbsPostUrl, happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
+import {
+  bbsPostUrl,
+  happingBarsUrl,
+  type BbsPost,
+  type BbsPostDateType,
+  type BbsVisit,
+  type HappingBar,
+} from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -98,6 +107,7 @@ const loading: StoreBbsDetail = {
     DatePipe,
     ExcludedAuthorsComponent,
     ListDeleteButtonComponent,
+    ListUndoButtonComponent,
     MatButtonModule,
     MatDatepickerModule,
     MatFormFieldModule,
@@ -145,19 +155,21 @@ export class StoreBbsDetailComponent {
         const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
         const dateType = search.dateType;
         const visitDate = dateType === 'VISITED' ? date : undefined;
-        const posts = this.http.get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date, dateType } }).pipe(
-          map(items =>
-            items.map(post => ({
-              ...post,
-              analysisStatus: signal(post.analysisStatus),
-              // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
-              editor: new VisitEditor(post.visits, {
-                preferredDate: visitDate,
-                defaultDate: post.eventDate ? toDate(post.eventDate) : null,
-              }),
-            })),
-          ),
-        );
+        const posts = this.http
+          .get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date, dateType } })
+          .pipe(
+            map(items =>
+              items.map(post => ({
+                ...post,
+                analysisStatus: signal(post.analysisStatus),
+                // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
+                editor: new VisitEditor(post.visits, {
+                  preferredDate: visitDate,
+                  defaultDate: post.eventDate ? toDate(post.eventDate) : null,
+                }),
+              })),
+            ),
+          );
         // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
         const deletedIds = new Set<BbsPost['id']>();
         const deletions = this.deletedPost.pipe(
@@ -165,12 +177,16 @@ export class StoreBbsDetailComponent {
           startWith(null),
         );
         return combineLatest([posts, deletions]).pipe(
-          map(([items]) => ({
-            items: deletedIds.size ? items.filter(post => !deletedIds.has(post.id)) : items,
-            saving: computed(() => items.some(post => post.editor.saving())),
-            failed: false,
-          })),
-          catchError(() => of({ items: [], failed: true, saving: signal(false) })),
+          map(([loaded]) => {
+            const items = deletedIds.size ? loaded.filter(post => !deletedIds.has(post.id)) : loaded;
+            return {
+              items,
+              edited: computed(() => items.filter(post => post.editor.edited())),
+              saving: computed(() => items.some(post => post.editor.saving())),
+              failed: false,
+            };
+          }),
+          catchError(() => of({ items: [], edited: signal([]), saving: signal(false), failed: true })),
           startWith(null),
         );
       }),
@@ -207,25 +223,37 @@ export class StoreBbsDetailComponent {
     return (visibleTop + visibleBottom) / 2 - top;
   }
 
-  protected saveVisit(storeId: string, { id, editor, analysisStatus }: EditablePost): void {
-    const visit = editor.value();
-    if (!visit || editor.saving()) return;
-    editor.state.set('saving');
-    this.http
-      .put<void>(`${bbsPostUrl(storeId, id)}/visits`, visit)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
+  /** 来店年月日を入力済みの投稿があれば、一括保存できる。 */
+  protected canSave(edited: readonly EditablePost[]): boolean {
+    return edited.some(({ editor }) => editor.date());
+  }
+
+  /**
+   * 編集中の投稿の来店情報をまとめて保存する。来店年月日が未入力の投稿は保存せず、編集中のまま残す。
+   * 1件失敗しても残りは保存し、失敗した投稿だけをやり直せるようにする。画面を離れても、始めた保存は最後まで行う。
+   */
+  protected saveVisits(storeId: string, edited: readonly EditablePost[]): void {
+    const requests = edited.flatMap(({ id, editor, analysisStatus }) => {
+      const visit = editor.value();
+      if (!visit || editor.saving()) return [];
+      editor.state.set('saving');
+      return this.http.put<void>(`${bbsPostUrl(storeId, id)}/visits`, visit).pipe(
+        map(() => {
           editor.markSaved(visit);
           analysisStatus.set('MANUAL');
-          this.reloadVisitSummary.next();
-          this.toast.success('保存');
-        },
-        error: () => {
+          return true;
+        }),
+        catchError(() => {
           editor.state.set('failed');
-          this.toast.failure('保存');
-        },
-      });
+          return of(false);
+        }),
+      );
+    });
+    forkJoin(requests).subscribe(results => {
+      if (results.some(Boolean)) this.reloadVisitSummary.next();
+      if (results.every(Boolean)) this.toast.success('保存');
+      else this.toast.failure('保存');
+    });
   }
 
   /** 一覧の最後の投稿を削除する場合は、保存済みの投稿が残っているかを確認し直すため detail を渡す。 */
