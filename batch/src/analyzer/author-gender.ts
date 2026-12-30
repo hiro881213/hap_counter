@@ -57,7 +57,7 @@ export function readAuthorType({ authorName, authorType }: Pick<BbsPost, 'author
 
   // 絵文字や敬称を除いた全体が名前と一致する場合だけ読む。「ゆか&けん」のような連名は一致しない。
   const givenName = toHiragana(name)
-    .replace(/[^\p{L}\p{N}ー&]/gu, '')
+    .replace(/[^\p{L}\p{N}ー&、]/gu, '')
     .replace(/(?:さん|くん|ちゃん|君|です)$/, '');
   if (maleNames.has(givenName)) return 'MAN';
   return femaleNames.has(givenName) ? 'WOMAN' : 'OTHER';

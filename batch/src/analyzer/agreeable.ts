@@ -1,7 +1,7 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { ReplyBbs } from '../model/bbs-post.ts';
-import { businessDate, dayMs, isCalendarDate } from '../shared/business-date.ts';
+import { addDays, businessDate, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml } from './html-page.ts';
 import { eligibleAuthor, isNewerNo, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
 import { readVisitDate } from './visit-date.ts';
@@ -16,8 +16,6 @@ interface Thread {
   date: string;
 }
 
-const previousDate = (date: string) => new Date(Date.parse(date) - dayMs).toISOString().slice(0, 10);
-
 /**
  * 取得日付のスレッド、省略した場合は今日と前日（5:00区切り）のスレッドを開き、コメントのあるページを返す。
  * 次の日のスレッドは5:00より前に作られるため、取得日付を省略した場合は、次の日のスレッドがあればそれも開く。
@@ -28,15 +26,15 @@ export async function fetchAgreeable(
   { targetDate }: AnalysisRange,
   now = new Date(),
 ): Promise<string[]> {
-  const to = targetDate ?? businessDate(now);
-  const from = targetDate ?? previousDate(to);
+  const today = businessDate(now);
+  const oldestDate = targetDate ?? addDays(today, -1);
 
   const top = loadBbsHtml(await access(url.href));
   const lastPage = lastPageNo(top, '.pagination .page-numbers');
   const threads = readThreads(top);
   if (!threads.length) throw new Error('掲示板のスレッドが取得できません。');
-  // 一覧は新しい順に並ぶため、from のスレッドに届くまで古いページをめくる。
-  for (let page = 2; page <= lastPage && threads.at(-1)!.date > from; page++) {
+  // 一覧は新しい順に並ぶため、対象の最も古い日付のスレッドに届くまで古いページをめくる。
+  for (let page = 2; page <= lastPage && threads.at(-1)!.date > oldestDate; page++) {
     const older = readThreads(loadBbsHtml(await access(childPageUrl(url, `page/${page}/`))));
     if (!older.length) break;
     threads.push(...older);
@@ -46,7 +44,7 @@ export async function fetchAgreeable(
   for (const [index, { no, date }] of threads.entries()) {
     // 次のスレッドができるまでは、休業日などで日付が過ぎても同じスレッドに書き込まれる。
     const nextDate = threads[index - 1]?.date;
-    const isOpen = targetDate ? date === targetDate : previousDate(date) <= to && (!nextDate || from < nextDate);
+    const isOpen = targetDate ? date === targetDate : date <= addDays(today, 1) && (!nextDate || oldestDate < nextDate);
     if (isOpen) {
       // コメントは全件がスレッドのページに表示される。
       pages.push(await access(childPageUrl(url, `${no}/`)));
@@ -76,7 +74,7 @@ function readThreads($: CheerioAPI): Thread[] {
  * 日ごとのスレッドをイベントとして、その日付と来店予告を表示順に返す。来店日は、スレッドの日付に統一する。
  * 「明日行きます」のような後の日の来店予告は、店舗がその日のスレッドに書き写すため、二重に数えないよう
  * 書き写された投稿だけを対象とする。取得日付はスレッドを選ぶときに使い、投稿日時では絞り込まない。
- *店舗の投稿は、除外投稿者名の設定にかかわらず対象外とする。
+ * 店舗の投稿は、除外投稿者名の設定にかかわらず対象外とする。
  */
 export function parseAgreeable(
   html: string,

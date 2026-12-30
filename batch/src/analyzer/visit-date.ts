@@ -1,5 +1,5 @@
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate, dayMs } from '../shared/business-date.ts';
+import { addDays, businessDate } from '../shared/business-date.ts';
 
 type PostText = Pick<BbsPost, 'title' | 'content'>;
 
@@ -27,8 +27,6 @@ const visitTimeAfter = /^の?(?:朝|昼|夕方|夜|深夜|仕事(?:終わ|帰)�
 const maxDaysAhead = 14;
 /** 昼の部が終わったとみなす時刻（日本時間）。 */
 const daytimeEndHour = 18;
-
-const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 
 /** 営業日（日本時間の5:00区切り）の中での時刻。翌日の4時台は 28 になる。 */
 const businessHour = (time: Date) => ((time.getTime() / (60 * 60 * 1000) + 4) % 24) + 5;
@@ -87,8 +85,8 @@ export function readVisitDate(
   for (const { word, end, date } of dateWords) {
     const rest = text.slice(end);
     const isTitle = end === word.length && end <= normalizedTitle.length;
-    if (visitAfter.test(rest) || visitTimeAfter.test(rest) || (isTitle && shortTitleRest.test(rest)))
-      visitDates.add(date);
+    const isVisit = visitAfter.test(rest) || visitTimeAfter.test(rest) || (isTitle && shortTitleRest.test(rest));
+    if (isVisit) visitDates.add(date);
   }
   if (dateWords.some(({ date }) => !date || !visitDates.has(date))) return null;
 

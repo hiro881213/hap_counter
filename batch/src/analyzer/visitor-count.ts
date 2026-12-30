@@ -14,7 +14,7 @@ const reviewRules: ReadonlyArray<[reason: string, pattern: RegExp]> = [
   [
     '取消・不参加の可能性',
     // 「昼行けなかったので今から」「仕事帰りに」は、来店の予告として数える。
-    /(?:[行い]け|[行い]か|伺え|伺わ|うかがえ|うかがわ|寄れ|寄ら)(?:な(?:[いくさ]|か(?!ったので))|ま?せん|ず)|[行い]けそう(?:に|も|にも)?(?:な[いくさ]|ありません)|[来こ]ら?れ(?:な[いくか]|ま?せん)|キャンセル|リスケ|中止|延期|無理|残念|やめ(?:る|ます|て|と)|帰(?:り(?:ま|た)|[るっろ])|たら(?:よ|良)かった/,
+    /(?:[行い]け|[行い]か|伺え|伺わ|うかがえ|うかがわ|寄れ|寄ら)(?:な(?:[いくさ]|か(?!ったので(?!す)))|ま?せん|ず)|[行い]けそう(?:に|も|にも)?(?:な[いくさ]|ありません)|[来こ]ら?れ(?:な[いくか]|ま?せん)|キャンセル|リスケ|中止|延期|無理|残念|やめ(?:る|ます|て|と)|帰(?:り(?:ま|た|です)|[るっろ])|たら(?:よ|良)かった/,
   ],
   ['来店が未定', /迷[いうっ]|悩[みむん]|未定/],
   [
@@ -28,7 +28,7 @@ const apology = /ごめん|すみません|すいません|申し訳/;
 const report = /(?:混|こ)んで|空いて|すいて|い(?:ま|て)せん|少なめ|暇そう/;
 /** 投稿者自身の来店の記載。「誰か来ますか」「女性いますか」のような、ほかの人の話には当てはめない。 */
 const visiting =
-  /[行い逝イ][きキ](?!たくな)|[行い逝イ][くク]|[行い]こ|[行い]け(?:たら|れば|そう|る)|行って(?:み|も)|伺|うかが|寄り|寄る|寄ら|寄れ|寄せていただ|顔(?:を)?(?:出|だ)|向か|むか|来店|入店|[来き]ました|到着|参加|邪魔|じゃま|遊び|あそび|戻り|納め|[初始]めて|はじめて/;
+  /[行い逝イ][きキ](?!たくな)|[行い逝イ][くク](?!ら|つ)|[行い]こ|[行い]け(?:たら|れば|そう|る)|行って(?:み|も)|伺|うかが|寄り|寄る|寄ら|寄れ|寄せていただ|顔(?:を)?(?:出|だ)|向か|むか|来店|入店|[来き]ました|到着|参加|邪魔|じゃま|遊び|あそび|戻り|納め/;
 /** 来店の言葉がない投稿を、来店の予告とみなす長さ。これより長い投稿は、日記や宣伝の可能性がある。 */
 const noticeLength = 60;
 
@@ -69,19 +69,23 @@ function countNames(authorName: string, isCouple: boolean, others: readonly numb
 function readCounts(text: string) {
   const byGender: VisitorCount = { male: 0, female: 0, unknown: 0 };
   let joinsOthers = false;
+  let includesAuthor = false;
   const rest = text.replace(
     genderCount,
     (match, gender: string, digits: string, joined: string | undefined, offset: number) => {
       byGender[gender === '男' ? 'male' : 'female'] += Number(digits);
+      const after = text.slice(offset + match.length);
+      // 「女性一人で行きます」は、投稿者自身を含む人数とみなす。
+      includesAuthor ||= /^[人名]?\s*で/.test(after);
       // 「女性2人と行きます」は、投稿者自身を含むか判断できない。
-      joinsOthers ||= joined !== undefined && !/^\s*[男女]/.test(text.slice(offset + match.length));
+      joinsOthers ||= joined !== undefined && !/^\s*[男女]/.test(after);
       return '';
     },
   );
   const others = Array.from(rest.matchAll(otherCount), ([match, digits]) =>
     digits && !match.endsWith('組') ? Number(digits) : NaN,
   );
-  return { byGender, joinsOthers, others };
+  return { byGender, joinsOthers, includesAuthor, others };
 }
 
 const review = (reason: string): VisitorCountResult => ({ count: null, reason });
@@ -108,16 +112,15 @@ export function countVisitors({
   const isCouple = authorType === 'CAPPLE' || couple.test(text);
   if (companion.test(text) || (!isCouple && partner.test(text))) return review('同伴者の可能性');
 
-  const { byGender, joinsOthers, others } = readCounts(text);
+  const { byGender, joinsOthers, includesAuthor, others } = readCounts(text);
   if (byGender.male || byGender.female) {
-    // 区分が分からなくても、「女性一人で行きます」のような記載は投稿者自身を含む。
-    const includesAuthor =
+    const matchesAuthor =
       authorType === 'OTHER'
-        ? /[男女](?:性|の子|子)?\s*\d{1,2}\s*[人名]で/.test(text)
+        ? includesAuthor
         : (authorType !== 'WOMAN' || byGender.female > 0) &&
           (authorType !== 'MAN' || byGender.male > 0) &&
           (!isCouple || (byGender.male > 0 && byGender.female > 0));
-    return includesAuthor && !joinsOthers && !others.length ? { count: byGender } : review('人数の内訳が不明');
+    return matchesAuthor && !joinsOthers && !others.length ? { count: byGender } : review('人数の内訳が不明');
   }
 
   const names = countNames(authorName, isCouple, others);
