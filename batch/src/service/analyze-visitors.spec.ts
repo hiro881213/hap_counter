@@ -89,7 +89,7 @@ test('「明日」と曜日の略記の来店日で保存し、決められな�
       post('3', { content: '明日行きます', eventDate: '2026-12-18' }),
       post('4', { content: '明日行きます', eventDate: '2026-12-19' }),
       post('5', { title: '金夜か土昼' }),
-      post('6', { content: '明日行きたいな' }),
+      post('6', { content: '明日行こうか迷っています' }),
       post('7', { content: '明日行けたら行きます' }),
     ],
     save: async analyses => {
