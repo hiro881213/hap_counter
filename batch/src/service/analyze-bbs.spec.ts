@@ -397,6 +397,29 @@ test('MIYAKO は該当するスレッドのコメントから、店舗を除い�
   );
 });
 
+test('AGREEABLE は日ごとのスレッドのコメントから、店舗と書き写しを除いて新しい投稿だけを保存する', async t => {
+  const hpBbsUrl = 'https://agreeable.bar/topics/';
+  const top = `<ul class="postlist"><li><div class="postlist-txt"><p class="postlist-date"><time datetime="2026-12-01"></time></p>
+    <a href="${hpBbsUrl}45/"></a></div></li></ul>`;
+  const comment = (no: number, name: string) => `<li class="comment" id="comment-${no}"><div class="comment-body">
+    <div class="comment-author"><cite class="fn">${name}</cite></div>
+    <div class="comment-meta">2026年12月01日 12:00:00</div><div class="well">行きます</div></div></li>`;
+  const thread = `<ul class="comment-list">${comment(9, 'たか')}${comment(8, 'たま 来店予告済み')}${comment(7, '登録済み')}</ul>`;
+  const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'AGREEABLE', hpBbsUrl, latestPostNo: '7' }),
+    accessBbs: async url => (url === hpBbsUrl ? top : thread),
+    savePosts,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, thread);
+  assert.deepEqual(
+    savePosts.mock.calls.map(call => call.arguments[1].map(saved => saved.internalNo)),
+    [['9']],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。

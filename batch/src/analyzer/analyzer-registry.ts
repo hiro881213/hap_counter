@@ -2,6 +2,7 @@ import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
+import { fetchAgreeable, parseAgreeable } from './agreeable.ts';
 import { fetchBar440, parseBar440 } from './bar-440.ts';
 import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
@@ -168,6 +169,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (url, access, range) => fetchMiyako(url, access, range),
       parse: parseMiyako,
+      join: joinHtml,
+    },
+  ],
+  [
+    'AGREEABLE',
+    {
+      fetch: (url, access, range) => fetchAgreeable(url, access, range),
+      parse: parseAgreeable,
       join: joinHtml,
     },
   ],
