@@ -54,7 +54,18 @@ test('「明日」の来店は投稿日の翌日とし、人数を数える文�
   for (const content of ['明日伺います', '明日スタートから行きます', 'あした参加します', '明日仕事終わりに伺います']) {
     assert.equal(visitDate(content), '2026-12-28', content);
   }
+  for (const content of [
+    '明日仕事終わりに！',
+    '明日の夜に♡',
+    '明日の夜。少し行こうかなと思っています',
+    '体調も良くなりましたので明日昼来ます',
+    '明日昼から行けそうです。',
+    '明日イベ後に寄れましたら。',
+  ]) {
+    assert.equal(visitDate(content), '2026-12-28', content);
+  }
   assert.equal(visitDate('伺います', { title: '明日昼' }), '2026-12-28');
+  assert.equal(visitDate('日中お伺いします', { title: '明日(12/28)' }), '2026-12-28');
   assert.equal(visitDate('明日行きます', { postedAt: '2026-12-29T00:27:00+09:00' }), '2026-12-29');
   assert.equal(visitDate('明日行きます', { postedAt: '2026-12-29T05:00:00+09:00' }), '2026-12-30');
   const result = readVisitDate(
@@ -100,6 +111,9 @@ test('イベントへの返信は、記載がイベントの来店日と一致�
   assert.equal(visitDate('明日行きます', { eventDate: '2026-12-28' }), '2026-12-28');
   assert.equal(visitDate('月昼に行きます', { eventDate: '2026-12-28' }), '2026-12-28');
   assert.equal(visitDate('明日行きます', { eventDate: '2026-12-29' }), null);
+  // 「今日」と「明日」が並んでいても、「明日」がイベントの来店日ならその予告とみなす。
+  assert.equal(visitDate('今日納めるつもりが明日もお伺いしそうです', { eventDate: '2026-12-28' }), '2026-12-28');
+  assert.equal(visitDate('明日行く予定ですけど、今日も行きます'), null);
   assert.equal(visitDate('火夜に行きます', { eventDate: '2026-12-28' }), null);
 });
 

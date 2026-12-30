@@ -6,6 +6,11 @@ export function businessDate(time: Date): string {
   return new Date(time.getTime() + 4 * hourMs).toISOString().slice(0, 10);
 }
 
+/** 日付（YYYY-MM-DD）から days 日後（負の数なら前）の日付を返す。 */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
+}
+
 /** 日付（YYYY-MM-DD）の始まりと、次の日付の始まりを返す。 */
 export function businessDateRange(date: string): { start: Date; end: Date } {
   const start = Date.parse(date) - 4 * hourMs;

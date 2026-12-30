@@ -66,6 +66,8 @@ test('イベントへの返信は親スレッドの来店日とし、日付の�
       post('1', { title, eventDate: '2026-12-18' }),
       post('2', { title, eventDate: '2026-12-18', content: '友達と行きます' }),
       post('3', { title }),
+      // 前日に「今日」と書いてあっても、来店日はイベントの開催日にそろえる。
+      post('4', { title, eventDate: '2026-12-18', content: '今日夜行きます' }),
     ],
     save: async analyses => {
       saved = analyses;
@@ -76,6 +78,7 @@ test('イベントへの返信は親スレッドの来店日とし、日付の�
     { postId: 'post-1', visitDate: '2026-12-18', count: { male: 1, female: 0, unknown: 0 } },
     { postId: 'post-2', visitDate: '2026-12-18', count: null },
     { postId: 'post-3', visitDate: null, count: null },
+    { postId: 'post-4', visitDate: '2026-12-18', count: { male: 1, female: 0, unknown: 0 } },
   ]);
 });
 
@@ -89,7 +92,7 @@ test('「明日」と曜日の略記の来店日で保存し、決められな�
       post('3', { content: '明日行きます', eventDate: '2026-12-18' }),
       post('4', { content: '明日行きます', eventDate: '2026-12-19' }),
       post('5', { title: '金夜か土昼' }),
-      post('6', { content: '明日行きたいな' }),
+      post('6', { content: '明日行こうか迷っています' }),
       post('7', { content: '明日行けたら行きます' }),
     ],
     save: async analyses => {

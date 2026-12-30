@@ -1,5 +1,5 @@
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate, dayMs } from '../shared/business-date.ts';
+import { addDays, businessDate } from '../shared/business-date.ts';
 
 type PostText = Pick<BbsPost, 'title' | 'content'>;
 
@@ -18,15 +18,15 @@ const dayOfMonth = /(?<![\d/月])(\d{1,2})日(?!間|目|ぶり|以上|以内|連
 const weekdayName = /(?<![\d週]|週の)([日月火水木金土])曜日?/g;
 // 「明日は仕事なので早めに行きます」のように、来店日ではない「明日」や日付は読まない。
 const visitAfter =
-  /^(?:(?!ので|[だるいす]から|ため|けど|けれど|仕事(?![終帰上])|休み|早い[。!?\n]|早起|早番|[。!?\n]).){0,25}?(?:[行い]き|[行い]く|[行い]こう|[行い]けたら|[行い]かせて|伺|うかが[いうわえ]|参加|向か|邪魔|じゃま|寄り|寄る|来店|遊び)/;
+  /^(?:の?(?:朝|昼|夕方|夜|深夜)(?:の部)?[。、\s]*)?(?:(?!ので|[だるいす]から|ため|けど|けれど|仕事(?![終帰上])|休み|早い[。!?\n]|早起|早番|[。!?\n]).){0,25}?(?:[行い]き|[行い]く|[行い]こう|[行い]けたら|[行い]け(?:そう|れば|ます|る)|[行い]かせて|[来き]ます|寄れ|伺|うかが[いうわえ]|参加|向か|邪魔|じゃま|寄り|寄る|来店|遊び)/;
 // タイトルが「明日」「12/29昼」のように短い場合は、本文に来店日がなくても来店日とみなす。
-const shortTitleRest = /^[^。!?\n]{0,6}(?:\n|$)/;
+const shortTitleRest = /^[^。!?\n]{0,8}(?:\n|$)/;
+// 「明日の夜に♡」「明日仕事終わりに!」のように、来る時間だけを続けた短い文も来店日とみなす。
+const visitTimeAfter = /^の?(?:朝|昼|夕方|夜|深夜|仕事(?:終わ|帰)り)(?:の部)?(?:から|に)?[^\p{L}\p{N}]*(?:\n|$)/u;
 /** 日付から来店日とみなす日数。過ぎた日付の話題を、翌月や翌年の来店日と読まないようにする。 */
 const maxDaysAhead = 14;
 /** 昼の部が終わったとみなす時刻（日本時間）。 */
 const daytimeEndHour = 18;
-
-const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * dayMs).toISOString().slice(0, 10);
 
 /** 営業日（日本時間の5:00区切り）の中での時刻。翌日の4時台は 28 になる。 */
 const businessHour = (time: Date) => ((time.getTime() / (60 * 60 * 1000) + 4) % 24) + 5;
@@ -85,7 +85,8 @@ export function readVisitDate(
   for (const { word, end, date } of dateWords) {
     const rest = text.slice(end);
     const isTitle = end === word.length && end <= normalizedTitle.length;
-    if (visitAfter.test(rest) || (isTitle && shortTitleRest.test(rest))) visitDates.add(date);
+    const isVisit = visitAfter.test(rest) || visitTimeAfter.test(rest) || (isTitle && shortTitleRest.test(rest));
+    if (isVisit) visitDates.add(date);
   }
   if (dateWords.some(({ date }) => !date || !visitDates.has(date))) return null;
 
@@ -97,7 +98,8 @@ export function readVisitDate(
     if (!days && /朝|昼/.test(time) && businessHour(postedAt) >= daytimeEndHour) return null;
     dates.add(addDays(postedDate, days));
   }
-  if (today.test(text)) dates.add(postedDate);
+  // イベントのスレッドへの返信は、「今日」と書いてあってもイベントの来店日の予告とみなす。
+  if (!eventDate && today.test(text)) dates.add(postedDate);
   if (dates.size !== 1) return null;
 
   // 来店日が決まった記載は、人数を数えるときに別の日の来店とみなさないよう除く。
