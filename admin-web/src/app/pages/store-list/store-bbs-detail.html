@@ -88,18 +88,6 @@
           <h3 id="post-list-title">投稿内容リスト</h3>
           @if (list && !list.failed) {
             <span class="post-count">{{ list.items.length }}件</span>
-            @if (list.items.length) {
-              @let edited = list.edited();
-              <div class="post-save">
-                @if (edited.length) {
-                  <span class="post-edited" role="status">編集中 {{ edited.length }}件</span>
-                }
-                <!-- 編集中の投稿があるときだけ押せる。 -->
-                <button mat-flat-button type="button"
-                  [disabled]="!canSave(edited) || savingVisit || running() || deleteState() === 'deleting'"
-                  (click)="saveVisits(store.id, edited)">{{ savingVisit ? '保存中…' : '一括保存' }}</button>
-              </div>
-            }
           }
         </div>
         @let dateLabel = dateType() === 'VISITED' ? '来店日付' : '投稿日付';
@@ -119,6 +107,16 @@
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
         <app-visit-summary [summary]="visitSummary" />
+        @if (list?.items?.length) {
+          @let edited = list!.edited();
+          <div class="post-save">
+            <span class="post-edited" role="status" [class.empty]="!edited.length">{{ edited.length ? '編集中 ' + edited.length + '件' : '編集中の投稿はありません' }}</span>
+            <!-- 編集中の投稿があるときだけ押せる。 -->
+            <button mat-flat-button type="button"
+              [disabled]="!canSave(edited) || savingVisit || running() || deleteState() === 'deleting'"
+              (click)="saveVisits(store.id, edited)">{{ savingVisit ? '保存中…' : '一括保存' }}</button>
+          </div>
+        }
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
         } @else if (list && !list.items.length) {

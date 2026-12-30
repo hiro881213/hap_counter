@@ -48,21 +48,26 @@ main {
   container: posts / inline-size;
 }
 
-// 投稿が多いときも、どこまでスクロールしても一括保存できるようにする。
 .post-list-header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+// 投稿のすぐ上に置き、どこまでスクロールしても一括保存できるようにする。
+.post-save {
   position: sticky;
   top: 0;
   z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.625rem;
-  // ボタンの高さと余白で下がる分を戻し、左の見出しと高さをそろえる。
-  margin-block-start: -1rem;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-block-start: 0.5rem;
   padding-block: 0.5rem;
   background: var(--color-surface);
 
-  // 上に残った見出しの下で、投稿が急に途切れて見えないようにぼかす。
+  // 上に残ったボタンの下で、投稿が急に途切れて見えないようにぼかす。
   &::after {
     content: '';
     position: absolute;
@@ -71,13 +76,10 @@ main {
     background: linear-gradient(var(--color-surface), transparent);
     pointer-events: none;
   }
-}
 
-.post-save {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  margin-inline-start: auto;
+  + .post-thread {
+    margin-block-start: 0;
+  }
 }
 
 .post-edited {
@@ -86,6 +88,11 @@ main {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+
+  &.empty {
+    color: var(--color-text-muted);
+    font-weight: 400;
+  }
 }
 
 .post-count {
@@ -530,28 +537,6 @@ main {
 }
 
 @container posts (max-width: 23rem) {
-  // 編集中は投稿の件数を省き、見出しと一括保存を1行に収める。
-  .post-list-header {
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-
-    h3 {
-      white-space: nowrap;
-    }
-
-    &:has(.post-edited) .post-count {
-      display: none;
-    }
-  }
-
-  .post-save {
-    gap: 0.5rem;
-
-    @include mat.button-overrides((
-      filled-horizontal-padding: 0.75rem,
-    ));
-  }
-
   .post-meta span:last-child {
     margin-inline-start: 0;
   }
