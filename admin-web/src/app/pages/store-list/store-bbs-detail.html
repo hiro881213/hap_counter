@@ -60,7 +60,7 @@
             </mat-radio-group>
             <mat-slide-toggle #skipRecentSuccess class="skip-recent-success"
               [checked]="true" [disabled]="running()">
-              3分以内はスキップ
+              <span class="skip-label">3分以内はスキップ</span>
             </mat-slide-toggle>
             <button mat-flat-button type="button" class="manual-run-button"
               [disabled]="running() || savingVisit" (click)="runManually(store.name, skipRecentSuccess.checked, range)">
