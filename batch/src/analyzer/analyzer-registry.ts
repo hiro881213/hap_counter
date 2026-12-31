@@ -8,6 +8,7 @@ import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
 import { fetchEve, parseEve } from './eve.ts';
 import { fetchFace, parseFace } from './face.ts';
+import { fetchFilt, parseFilt } from './filt.ts';
 import { fetchGently, parseGently } from './gently.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { fetchHoneyTrap, parseHoneyTrap } from './honey-trap.ts';
@@ -177,6 +178,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (url, access, range) => fetchAgreeable(url, access, range),
       parseReplyBbs: parseAgreeable,
+      join: joinHtml,
+    },
+  ],
+  [
+    'FILT',
+    {
+      fetch: fetchFilt,
+      parseReplyBbs: parseFilt,
       join: joinHtml,
     },
   ],
