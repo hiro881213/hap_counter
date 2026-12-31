@@ -12,6 +12,21 @@ jobs:
     name: batch tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        # compose.test.yaml と同じ版にそろえる。
+        image: postgres:18
+        env:
+          POSTGRES_DB: hap_counter_test
+          POSTGRES_USER: hap_counter_test
+          POSTGRES_PASSWORD: local-test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U hap_counter_test -d hap_counter_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     defaults:
       run:
         working-directory: batch
@@ -26,3 +41,5 @@ jobs:
           cache-dependency-path: batch/package-lock.json
       - run: npm ci
       - run: npm test
+        env:
+          HAP_COUNTER_BATCH_TEST_DATABASE_URL: postgres://hap_counter_test:local-test@127.0.0.1:5432/hap_counter_test
