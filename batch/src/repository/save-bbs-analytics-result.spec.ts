@@ -138,7 +138,11 @@ test(
             <p><img src="./cmn/face/onana.gif"><span style="background-color:red">対象外</span>
                <span style="font-size:14px; color: #abc;">こんにちは<br>行きます</span></p>
           </div>
-          <div class="art"><div class="art-info"><b>次の人</b></div></div>`;
+          <div class="art">
+            <strong>題</strong>
+            <div class="art-info"><b>次の人</b> <img src="./cmn/time.png" alt="time.png" class="icon">2026/12/13(Sun) 19:30 <span class="num">9999999999999998</span></div>
+            <p><img src="./cmn/face/otoko.gif"><span style="color: #abc;">夜に伺います</span></p>
+          </div>`;
         const accessBbs = t.mock.fn(async (_url: string) => html);
         // 同じ投稿番号で内容が変わっても、先に登録した内容を残す。
         const originalHtml = html.replace('行きます', '最初の本文');
@@ -149,7 +153,7 @@ test(
         await client.query("UPDATE single_bbs_info SET analysis_status = 'MANUAL' WHERE bar_id = $1", [storeId]);
         assert.equal(await analyzeBbs(storeId, { accessBbs, skipRecentSuccess: false }), html);
         const posts = await client.query(
-          'SELECT bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, created_at, analysis_status FROM single_bbs_info',
+          'SELECT bar_id, bbs_internal_no, author_name, title, content, author_type, posted_at, created_at, analysis_status FROM single_bbs_info ORDER BY bbs_internal_no DESC',
         );
         const createdAt = posts.rows[0].created_at;
         assert.ok(createdAt >= startedAt && createdAt <= new Date());
@@ -164,6 +168,17 @@ test(
             created_at: createdAt,
             title: '今日 & 明日',
             content: 'こんにちは\n最初の本文',
+          },
+          {
+            bar_id: storeId,
+            bbs_internal_no: '9999999999999998',
+            author_name: '次の人',
+            author_type: 'MAN',
+            analysis_status: 'MANUAL',
+            posted_at: new Date('2026-12-13T19:30:00+09:00'),
+            created_at: createdAt,
+            title: '題',
+            content: '夜に伺います',
           },
         ]);
         assert.deepEqual(
@@ -197,10 +212,13 @@ test(
       });
       await t.test('待機中の接続をDB側で切断されても、次の取得では新しい接続を使う', async t => {
         const logged = t.mock.method(console, 'error', () => {});
-        await client.query(
-          'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()',
+        const terminated = await client.query(
+          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+           WHERE datname = current_database() AND backend_type = 'client backend' AND pid <> pg_backend_pid()`,
         );
-        while (!logged.mock.callCount()) await setTimeout(10);
+        assert.ok(terminated.rowCount);
+        // 直前の同時保存で複数の接続が待機しているため、すべての切断が伝わるまで待つ。
+        while (logged.mock.callCount() < terminated.rowCount) await setTimeout(10);
         assert.equal((await findAnalysisStore(storeId))?.id, storeId);
       });
       await t.test('プールを閉じた後も新しい接続で履歴を取得できる', async () => {
