@@ -144,19 +144,22 @@ test('登録済みの投稿Noより新しい返信が、最も古い来店日の
   assert.deepEqual((await fetchedPages(threads, { latestSavedNo: '6' })).pages, [1, 2, 3]);
 });
 
-test('取得日付より前の来店日が現れるまで調べ、その日の返信があるページだけを返す', async () => {
+test('取得日付の前日より前の来店日が現れるまで調べ、その日の返信があるページだけを返す', async () => {
   const threads = [
-    [{ no: 3, visitDate: '2027-01-01', replies: [{ no: 9, date: '2026/12/31(木) 12:00' }] }],
+    [{ no: 4, visitDate: '2027-01-01', replies: [{ no: 9, date: '2026/12/31(木) 12:00' }] }],
+    [{ no: 3, visitDate: '2026-12-30', replies: [{ no: 8, date: '2026/12/30(水) 12:00' }] }],
     [
-      { no: 2, visitDate: '2026-12-30', replies: [{ no: 8, date: '2026/12/30(水) 12:00' }] },
-      { no: 1, visitDate: '2026-12-29' },
+      // 来店日の翌日に付いた返信も対象とする。
+      { no: 2, visitDate: '2026-12-29', replies: [{ no: 7, date: '2026/12/30(水) 14:08' }] },
+      { no: 1, visitDate: '2026-12-28' },
     ],
-    [{ no: 0, visitDate: '2026-12-28', replies: [{ no: 1, date: '2026/12/28(月) 12:00' }] }],
+    [{ no: 0, visitDate: '2026-12-27', replies: [{ no: 1, date: '2026/12/27(日) 12:00' }] }],
   ];
   assert.deepEqual(await fetchedPages(threads, { targetDate: '2026-12-30' }), {
-    requested: ['?archive=1', 'page/2/?archive=1'],
-    pages: [2],
+    requested: ['?archive=1', 'page/2/?archive=1', 'page/3/?archive=1'],
+    pages: [2, 3],
   });
+  assert.deepEqual((await fetchedPages(threads, { targetDate: '2027-01-02' })).pages, []);
 });
 
 test('スレッド、来店日、投稿者名を読めない場合は失敗とする', async () => {

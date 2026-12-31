@@ -1,9 +1,9 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost, EventThread, ReplyBbs } from '../model/bbs-post.ts';
-import { isCalendarDate } from '../shared/business-date.ts';
+import { addDays, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml, paragraphsText } from './html-page.ts';
-import { eligibleAuthor, isInRange, isNewerNo, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
+import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 店舗の投稿者名。 */
 const staffName = 'FILT';
@@ -24,27 +24,24 @@ interface Thread extends EventThread {
  */
 export async function fetchFilt(url: URL, access: AccessBbs, range: AnalysisRange): Promise<string[]> {
   const { targetDate, latestSavedNo } = range;
+  // 来店日の翌日にも返信が付くことがあるため、取得日付の前日の来店日までを調べる。
+  const oldestVisitDate = targetDate && addDays(targetDate, -1);
+  const isTarget = (reply: Element) => isInRange(readInfo(reply), range);
   const pages: string[] = [];
   let lastPage = 1;
   for (let page = 1; page <= lastPage; page++) {
     const html = await access(childPageUrl(url, page === 1 ? '?archive=1' : `page/${page}/?archive=1`));
     const $ = loadBbsHtml(html);
     const threads = readThreads($);
-    if (page === 1) lastPage = lastPageNo($, '.bbs-pagination .bbs-page');
     const oldest = threads.at(-1);
-    if (!oldest) {
-      if (page === 1) throw new Error('掲示板のスレッドが取得できません。');
-      break;
-    }
-    if (!targetDate || threads.some(({ replies }) => replies.some(reply => isInRange(readInfo(reply), range)))) {
-      pages.push(html);
-    }
-    if (targetDate) {
-      // 来店日が過ぎたスレッドには返信が付かないため、取得日付より前の来店日が現れたら終わる。
-      if (oldest.visitDate < targetDate) break;
-    } else if (!latestSavedNo || !oldest.replies.some(reply => isNewerNo(readInfo(reply).internalNo, latestSavedNo))) {
-      break;
-    }
+    if (!oldest) throw new Error('掲示板のスレッドが取得できません。');
+    if (page === 1) lastPage = lastPageNo($, '.bbs-pagination .bbs-page');
+
+    if (!targetDate || threads.some(({ replies }) => replies.some(isTarget))) pages.push(html);
+    const hasOlder = oldestVisitDate
+      ? oldest.visitDate >= oldestVisitDate
+      : !!latestSavedNo && oldest.replies.some(isTarget);
+    if (!hasOlder) break;
   }
   return pages;
 }

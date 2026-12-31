@@ -427,6 +427,53 @@ test('AGREEABLE は日ごとのスレッドをイベントとして、店舗を�
   );
 });
 
+test('FILT は来店日ごとのスレッドと返信を全ページ分まとめて保存し、途中のページで失敗したら保存しない', async t => {
+  const hpBbsUrl = 'https://filtshibuya.com/bbs/';
+  const page = (eventNo: number, visitDate: string, ...replyNos: number[]) => `<div class="bbs-list">
+    <article class="bbs-item" id="bbs-${eventNo}" data-visit-date="${visitDate}">${replyNos
+      .map(
+        no => `<div class="bbs-preview__row" id="bbs-reply-${no}">
+          <span class="bbs-preview__author">投稿者：もも（女性）</span>
+          <span class="bbs-preview__date">2026/12/01(火) 12:00</span>
+          <div class="bbs-preview__body">行きます</div></div>`,
+      )
+      .join('')}</article>
+    <nav class="bbs-pagination"><a class="bbs-page">1</a><a class="bbs-page">2</a></nav></div>`;
+  const first = page(45, '2026-12-02', 9, 8);
+  const second = page(44, '2026-12-01', 8, 7);
+  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
+  const saveResult = t.mock.fn(async (_id: string, _status: string) => {});
+  const run = (accessBbs: (url: string) => Promise<string>) =>
+    analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier: 'FILT', hpBbsUrl, latestPostNo: '7' }),
+      accessBbs,
+      savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
+      saveReplies,
+      saveResult,
+      untilSavedPost: true,
+    });
+  assert.equal(await run(async url => (url === `${hpBbsUrl}?archive=1` ? first : second)), `${first}\n${second}`);
+  const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
+  assert.deepEqual(events, [
+    { internalNo: '45', visitDate: '2026-12-02' },
+    { internalNo: '44', visitDate: '2026-12-01' },
+  ]);
+  assert.deepEqual(posts.map(({ internalNo }) => internalNo).sort(), ['7', '8', '9']);
+
+  await assert.rejects(
+    run(async url => {
+      if (url === `${hpBbsUrl}?archive=1`) return first;
+      throw new Error('取得失敗');
+    }),
+    /取得失敗/,
+  );
+  assert.equal(saveReplies.mock.callCount(), 1);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments[1]),
+    ['SUCCESS', 'ERROR'],
+  );
+});
+
 test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿も含め除外投稿者を除いて保存する', async t => {
   const identifier = 'KURONEKO';
   // 投稿Noは投稿日時のミリ秒なので、投稿ごとに日時を変える。
