@@ -8,7 +8,7 @@ interface FakePost {
 
 export type FakeThread = FakePost & { title?: string; replies?: FakePost[] };
 
-/** RUSK・HONEY_TRAP・FACE の掲示板と同じ構造のページを作る。 */
+/** RUSK・HONEY_TRAP・FACE・SPEAR の掲示板と同じ構造のページを作る。 */
 export function threadBbsHtml(threads: readonly FakeThread[]): string {
   const post = ({ no, name, date, sex = '', content = '行きます' }: FakePost) => `
     <dl class="contributor">
