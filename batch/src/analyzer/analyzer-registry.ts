@@ -22,6 +22,7 @@ import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.
 import { fetchRomantic, parseRomantic } from './romantic.ts';
 import { fetchRusk, parseRusk } from './rusk.ts';
 import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
+import { fetchSpear, parseSpear } from './spear.ts';
 
 interface BaseAnalyzer {
   /** 解析するページを返す。対象日のページがない場合は空にする。省略時は掲示板URLをそのまま取得する。 */
@@ -186,6 +187,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchFilt,
       parseReplyBbs: parseFilt,
+      join: joinHtml,
+    },
+  ],
+  [
+    'SPEAR',
+    {
+      fetch: fetchSpear,
+      parseReplyBbs: parseSpear,
       join: joinHtml,
     },
   ],
