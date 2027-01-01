@@ -427,6 +427,37 @@ test('AGREEABLE は日ごとのスレッドをイベントとして、店舗を�
   );
 });
 
+test('B_DASH は日ごとのスレッドをイベントとして、登録済みの投稿Noより古い来店予告も保存する', async t => {
+  const hpBbsUrl = 'https://b-dash.bar/topics/';
+  const top = `<ul id="list-topics"><li><div class="h4">12月1日（火）のB-DASH！！</div>
+    <div class="list-topics-btn"><a href="${hpBbsUrl}45/"></a></div></li></ul>`;
+  const comment = (no: number, name: string) => `<li class="comment" id="comment-${no}"><div class="comment-body">
+    <div class="comment-author"><cite class="fn">${name}</cite></div>
+    <div class="comment-meta">2026年12月01日 12:00:00</div><div class="well">行きます</div></div></li>`;
+  const thread = `<link rel="canonical" href="${hpBbsUrl}45/"><div class="single-topics-head"><h1>12月1日（火）のB-DASH！！</h1></div>
+    <div class="single-topics-notice-list"><h2>2026/12/01 火曜日のご来店予告</h2>
+    <ul class="list-comment">${comment(9, 'たか')}${comment(8, 'B-DASH')}${comment(6, 'たま')}</ul></div>`;
+  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'B_DASH', hpBbsUrl, latestPostNo: '7' }),
+    accessBbs: async url => (url === hpBbsUrl ? top : thread),
+    savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
+    saveReplies,
+    saveResult: async () => {},
+    untilSavedPost: true,
+  });
+  assert.equal(result, thread);
+  const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
+  assert.deepEqual(events, [{ internalNo: '45', visitDate: '2026-12-01' }]);
+  assert.deepEqual(
+    posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
+    [
+      ['9', '45'],
+      ['6', '45'],
+    ],
+  );
+});
+
 test('FILT は来店日ごとのスレッドと返信を全ページ分まとめて保存し、途中のページで失敗したら保存しない', async t => {
   const hpBbsUrl = 'https://filtshibuya.com/bbs/';
   const page = (eventNo: number, visitDate: string, ...replyNos: number[]) => `<div class="bbs-list">
