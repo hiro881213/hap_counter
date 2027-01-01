@@ -8,5 +8,8 @@ export interface AnalysisRange {
   latestSavedNo?: string;
 }
 
-/** 掲示板から本文を取得する。json を指定した場合は、その内容を POST で送る。 */
-export type AccessBbs = (url: string, json?: string) => Promise<string>;
+/** POST で送る内容。文字列は JSON、URLSearchParams はフォームとして送る。 */
+export type RequestBody = string | URLSearchParams;
+
+/** 掲示板から本文を取得する。body を指定した場合は、その内容を POST で送る。 */
+export type AccessBbs = (url: string, body?: RequestBody) => Promise<string>;

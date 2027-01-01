@@ -21,9 +21,9 @@ export async function requestedQuery(
 ) {
   let url = '';
   let query: StructuredQuery | undefined;
-  const pages = await fetch(async (requested, json) => {
+  const pages = await fetch(async (requested, body) => {
     url = requested;
-    query = JSON.parse(json ?? '').structuredQuery;
+    query = JSON.parse(String(body ?? '')).structuredQuery;
     return '[]';
   }, range);
   assert.deepEqual(pages, ['[]']);

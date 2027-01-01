@@ -3,12 +3,10 @@ import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost, EventThread, ReplyBbs } from '../model/bbs-post.ts';
 import { addDays, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml, paragraphsText } from './html-page.ts';
-import { eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
+import { anonymousName, eligibleAuthor, isInRange, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
 
 /** 店舗の投稿者名。 */
 const staffName = 'FILT';
-/** 投稿者名が未入力の返信に使う名前。 */
-const anonymousName = '名無し';
 
 type Element = ReturnType<CheerioAPI>;
 

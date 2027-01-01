@@ -6,6 +6,7 @@ import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { analyzeBbs } from '../service/analyze-bbs.ts';
 import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
+import type { RequestBody } from '../model/bbs-analytics.ts';
 import { analyzeVisitors } from '../service/analyze-visitors.ts';
 import { getDatabase, closeDatabase } from './database.ts';
 import { saveReplyBbs } from './reply-bbs-repository.ts';
@@ -327,11 +328,11 @@ test(
         };
         const staff = { ...fields, gender: { stringValue: 'staff' }, comment: { stringValue: '長'.repeat(301) } };
         const json = JSON.stringify([{ document: { fields } }, { document: { fields: staff } }]);
-        const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+        const accessBbs = t.mock.fn(async (_url: string, _body?: RequestBody) => json);
         for (let run = 0; run < 2; run++) {
           await analyzeBbs(id, { accessBbs, skipRecentSuccess: false, untilSavedPost: true });
         }
-        const requests = accessBbs.mock.calls.map(call => call.arguments[1] ?? '');
+        const requests = accessBbs.mock.calls.map(call => String(call.arguments[1]));
         assert.doesNotMatch(requests[0], /GREATER_THAN/);
         assert.ok(requests[1].includes(postedAt));
         const { rows } = await client.query(
