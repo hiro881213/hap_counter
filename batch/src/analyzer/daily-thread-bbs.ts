@@ -1,7 +1,7 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { EventThread, ReplyBbs } from '../model/bbs-post.ts';
-import { addDays, businessDate } from '../shared/business-date.ts';
+import { addDays, businessDate, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml } from './html-page.ts';
 import { eligibleAuthor, isNewerNo, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
 import { readVisitDate } from './visit-date.ts';
@@ -11,8 +11,8 @@ interface DailyThreadBbsOptions {
   readThreads: ($: CheerioAPI, now: Date) => EventThread[];
   /** 一覧のページ送りのセレクター。 */
   pageLinks: string;
-  /** スレッドのページから、スレッドの番号と日付を返す。 */
-  readEvent: ($: CheerioAPI) => EventThread;
+  /** スレッドのページから、スレッドの日付（YYYY-MM-DD）を返す。読めない場合は、日付以外の値を返す。 */
+  readThreadDate: ($: CheerioAPI) => string | null;
   /** コメントの一覧のセレクター。 */
   commentList: string;
   /** 店舗がログインせずに投稿するときの投稿者名。 */
@@ -41,9 +41,6 @@ export function createDailyThreadBbs(options: DailyThreadBbsOptions) {
 
 /** スレッドのURL（`/topics/<番号>/`）から番号を返す。 */
 export const threadNo = (url: string | undefined) => parseInternalNo(url?.match(/\/(\d+)\/?$/)?.[1]);
-
-/** スレッドのページの番号を返す。 */
-export const canonicalThreadNo = ($: CheerioAPI) => threadNo($('link[rel="canonical"]').attr('href'));
 
 /**
  * 取得日付のスレッド、省略した場合は今日と前日（5:00区切り）のスレッドを開き、コメントのあるページを返す。
@@ -86,12 +83,13 @@ async function fetchThreads(
 }
 
 /**
- * 日ごとのスレッドをイベントとして、その日付と来店予告を表示順に返す。来店日は、スレッドの日付に統一する。
+ * 日ごとのスレッドをイベントとして、その日付と来店予告を表示順に返す。
+ * 来店日は、laterVisit の対象になる後の日の来店予告を除き、スレッドの日付に統一する。
  * 取得日付はスレッドを選ぶときに使い、投稿日時では絞り込まない。
  * 店舗の投稿は、除外投稿者名の設定にかかわらず対象外とする。
  */
 function parseThread(
-  { readEvent, commentList, staffName, copiedMark, laterVisit, skipsSavedNos }: DailyThreadBbsOptions,
+  { readThreadDate, commentList, staffName, copiedMark, laterVisit, skipsSavedNos }: DailyThreadBbsOptions,
   html: string,
   excludedAuthors: readonly string[],
   { latestSavedNo }: AnalysisRange,
@@ -99,7 +97,9 @@ function parseThread(
   const $ = loadBbsHtml(html);
   const comments = $(commentList);
   if (!comments.length) throw new Error('掲示板のコメント欄が取得できません。');
-  const event = readEvent($);
+  const eventNo = threadNo($('link[rel="canonical"]').attr('href'));
+  const eventDate = readThreadDate($);
+  if (!isCalendarDate(eventDate)) throw new Error('掲示板のスレッドの日付が取得できません。');
   const posts: ReplyBbs['posts'] = [];
   // 来店予告への返信（.children の中）は店舗のお礼のため、直下のコメントだけを対象とする。
   for (const element of comments.children('li.comment')) {
@@ -122,7 +122,7 @@ function parseThread(
     if (!well.length) throw new Error('掲示板の本文が取得できません。');
     // 本文の改行は br にならず、入力されたまま入っている。
     const content = well.text().replace(/\r\n?/g, '\n').trim();
-    const isLater = isForLaterDate(content, postedAt, event.visitDate);
+    const isLater = isForLaterDate(content, postedAt, eventDate);
     if (isLater && laterVisit === 'exclude') continue;
     posts.push({
       internalNo,
@@ -133,10 +133,10 @@ function parseThread(
       // 掲示板にタイトルはない。
       title: '',
       content,
-      eventNo: isLater ? null : event.internalNo,
+      eventNo: isLater ? null : eventNo,
     });
   }
-  return { events: [event], posts };
+  return { events: [{ internalNo: eventNo, visitDate: eventDate }], posts };
 }
 
 /** 本文に書かれた来店日が、スレッドの日付より後かを返す。記載がなければ、日付が過ぎてからの投稿でも false を返す。 */

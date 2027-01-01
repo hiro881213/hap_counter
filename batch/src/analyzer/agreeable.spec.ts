@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fetchAgreeable, parseAgreeable } from './agreeable.ts';
+import { commentHtml, requestedPaths as requestPaths, type FakeComment } from './daily-thread-bbs-testing.ts';
 
 const bbsUrl = new URL('https://agreeable.bar/topics/');
 
@@ -23,43 +24,13 @@ const listPage = (
     (_, index) => `<li><a class="page-numbers" href="#">${index + 2}</a></li>`,
   ).join('')}<li><a class="next page-numbers" href="#">→</a></li></ul></body></html>`;
 
-interface Comment {
-  no: number;
-  date: string;
-  name?: string;
-  body?: string;
-  staff?: boolean;
-  replies?: string;
-}
-
-const comment = ({ no, date, name = 'ゆか', body = '行きます', staff, replies = '' }: Comment): string =>
-  `<li class="comment ${staff ? 'byuser bypostauthor' : 'even'}" id="comment-${no}">
-    <div id="div-comment-${no}" class="comment-body">
-      <div class="comment-author vcard"><cite class="fn">${name}</cite> <span class="says">より:</span></div>
-      <div class="comment-meta commentmetadata">
-        <a href="https://agreeable.bar/topics/1/#comment-${no}">${date}</a>		</div>
-      <div class='well well-sm'>${body}</div>
-      <div class="reply"><a href="#">返信</a></div>
-    </div>${replies && `<ul class="children">${replies}</ul>`}</li>`;
-
 /** 2026年12月30日のスレッド。 */
-const threadPage = (...comments: Comment[]) =>
+const threadPage = (...comments: FakeComment[]) =>
   `<html><head><link rel="canonical" href="https://agreeable.bar/topics/45/" /></head><body><div class="comment">
-    <p class="pagesubttl">2026年12月30日(水)<span>のご来店予告</span></p><ul class="comment-list">${comments.map(comment).join('')}</ul></div></body></html>`;
+    <p class="pagesubttl">2026年12月30日(水)<span>のご来店予告</span></p><ul class="comment-list">${comments.map(commentHtml).join('')}</ul></div></body></html>`;
 
-/** 取得したURLの、掲示板URLからの相対パスを返す。 */
-async function requestedPaths(lists: string[], { targetDate, now }: { targetDate?: string; now?: string }) {
-  const requested: string[] = [];
-  const access = async (url: string) => {
-    const path = url.slice(bbsUrl.href.length);
-    requested.push(path);
-    const page = path.match(/^page\/(\d+)\/$/)?.[1];
-    return path && !page ? threadPage() : lists[Number(page ?? 1) - 1];
-  };
-  const pages = await fetchAgreeable(bbsUrl, access, { targetDate }, now ? new Date(now) : undefined);
-  assert.equal(pages.length, requested.filter(path => /^\d/.test(path)).length);
-  return requested;
-}
+const requestedPaths = (lists: string[], options: { targetDate?: string; now?: string }) =>
+  requestPaths(fetchAgreeable, bbsUrl, lists, options);
 
 const december = [
   listPage(
@@ -116,14 +87,13 @@ test('スレッドやコメント欄が見つからない場合は失敗とす�
 });
 
 test('スレッドの日付をイベントの来店日とし、店舗と除外投稿者を除いた来店予告を表示順に返す', () => {
-  const reply = comment({ no: 108, date: '2026年12月30日 23:58:00', name: 'AgreeAble', staff: true });
   const html = threadPage(
     {
       no: 107,
       date: '2026年12月30日 23:57:46',
       name: 'A &amp;S♀',
       body: '遅くなりましたが\r\nこれから\n伺います。',
-      replies: reply,
+      replies: [{ no: 108, name: 'AgreeAble', staff: true }],
     },
     { no: 106, date: '2026年12月30日 9:05:00', name: 'AgreeAble', staff: true },
     { no: 105, date: '2026年12月30日 09:04:00', name: '宣伝の人' },
@@ -192,13 +162,9 @@ test('登録済みの投稿Noより新しい投稿を、投稿日時にかかわ
 });
 
 test('承認待ちのコメントがあっても失敗とせず、公開されているコメントだけを返す', () => {
-  const date = '2026年12月30日 12:00:00';
-  const html = threadPage({ no: 2, date }, { no: 1, date }).replace(
-    /<div class='well well-sm'>行きます<\/div>/,
-    '<em class="comment-awaiting-moderation">承認待ちです。</em>行きます',
-  );
+  const { posts } = parseAgreeable(threadPage({ no: 2, pending: true }, { no: 1 }), []);
   assert.deepEqual(
-    parseAgreeable(html, []).posts.map(post => post.internalNo),
+    posts.map(post => post.internalNo),
     ['1'],
   );
 });

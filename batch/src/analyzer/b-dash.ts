@@ -1,6 +1,6 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { EventThread } from '../model/bbs-post.ts';
-import { canonicalThreadNo, createDailyThreadBbs, threadNo } from './daily-thread-bbs.ts';
+import { createDailyThreadBbs, threadNo } from './daily-thread-bbs.ts';
 import { parseEventDate } from './thread-bbs.ts';
 
 /**
@@ -19,28 +19,21 @@ function readThreads($: CheerioAPI, now: Date): EventThread[] {
 }
 
 /**
- * スレッドの番号と、タイトルの日付を返す。
- * 「2027/01/01 金曜日のご来店予告」の見出しは公開日で、休業日の後は開催日と違うため、年を決めるためだけに使う。
+ * タイトルの日付を返す。「2027/01/01 金曜日のご来店予告」の見出しは公開日で、
+ * 休業日の後は開催日と違うため、年を決めるためだけに使う。
  */
-function readEvent($: CheerioAPI): EventThread {
-  const internalNo = canonicalThreadNo($);
+function readThreadDate($: CheerioAPI): string | null {
   const published = $('.single-topics-notice-list h2')
     .text()
-    .match(/(\d{4})\/(\d{2})\/(\d{2})/);
-  const visitDate =
-    published &&
-    parseEventDate(
-      $('.single-topics-head h1').text(),
-      new Date(`${published[1]}-${published[2]}-${published[3]}T00:00:00Z`),
-    );
-  if (!visitDate) throw new Error('掲示板のスレッドの日付が取得できません。');
-  return { internalNo, visitDate };
+    .match(/\d{4}\/\d{2}\/\d{2}/)?.[0]
+    .replaceAll('/', '-');
+  return published ? parseEventDate($('.single-topics-head h1').text(), new Date(published)) : null;
 }
 
 export const { fetch: fetchBDash, parse: parseBDash } = createDailyThreadBbs({
   readThreads,
   pageLinks: '.page-numbers',
-  readEvent,
+  readThreadDate,
   commentList: '.list-comment',
   staffName: 'B-DASH',
   laterVisit: 'detach',
