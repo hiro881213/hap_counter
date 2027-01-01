@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSpear } from './spear.ts';
-import { threadBbsHtml } from './thread-bbs-testing.ts';
+import { fetchSpear, parseSpear } from './spear.ts';
+import { fakeThreadBbs, threadBbsHtml } from './thread-bbs-testing.ts';
+
+const url = new URL('https://www.barspear.com/bbs/');
 
 // ページの探し方や投稿の変換は thread-bbs.spec.ts で確認する。
 test('除外投稿者名の設定がなくても、店舗のスレッドをイベントとし、表記の違う店舗の返信も除く', () => {
@@ -40,12 +42,19 @@ test('除外投稿者名の設定がなくても、店舗のスレッドをイ�
   );
 });
 
-test('取得日付は日本時間の5:00で区切る', () => {
-  const html = threadBbsHtml([
-    { no: 1, name: '客', date: '2027/01/02(Sat) 04:59:59' },
-    { no: 2, name: '客', date: '2027/01/02(Sat) 05:00:00' },
+test('1ページに1週間分の投稿があり、見当のページが掲示板の最後を超えても、取得日付の投稿があるページを探す', async () => {
+  // 1ページ目は12月31日と25日、2ページ目は24日と18日、3ページ目は17日と11日の投稿。
+  const pages = [31, 24, 17].map(day => [
+    { no: day * 10, name: '客', date: `2026/12/${day}(Thu) 12:00:00` },
+    { no: day * 10 - 60, name: '客', date: `2026/12/${day - 6}(Fri) 12:00:00` },
   ]);
-  const posts = (targetDate: string) => parseSpear(html, [], { targetDate }).posts.map(({ internalNo }) => internalNo);
-  assert.deepEqual(posts('2027-01-01'), ['1']);
-  assert.deepEqual(posts('2027-01-02'), ['2']);
+  const { access, requested } = fakeThreadBbs(pages);
+  const range = { targetDate: '2026-12-18' };
+  const found = await fetchSpear(url, access, range, []);
+  assert.deepEqual(
+    found.flatMap(html => parseSpear(html, [], range).posts).map(({ internalNo }) => internalNo),
+    ['180'],
+  );
+  // 13日前は14ページ目から探し始める。
+  assert.deepEqual(requested.slice(0, 2), [1, 14]);
 });
