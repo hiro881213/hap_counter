@@ -3,6 +3,7 @@ import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import type { Store } from '../model/store.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 import { fetchAgreeable, parseAgreeable } from './agreeable.ts';
+import { fetchBDash, parseBDash } from './b-dash.ts';
 import { fetchBar440, parseBar440 } from './bar-440.ts';
 import { fetchDears, parseDears } from './dears.ts';
 import { fetchEsz, parseEsz } from './esz.ts';
@@ -195,6 +196,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: fetchSpear,
       parseReplyBbs: parseSpear,
+      join: joinHtml,
+    },
+  ],
+  [
+    'B_DASH',
+    {
+      fetch: (url, access, range) => fetchBDash(url, access, range),
+      parseReplyBbs: parseBDash,
       join: joinHtml,
     },
   ],

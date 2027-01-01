@@ -190,3 +190,15 @@ test('登録済みの投稿Noより新しい投稿を、投稿日時にかかわ
   assert.deepEqual(nos({ targetDate: '2026-12-30' }), ['4', '3', '2', '1']);
   assert.deepEqual(nos({ latestSavedNo: '2' }), ['4', '3']);
 });
+
+test('承認待ちのコメントがあっても失敗とせず、公開されているコメントだけを返す', () => {
+  const date = '2026年12月30日 12:00:00';
+  const html = threadPage({ no: 2, date }, { no: 1, date }).replace(
+    /<div class='well well-sm'>行きます<\/div>/,
+    '<em class="comment-awaiting-moderation">承認待ちです。</em>行きます',
+  );
+  assert.deepEqual(
+    parseAgreeable(html, []).posts.map(post => post.internalNo),
+    ['1'],
+  );
+});
