@@ -99,8 +99,8 @@ export function parseHarnesTokyo(html: string, excludedAuthors: readonly string[
     const post = $(element);
     const title = text(post, fields.title);
     const name = text(post, fields.authorName);
-    // 店舗は、投稿者名を入力せずに「昼スタッフ」のようなタイトルでお知らせを投稿する。
-    if (!name && title.includes('スタッフ')) continue;
+    // 店舗は、投稿者名を入力せずに「昼スタッフ」のようなタイトルか、「スタッフ○○」の投稿者名でお知らせを投稿する。
+    if (name ? name.startsWith('スタッフ') : title.includes('スタッフ')) continue;
     const authorName = eligibleAuthor(name || anonymousName, excludedAuthors);
     if (!authorName) continue;
 
