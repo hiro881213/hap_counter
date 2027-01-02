@@ -1,6 +1,6 @@
 import { HttpClient, type HttpErrorResponse } from '@angular/common/http';
 import type { MatDialog } from '@angular/material/dialog';
-import { catchError, map, of, type Observable } from 'rxjs';
+import { catchError, filter, map, of, type Observable } from 'rxjs';
 import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { bbsPostUrl } from './store-record';
 
@@ -15,8 +15,11 @@ export function deleteBbsPost(http: HttpClient, storeId: string, postId: string)
   );
 }
 
-/** 一括保存で投稿を削除する前に、削除する件数と、あわせて来店情報を登録する件数を確認する。 */
-export function confirmPostDeletions(dialog: MatDialog, deletions: number, registrations: number) {
+/**
+ * 一括保存を始めてよいときだけ値を流す。削除する投稿があるときは、削除する件数と、あわせて来店情報を登録する件数を確認する。
+ */
+export function confirmBulkSave(dialog: MatDialog, deletions: number, registrations: number): Observable<unknown> {
+  if (!deletions) return of(true);
   return confirmDelete(dialog, {
     title: '投稿を一括削除',
     name: `削除設定した${deletions}件の投稿`,
@@ -24,5 +27,5 @@ export function confirmPostDeletions(dialog: MatDialog, deletions: number, regis
       '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
       registrations ? `編集中の${registrations}件の投稿は、来店情報を登録します。` : '',
     ].join(''),
-  });
+  }).pipe(filter(confirmed => !!confirmed));
 }

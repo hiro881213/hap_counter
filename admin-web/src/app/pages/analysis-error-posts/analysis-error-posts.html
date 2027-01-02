@@ -81,7 +81,7 @@
               <mat-datepicker-toggle matIconSuffix [for]="visitPicker" [disabled]="deleted" aria-label="来店年月日を選択" />
               <mat-datepicker #visitPicker />
             </mat-form-field>
-            <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
+            <app-visit-counts [editor]="editor" [attr.inert]="deleted ? '' : null" />
           </div>
         </div>
       </li>

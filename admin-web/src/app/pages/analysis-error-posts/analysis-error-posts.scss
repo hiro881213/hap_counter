@@ -231,10 +231,6 @@ app-visit-counts {
   --visit-icon-size: 2rem;
 
   container-type: inline-size;
-
-  &.disabled {
-    opacity: 0.5;
-  }
 }
 
 // 削除設定した投稿は、カード全体をグレーにし、投稿時間・投稿者名と投稿内容に太い赤の取り消し線を引く。
@@ -247,23 +243,7 @@ app-visit-counts {
     border-block-end-color: var(--color-line-strong);
   }
 
-  .post-bubble,
-  .visit-controls {
-    background: var(--color-line);
-  }
-
-  .post-avatar {
-    filter: grayscale(1);
-    opacity: 0.7;
-  }
-
-  time,
-  .post-time-note,
-  .post-author,
-  .post-title,
-  .post-content {
-    @include deleted-post.strikethrough;
-  }
+  @include deleted-post.appearance('time, .post-time-note, .post-author, .post-title, .post-content');
 }
 
 @media (prefers-reduced-motion: reduce) {

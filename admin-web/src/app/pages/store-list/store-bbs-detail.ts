@@ -13,9 +13,9 @@ import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
+  type Observable,
   Subject,
   catchError,
-  combineLatest,
   distinctUntilChanged,
   filter,
   finalize,
@@ -37,7 +37,7 @@ import { currentPostDate } from '../../shared/post-date';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
-import { confirmPostDeletions, deleteBbsPost } from './bbs-post-deletion';
+import { confirmBulkSave, deleteBbsPost } from './bbs-post-deletion';
 import { saveBbsVisit } from './bbs-visit-api';
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
@@ -80,7 +80,8 @@ type EditablePost = Omit<BbsPost, 'analysisStatus'> & {
 };
 
 interface PostList {
-  readonly items: readonly EditablePost[];
+  /** 削除した投稿を除いた一覧。 */
+  readonly items: Signal<readonly EditablePost[]>;
   readonly edited: Signal<readonly EditablePost[]>;
   /** 削除設定した投稿。 */
   readonly deletions: Signal<readonly EditablePost[]>;
@@ -90,14 +91,15 @@ interface PostList {
   readonly failed: boolean;
 }
 
-function createPostList(items: readonly EditablePost[], failed = false): PostList {
-  const deleting = computed(() => items.some(post => post.deletion() === 'deleting'));
+function createPostList(posts: readonly EditablePost[], failed = false): PostList {
+  const items = computed(() => posts.filter(post => post.deletion() !== 'deleted'));
+  const deleting = computed(() => items().some(post => post.deletion() === 'deleting'));
   return {
     items,
-    edited: computed(() => items.filter(post => post.editor.edited())),
-    deletions: computed(() => items.filter(post => post.deletion() !== 'none')),
+    edited: computed(() => items().filter(post => post.editor.edited())),
+    deletions: computed(() => items().filter(post => post.deletion() !== 'none')),
     deleting,
-    saving: computed(() => deleting() || items.some(post => post.editor.saving())),
+    saving: computed(() => deleting() || items().some(post => post.editor.saving())),
     failed,
   };
 }
@@ -160,7 +162,6 @@ export class StoreBbsDetailComponent {
   private readonly toast = inject(Toast);
   private readonly reloadPosts = new Subject<void>();
   private readonly reloadVisitSummary = new Subject<void>();
-  private readonly deletedPost = new Subject<BbsPost['id']>();
 
   private loadPosts(storeId: string | null, initialDate: Date) {
     return this.reloadPosts.pipe(
@@ -170,33 +171,26 @@ export class StoreBbsDetailComponent {
         const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
         const dateType = search.dateType;
         const visitDate = dateType === 'VISITED' ? date : undefined;
-        const posts = this.http
+        return this.http
           .get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date, dateType } })
           .pipe(
-            map(items =>
-              items.map((post): EditablePost => ({
-                ...post,
-                analysisStatus: signal(post.analysisStatus),
-                deletion: signal('none'),
-                // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
-                editor: new VisitEditor(post.visits, {
-                  preferredDate: visitDate,
-                  defaultDate: post.eventDate ? toDate(post.eventDate) : null,
-                }),
-              })),
+            map(posts =>
+              createPostList(
+                posts.map(post => ({
+                  ...post,
+                  analysisStatus: signal(post.analysisStatus),
+                  deletion: signal('none'),
+                  // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
+                  editor: new VisitEditor(post.visits, {
+                    preferredDate: visitDate,
+                    defaultDate: post.eventDate ? toDate(post.eventDate) : null,
+                  }),
+                })),
+              ),
             ),
+            catchError(() => of(createPostList([], true))),
+            startWith(null),
           );
-        // 再取得中に削除が完了しても、遅れて届いた一覧に投稿を復活させない。
-        const deletedIds = new Set<BbsPost['id']>();
-        const deletions = this.deletedPost.pipe(
-          tap(id => deletedIds.add(id)),
-          startWith(null),
-        );
-        return combineLatest([posts, deletions]).pipe(
-          map(([loaded]) => createPostList(loaded.filter(post => !deletedIds.has(post.id)))),
-          catchError(() => of(createPostList([], true))),
-          startWith(null),
-        );
       }),
     );
   }
@@ -251,18 +245,16 @@ export class StoreBbsDetailComponent {
       const visit = post.editor.value();
       return visit ? [{ post, visit }] : [];
     });
-    const save = () =>
-      this.save(storeId, registrations, deletions, () => {
+    confirmBulkSave(this.dialog, deletions.length, registrations.length)
+      .pipe(switchMap(() => this.save(storeId, registrations, deletions)))
+      .subscribe(results => {
         // 一覧の投稿をすべて削除した場合は、保存済みの投稿が残っているかを確認し直す。
-        if (list.items.every(post => post.deletion() === 'deleted')) this.refresh(detail);
+        if (!list.items().length) this.refresh(detail);
+        if (results.some(Boolean)) this.reloadVisitSummary.next();
+        const action = registrations.length ? '保存' : '削除';
+        if (results.every(Boolean)) this.toast.success(action);
+        else this.toast.failure(action);
       });
-    if (!deletions.length) {
-      save();
-      return;
-    }
-    confirmPostDeletions(this.dialog, deletions.length, registrations.length)
-      .pipe(filter(confirmed => !!confirmed))
-      .subscribe(save);
   }
 
   /** 1件失敗しても残りは処理し、失敗した投稿だけをやり直せるようにする。画面を離れても、始めた処理は最後まで行う。 */
@@ -270,8 +262,7 @@ export class StoreBbsDetailComponent {
     storeId: string,
     registrations: readonly { post: EditablePost; visit: BbsVisit }[],
     deletions: readonly EditablePost[],
-    completed: () => void,
-  ): void {
+  ): Observable<boolean[]> {
     const saves = registrations.map(({ post: { id, editor, analysisStatus }, visit }) => {
       editor.state.set('saving');
       return saveBbsVisit(this.http, storeId, id, visit).pipe(
@@ -286,19 +277,10 @@ export class StoreBbsDetailComponent {
     const deletes = deletions.map(({ id, deletion }) => {
       deletion.set('deleting');
       return deleteBbsPost(this.http, storeId, id).pipe(
-        tap(deleted => {
-          deletion.set(deleted ? 'deleted' : 'failed');
-          if (deleted) this.deletedPost.next(id);
-        }),
+        tap(deleted => deletion.set(deleted ? 'deleted' : 'failed')),
       );
     });
-    forkJoin([...saves, ...deletes]).subscribe(results => {
-      completed();
-      if (results.some(Boolean)) this.reloadVisitSummary.next();
-      const action = registrations.length ? '保存' : '削除';
-      if (results.every(Boolean)) this.toast.success(action);
-      else this.toast.failure(action);
-    });
+    return forkJoin([...saves, ...deletes]);
   }
 
   protected showPosts(): void {

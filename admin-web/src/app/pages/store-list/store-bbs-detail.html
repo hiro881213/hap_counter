@@ -87,7 +87,7 @@
         <div class="post-list-header">
           <h3 id="post-list-title">投稿内容リスト</h3>
           @if (list && !list.failed) {
-            <span class="post-count">{{ list.items.length }}件</span>
+            <span class="post-count">{{ list.items().length }}件</span>
           }
         </div>
         @let dateLabel = dateType() === 'VISITED' ? '来店日付' : '投稿日付';
@@ -107,7 +107,7 @@
           <button mat-flat-button type="button" [disabled]="savingVisit" (click)="showPosts()">表示</button>
         </div>
         <app-visit-summary [summary]="visitSummary" />
-        @if (list && list.items.length) {
+        @if (list && list.items().length) {
           @let editedCount = list.edited().length;
           @let deletionCount = list.deletions().length;
           <div class="post-save">
@@ -130,7 +130,7 @@
         }
         @if (list?.failed) {
           <p role="alert">投稿を取得できませんでした。もう一度「表示」を押してください。</p>
-        } @else if (list && !list.items.length) {
+        } @else if (list && !list.items().length) {
           <p class="post-thread" role="status">
             @if (displayed(); as search) {
               {{ search.date | date:'yyyy/MM/dd' }} に表示できる投稿がありません。
@@ -146,7 +146,7 @@
             }
             @if (list) {
               <div appAutoAnimate>
-                @for (post of list.items; track post.id) {
+                @for (post of list.items(); track post.id) {
                   @let editor = post.editor;
                   @let saving = editor.saving();
                   @let postEdited = editor.edited();
@@ -195,7 +195,7 @@
                             <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
                             <mat-datepicker #visitPicker />
                           </mat-form-field>
-                          <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
+                          <app-visit-counts [editor]="editor" [attr.inert]="deleted ? '' : null" />
                           @if (deletion === 'failed') {
                             <span role="alert">削除できませんでした。もう一度お試しください。</span>
                           } @else if (editor.state() === 'failed') {

@@ -17,7 +17,7 @@ import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
-import { confirmPostDeletions, deleteBbsPost } from '../store-list/bbs-post-deletion';
+import { confirmBulkSave, deleteBbsPost } from '../store-list/bbs-post-deletion';
 import { saveBbsVisit } from '../store-list/bbs-visit-api';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { VisitCountsComponent } from '../store-list/visit-counts';
@@ -134,14 +134,9 @@ export class AnalysisErrorPostsComponent {
     if (!this.canSave()) return;
     const deletions = this.postsToDelete();
     const registrations = this.postsToRegister();
-    if (!deletions.length) {
-      this.save(deletions, registrations);
-      return;
-    }
-
-    confirmPostDeletions(this.dialog, deletions.length, registrations.length).subscribe(confirmed => {
-      if (confirmed) this.save(deletions, registrations);
-    });
+    confirmBulkSave(this.dialog, deletions.length, registrations.length).subscribe(() =>
+      this.save(deletions, registrations),
+    );
   }
 
   private save(deletions: readonly AnalysisErrorPost[], registrations: readonly Registration[]): void {

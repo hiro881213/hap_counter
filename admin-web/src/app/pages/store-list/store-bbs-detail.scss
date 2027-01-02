@@ -505,26 +505,7 @@ main {
 
 // 解析エラー投稿一覧の削除設定した投稿と同じく、全体をグレーにして取り消し線を引く。
 .post-deleted {
-  .post-bubble,
-  .visit-controls {
-    background: var(--color-line);
-  }
-
-  .post-avatar {
-    filter: grayscale(1);
-    opacity: 0.7;
-  }
-
-  app-visit-counts.disabled {
-    opacity: 0.5;
-  }
-
-  strong,
-  time,
-  h4,
-  .post-content {
-    @include deleted-post.strikethrough;
-  }
+  @include deleted-post.appearance('strong, time, h4, .post-content');
 }
 
 .post-analysis {

@@ -675,28 +675,51 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts: true }]);
   });
 
-  it('一括保存の途中で画面を離れても、残りの保存を続けて結果を知らせる', async () => {
+  it('一括保存の途中で画面を離れても、残りの保存と削除を続けて結果を知らせる', async () => {
     const toasts = spyOnToasts();
-    const { fixture, page, http, url, router, show, posts } = await openPostList();
+    const { fixture, page, http, url, router, show, posts, mark, respond, deletion } = await openPostList();
     const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
     show.click();
     fixture.detectChanges();
     postsRequest().flush(posts.map(post => ({ ...post, visits: [visit] })));
     fixture.detectChanges();
-    for (const plus of page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')) plus.click();
-    fixture.detectChanges();
-    bulkSaveButton(page).click();
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    mark(2);
+    await respond('OK', { registrations: 1 });
 
     await router.navigateByUrl('/stores');
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush([]);
     http.expectOne('/api/admin/locations').flush([]);
-    for (const { id } of posts) {
-      const request = http.expectOne(`${url}/${id}/visits`);
+    for (const request of [http.expectOne(`${url}/post-a/visits`), deletion('post-b')]) {
       expect(request.cancelled).toBe(false);
       request.flush(null, { status: 204, statusText: 'No Content' });
     }
     expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
+  });
+
+  it('来店年月日が未入力の投稿は保存せずに削除だけを行い、表示し直すと削除設定を外す', async () => {
+    const { fixture, page, http, show, posts, mark, respond, deletion } = await openPostList();
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    mark(2);
+    // 保存しない投稿は、確認の登録件数に含めない。
+    await respond('OK');
+    http.expectNone(req => req.method === 'PUT');
+    deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    fixture.detectChanges();
+    expect(page.querySelector('.post-edited')?.textContent).toBe('編集中 1件');
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.1の編集を取り消す"]')!.click();
+    fixture.detectChanges();
+    mark(1);
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush(posts);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.post')).toHaveLength(2);
+    expect(page.querySelector('.post-deleted')).toBeNull();
+    expect(bulkSaveButton(page).disabled).toBe(true);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
