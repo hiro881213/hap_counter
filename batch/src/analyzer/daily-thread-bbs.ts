@@ -4,11 +4,17 @@ import type { EventThread, ReplyBbs } from '../model/bbs-post.ts';
 import { addDays, businessDate, isCalendarDate } from '../shared/business-date.ts';
 import { childPageUrl, lastPageNo, loadBbsHtml } from './html-page.ts';
 import { eligibleAuthor, isNewerNo, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
+import { parseEventDate } from './thread-bbs.ts';
 import { readVisitDate } from './visit-date.ts';
 
 interface DailyThreadBbsOptions {
   /** 一覧のページから、日ごとのスレッドを新しい順に返す。 */
   readThreads: ($: CheerioAPI, now: Date) => EventThread[];
+  /**
+   * 一覧の記事のセレクター。休業日などで日ごとのスレッドが一覧からなくなる掲示板で指定し、
+   * お知らせの記事だけが残っている場合は、失敗ではなくスレッドなしとする。
+   */
+  noticeItems?: string;
   /** 一覧のページ送りのセレクター。 */
   pageLinks: string;
   /** スレッドのページから、スレッドの日付（YYYY-MM-DD）を返す。読めない場合は、日付以外の値を返す。 */
@@ -29,7 +35,7 @@ interface DailyThreadBbsOptions {
   skipsSavedNos: boolean;
 }
 
-/** AGREEABLE・B_DASH など、WordPress のお知らせ一覧に日ごとのスレッドがあり、コメントが来店予告になる掲示板の取得と解析を作る。 */
+/** AGREEABLE・B_DASH・ARABESQUE など、WordPress のお知らせ一覧に日ごとのスレッドがあり、コメントが来店予告になる掲示板の取得と解析を作る。 */
 export function createDailyThreadBbs(options: DailyThreadBbsOptions) {
   return {
     fetch: (url: URL, access: AccessBbs, range: AnalysisRange, now = new Date()) =>
@@ -43,11 +49,38 @@ export function createDailyThreadBbs(options: DailyThreadBbsOptions) {
 export const threadNo = (url: string | undefined) => parseInternalNo(url?.match(/\/(\d+)\/?$/)?.[1]);
 
 /**
+ * 「1月2日（土）のB-DASH！！」のように、タイトルに開催日を書く掲示板（`#list-topics`）のスレッドの読み方を作る。
+ * title は、スレッドのページのタイトルのセレクター。
+ */
+export const titledThreads = (title: string): Pick<DailyThreadBbsOptions, 'readThreads' | 'readThreadDate'> => ({
+  /** 日付のないお知らせは除く。一覧には年がないため、現在に最も近い年とする。 */
+  readThreads: ($, now) =>
+    $('#list-topics > li')
+      .toArray()
+      .flatMap(element => {
+        const thread = $(element);
+        const visitDate = parseEventDate(thread.children('.h4').text(), now);
+        return visitDate ? [{ internalNo: threadNo(thread.find('a').attr('href')), visitDate }] : [];
+      }),
+  /**
+   * 「2027/01/01 金曜日のご来店予告」の見出しは公開日で、休業日の後は開催日と違うことがあるため、
+   * タイトルの日付の年を決めるためだけに使う。
+   */
+  readThreadDate: $ => {
+    const published = $('.single-topics-notice-list h2')
+      .text()
+      .match(/\d{4}\/\d{2}\/\d{2}/)?.[0]
+      .replaceAll('/', '-');
+    return published ? parseEventDate($(title).text(), new Date(published)) : null;
+  },
+});
+
+/**
  * 取得日付のスレッド、省略した場合は今日と前日（5:00区切り）のスレッドを開き、コメントのあるページを返す。
  * 次の日のスレッドは5:00より前に作られるため、取得日付を省略した場合は、次の日のスレッドがあればそれも開く。
  */
 async function fetchThreads(
-  { readThreads, pageLinks }: DailyThreadBbsOptions,
+  { readThreads, noticeItems, pageLinks }: DailyThreadBbsOptions,
   url: URL,
   access: AccessBbs,
   { targetDate }: AnalysisRange,
@@ -59,7 +92,10 @@ async function fetchThreads(
   const top = loadBbsHtml(await access(url.href));
   const lastPage = lastPageNo(top, pageLinks);
   const threads = readThreads(top, now);
-  if (!threads.length) throw new Error('掲示板のスレッドが取得できません。');
+  if (!threads.length) {
+    if (noticeItems && top(noticeItems).length) return [];
+    throw new Error('掲示板のスレッドが取得できません。');
+  }
   // 一覧は新しい順に並ぶため、対象の最も古い日付のスレッドに届くまで古いページをめくる。
   for (let page = 2; page <= lastPage && threads.at(-1)!.visitDate > oldestDate; page++) {
     const older = readThreads(loadBbsHtml(await access(childPageUrl(url, `page/${page}/`))), now);
@@ -146,10 +182,12 @@ function isForLaterDate(content: string, postedAt: Date | null, eventDate: strin
   return !!visit && visit.visitDate > eventDate && visit.visitDate > businessDate(postedAt);
 }
 
-/** 「2026年12月30日 23:57:46」の形式の日本時間を読む。 */
+/** 「2026年12月30日 23:57:46」か「2027年1月2日 11:04 PM」の形式の日本時間を読む。秒がない場合は0秒とする。 */
 function parsePostedAt(text: string): Date | null {
-  const match = text.match(/^\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s+(\d{1,2}):(\d{2}):(\d{2})\s*$/);
+  const match = text.match(/^\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([AP])M)?\s*$/);
   if (!match) return null;
-  const [, year, month, day, hour, minute, second] = match;
-  return japanTime(year, month, day, hour, minute, second);
+  const [, year, month, day, hour, minute, second, half] = match;
+  // 12時間表記では、0時台と12時台をそれぞれ「12:05 AM」「12:05 PM」と書く。
+  const hour24 = half ? String((+hour % 12) + (half === 'P' ? 12 : 0)) : hour;
+  return japanTime(year, month, day, hour24, minute, second);
 }
