@@ -48,14 +48,17 @@ export function createDailyThreadBbs(options: DailyThreadBbsOptions) {
 /** スレッドのURL（`/topics/<番号>/`）から番号を返す。 */
 export const threadNo = (url: string | undefined) => parseInternalNo(url?.match(/\/(\d+)\/?$/)?.[1]);
 
+/** タイトルに開催日を書く掲示板の、一覧の記事のセレクター。 */
+export const titledNoticeItems = '#list-topics > li';
+
 /**
- * 「1月2日（土）のB-DASH！！」のように、タイトルに開催日を書く掲示板（`#list-topics`）のスレッドの読み方を作る。
+ * 「1月2日（土）のB-DASH！！」のように、タイトルに開催日を書く掲示板のスレッドの読み方を作る。
  * title は、スレッドのページのタイトルのセレクター。
  */
 export const titledThreads = (title: string): Pick<DailyThreadBbsOptions, 'readThreads' | 'readThreadDate'> => ({
   /** 日付のないお知らせは除く。一覧には年がないため、現在に最も近い年とする。 */
   readThreads: ($, now) =>
-    $('#list-topics > li')
+    $(titledNoticeItems)
       .toArray()
       .flatMap(element => {
         const thread = $(element);

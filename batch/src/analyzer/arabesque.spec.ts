@@ -1,30 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fetchArabesque, parseArabesque } from './arabesque.ts';
-import { commentHtml, requestedPaths as requestPaths, type FakeComment } from './daily-thread-bbs-testing.ts';
+import {
+  requestedPaths as requestPaths,
+  titledListPage,
+  titledThreadPage,
+  type FakeComment,
+} from './daily-thread-bbs-testing.ts';
 
 const bbsUrl = new URL('https://arabesque.jpn.com/topics/');
 
-/** 実際の掲示板と同じ形の、スレッドの一覧とコメントのあるページを作る。 */
-const listPage = (threads: Array<[no: number, title: string]>) =>
-  `<html><body><ul id="list-topics">${threads
-    .map(
-      ([no, title]) => `<li class="clearfix u-mb-xl">
-        <div class="pull-left"><a href="${bbsUrl.href}${no}/"><img alt=""></a></div>
-        <div class="h4">${title}</div><div class="small">来店予告	(52)</h2></div>
-        <div class="hidden-xs"><p>昼の部/夜の部のおしらせです！</p></div>
-        <div class="u-mt-lg"><a href="${bbsUrl.href}${no}/" class="btn btn-sm">詳細を見る</a></div></li>`,
-    )
-    .join('')}</ul><div class="archive-pager"></div></body></html>`;
-
-const threadPage = (comments: FakeComment[], title = '【1月2日(土)のお知らせ！】') =>
-  `<html><head><link rel="canonical" href="${bbsUrl.href}5412/" /></head><body>
-    <h1 class="h2 u-mb-xl f-min">${title}</h1>
-    <div class="single-topics-notice-list"><h2 class="h4">2027/01/02 土曜日のご来店予告</h2>
-    <ul class="list-comment">${comments.map(commentHtml).join('')}</ul></div></body></html>`;
+const threadPage = (comments: FakeComment[], title = '【1月2日(土)のお知らせ！】') => {
+  const heading = `<h1 class="h2 u-mb-xl f-min">${title}</h1>`;
+  return titledThreadPage(bbsUrl.href, { no: 5412, heading, published: '2027/01/02 土曜日' }, comments);
+};
 
 const requestedPaths = (threads: Array<[no: number, title: string]>, options: { targetDate?: string; now: string }) =>
-  requestPaths(fetchArabesque, bbsUrl, [listPage(threads)], options);
+  requestPaths(fetchArabesque, bbsUrl, [titledListPage(bbsUrl.href, threads)], options);
 
 const today: [number, string] = [5412, '【1月2日(土)のお知らせ！】'];
 const notice: [number, string] = [5409, '【年始のお知らせ】'];

@@ -1,9 +1,9 @@
-import { createDailyThreadBbs, titledThreads } from './daily-thread-bbs.ts';
+import { createDailyThreadBbs, titledNoticeItems, titledThreads } from './daily-thread-bbs.ts';
 
 /** 「【1月2日(土)のお知らせ！】」のような当日のスレッドが5:00に公開され、前日のスレッドは見られなくなる。 */
 export const { fetch: fetchArabesque, parse: parseArabesque } = createDailyThreadBbs({
   ...titledThreads('h1'),
-  noticeItems: '#list-topics > li',
+  noticeItems: titledNoticeItems,
   pageLinks: '.page-numbers',
   commentList: '.list-comment',
   staffName: 'ARABESQUE',

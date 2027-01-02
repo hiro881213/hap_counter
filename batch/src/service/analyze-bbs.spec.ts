@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
+import { titledListPage, titledThreadPage } from '../analyzer/daily-thread-bbs-testing.ts';
 import { popupHtml } from '../analyzer/harnes-tokyo-testing.ts';
 import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
 import type { RequestBody } from '../model/bbs-analytics.ts';
@@ -429,34 +430,55 @@ test('AGREEABLE は日ごとのスレッドをイベントとして、店舗を�
   );
 });
 
-test('B_DASH は日ごとのスレッドをイベントとして、登録済みの投稿Noより古い来店予告も保存する', async t => {
-  const hpBbsUrl = 'https://b-dash.bar/topics/';
-  const top = `<ul id="list-topics"><li><div class="h4">12月1日（火）のB-DASH！！</div>
-    <div class="list-topics-btn"><a href="${hpBbsUrl}45/"></a></div></li></ul>`;
-  const comment = (no: number, name: string) => `<li class="comment" id="comment-${no}"><div class="comment-body">
-    <div class="comment-author"><cite class="fn">${name}</cite></div>
-    <div class="comment-meta">2026年12月01日 12:00:00</div><div class="well">行きます</div></div></li>`;
-  const thread = `<link rel="canonical" href="${hpBbsUrl}45/"><div class="single-topics-head"><h1>12月1日（火）のB-DASH！！</h1></div>
-    <div class="single-topics-notice-list"><h2>2026/12/01 火曜日のご来店予告</h2>
-    <ul class="list-comment">${comment(9, 'たか')}${comment(8, 'B-DASH')}${comment(6, 'たま')}</ul></div>`;
-  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
-  const result = await analyzeBbs(id, {
-    findStore: async () => ({ ...store, identifier: 'B_DASH', hpBbsUrl, latestPostNo: '7' }),
-    accessBbs: async url => (url === hpBbsUrl ? top : thread),
-    savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
-    saveReplies,
-    saveResult: async () => {},
-    untilSavedPost: true,
+for (const { identifier, heading, expectedNos } of [
+  {
+    identifier: 'B_DASH',
+    heading: '<div class="single-topics-head"><h1>12月1日（火）のB-DASH！！</h1></div>',
+    // 登録済みの投稿Noより古い来店予告も保存する。
+    expectedNos: ['9', '6'],
+  },
+  { identifier: 'ARABESQUE', heading: '<h1>【12月1日(火)のお知らせ！】</h1>', expectedNos: ['9'] },
+]) {
+  test(`${identifier} は日ごとのスレッドをイベントとして、店舗を除いた来店予告を保存する`, async t => {
+    // タイトルの日付の年は、現在に最も近い年になる。
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T12:00:00+09:00') });
+    const top = titledListPage(`${hpBbsUrl}/`, [[45, '12月1日（火）']]);
+    const thread = titledThreadPage(`${hpBbsUrl}/`, { no: 45, heading, published: '2026/12/01 火曜日' }, [
+      { no: 9, date: '2026年12月1日 11:00:00' },
+      { no: 8, staff: true },
+      { no: 6, date: '2026年12月1日 10:00:00' },
+    ]);
+    const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
+    const result = await analyzeBbs(id, {
+      findStore: async () => ({ ...store, identifier, latestPostNo: '7' }),
+      accessBbs: async url => (url === hpBbsUrl ? top : thread),
+      savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
+      saveReplies,
+      saveResult: async () => {},
+      untilSavedPost: true,
+    });
+    assert.equal(result, thread);
+    const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
+    assert.deepEqual(events, [{ internalNo: '45', visitDate: '2026-12-01' }]);
+    assert.deepEqual(
+      posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
+      expectedNos.map(no => [no, '45']),
+    );
   });
-  assert.equal(result, thread);
-  const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
-  assert.deepEqual(events, [{ internalNo: '45', visitDate: '2026-12-01' }]);
+}
+
+test('ARABESQUE は日付のないお知らせだけの日は、投稿を保存せず空の内容で成功とする', async t => {
+  const saveResult = t.mock.fn(async () => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({ ...store, identifier: 'ARABESQUE' }),
+    accessBbs: async () => titledListPage(`${hpBbsUrl}/`, [[44, '【年始のお知らせ】']]),
+    saveReplies: async () => assert.fail('投稿がない日は保存しない'),
+    saveResult,
+  });
+  assert.equal(result, '');
   assert.deepEqual(
-    posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
-    [
-      ['9', '45'],
-      ['6', '45'],
-    ],
+    saveResult.mock.calls.map(call => call.arguments),
+    [[id, 'SUCCESS', 'ARABESQUE']],
   );
 });
 

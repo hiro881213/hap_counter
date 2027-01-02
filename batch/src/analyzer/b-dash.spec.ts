@@ -1,31 +1,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fetchBDash, parseBDash } from './b-dash.ts';
-import { commentHtml, requestedPaths as requestPaths, type FakeComment } from './daily-thread-bbs-testing.ts';
+import {
+  requestedPaths as requestPaths,
+  titledListPage,
+  titledThreadPage,
+  type FakeComment,
+} from './daily-thread-bbs-testing.ts';
 import { readVisitDate } from './visit-date.ts';
 
 const bbsUrl = new URL('https://b-dash.bar/topics/');
 
-/** 実際の掲示板と同じ形の、スレッドの一覧とコメントのあるページを作る。 */
-const listPage = (threads: Array<[no: number, title: string]>, lastPage = 1) =>
-  `<html><body><ul id="list-topics">${threads
-    .map(
-      ([no, title]) => `<li class="clearfix u-mb-xl">
-        <div class="pull-left"><a href="https://b-dash.bar/topics/${no}/"></a></div>
-        <div class="h4">${title}</div><div class="small">来店予告	(70)</h2></div>
-        <div class="hidden-xs"><p>本日12/1のイベントのお知らせです！！</p></div>
-        <div class="u-mt-lg list-topics-btn"><a href="https://b-dash.bar/topics/${no}/" class="btn btn-sm">詳細を見る</a></div></li>`,
-    )
-    .join('')}</ul><span class="page-numbers current">1</span>
-    <a class="page-numbers" href="#">${lastPage}</a><a class="next page-numbers" href="#">次へ &raquo;</a></body></html>`;
+const listPage = (threads: Array<[no: number, title: string]>, lastPage?: number) =>
+  titledListPage(bbsUrl.href, threads, lastPage);
 
 const threadPage = (
   comments: FakeComment[],
   { title = '12月30日（水）のB-DASH！！', published = '2026/12/30 水曜日' } = {},
-) => `<html><head><link rel="canonical" href="https://b-dash.bar/topics/45/" /></head><body>
-    <h1><img alt="B-dash"></h1><div class="single-topics-head"><h1 class="h2">${title}</h1></div>
-    <div class="single-topics-notice-list"><h2 class="h4">${published}のご来店予告</h2>
-    <ul class="list-comment">${comments.map(commentHtml).join('')}</ul></div></body></html>`;
+) => {
+  const heading = `<h1><img alt="B-dash"></h1><div class="single-topics-head"><h1 class="h2">${title}</h1></div>`;
+  return titledThreadPage(bbsUrl.href, { no: 45, heading, published }, comments);
+};
 
 const requestedPaths = (lists: string[], options: { targetDate?: string; now: string }) =>
   requestPaths(fetchBDash, bbsUrl, lists, options);
