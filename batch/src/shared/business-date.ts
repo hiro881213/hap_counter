@@ -22,3 +22,11 @@ export function isCalendarDate(value: unknown): value is string {
   const time = Date.parse(value);
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(value);
 }
+
+/** 年・月・日を順に取り出した正規表現の結果から、日付（YYYY-MM-DD）を返す。一致しない場合や、存在しない日付は null にする。 */
+export function matchedDate(match: RegExpMatchArray | null): string | null {
+  if (!match) return null;
+  const [, year, month, day] = match;
+  const date = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  return isCalendarDate(date) ? date : null;
+}

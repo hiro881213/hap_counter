@@ -4,6 +4,7 @@ import { Agent as HttpAgent, request as httpRequest } from 'node:http';
 import type { IncomingMessage, RequestOptions } from 'node:http';
 import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
 import { BlockList, isIP } from 'node:net';
+import type { RequestBody } from '../model/bbs-analytics.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 
 const blocked = new BlockList();
@@ -91,7 +92,7 @@ async function readHtml(response: IncomingMessage): Promise<string> {
   }
 }
 
-async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean, json?: string) {
+async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean, body?: RequestBody) {
   if (!isHttpUrl(url) || url.port) {
     throw new Error('公開 HTTP(S) URL を指定してください。');
   }
@@ -108,10 +109,12 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean, 
   return new Promise<{ status: number; location?: string; html?: string }>((resolve, reject) => {
     const options: RequestOptions & { autoSelectFamily: boolean } = {
       agent: agents[protocol],
-      method: json === undefined ? 'GET' : 'POST',
+      method: body === undefined ? 'GET' : 'POST',
       headers: {
         'User-Agent': 'hap-counter-bbs-check/1.0',
-        ...(json !== undefined && { 'Content-Type': 'application/json' }),
+        ...(body !== undefined && {
+          'Content-Type': typeof body === 'string' ? 'application/json' : 'application/x-www-form-urlencoded',
+        }),
       },
       signal,
       autoSelectFamily: true,
@@ -136,17 +139,17 @@ async function requestPage(url: URL, signal: AbortSignal, includeHtml: boolean, 
       }
     });
     outgoing.once('error', reject);
-    outgoing.end(json);
+    outgoing.end(body?.toString());
   });
 }
 
 export async function fetchPublicUrl(
   initialUrl: URL,
-  { signal, includeHtml = false, json }: { signal: AbortSignal; includeHtml?: boolean; json?: string },
+  { signal, includeHtml = false, body }: { signal: AbortSignal; includeHtml?: boolean; body?: RequestBody },
 ): Promise<{ status: number; html?: string }> {
   let url = initialUrl;
   for (let redirects = 0; redirects <= 5; redirects++) {
-    const { status, location, html } = await requestPage(url, signal, includeHtml, json);
+    const { status, location, html } = await requestPage(url, signal, includeHtml, body);
     if (!location) {
       return html === undefined ? { status } : { status, html };
     }

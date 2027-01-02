@@ -114,11 +114,17 @@ test('続けて取得するページは同じ接続を使い、JSONの指定時�
     original({ ...options, host: '127.0.0.1', port, path: url.pathname }, onResponse)) as typeof http.request);
   syncBuiltinESMExports();
   try {
-    for (const path of ['/1', '/2', '/3']) {
+    const bodies = {
+      '/1': undefined,
+      '/2': undefined,
+      '/3': '{"limit":1}',
+      '/4': new URLSearchParams({ 'data[id]': '1' }),
+    };
+    for (const [path, body] of Object.entries(bodies)) {
       const result = await fetchPublicUrl(new URL(path, 'http://8.8.8.8'), {
         signal: AbortSignal.timeout(5000),
         includeHtml: true,
-        json: path === '/3' ? '{"limit":1}' : undefined,
+        body,
       });
       assert.deepEqual(result, { status: 200, html: path });
     }
@@ -126,6 +132,7 @@ test('続けて取得するページは同じ接続を使い、JSONの指定時�
       ['GET', undefined, ''],
       ['GET', undefined, ''],
       ['POST', 'application/json', '{"limit":1}'],
+      ['POST', 'application/x-www-form-urlencoded', 'data%5Bid%5D=1'],
     ]);
     assert.equal(closed.length, 1);
     await closed[0];

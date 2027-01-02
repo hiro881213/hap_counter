@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
+import { popupHtml } from '../analyzer/harnes-tokyo-testing.ts';
 import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
+import type { RequestBody } from '../model/bbs-analytics.ts';
 import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
 import { analyzeBbs } from './analyze-bbs.ts';
 
@@ -122,7 +124,7 @@ test('RED_DRAGON_HONTEN_2 は登録済みの投稿Noより新しい投稿を取�
     [JSON.stringify([{ document: { fields } }]), 'SUCCESS', [['1797505850363']]],
     ['<!DOCTYPE html>', 'ERROR', []],
   ] as const) {
-    const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+    const accessBbs = t.mock.fn(async (_url: string, _body?: RequestBody) => json);
     const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
     const saveResult = t.mock.fn(async () => {});
     const run = analyzeBbs(id, {
@@ -134,7 +136,7 @@ test('RED_DRAGON_HONTEN_2 は登録済みの投稿Noより新しい投稿を取�
     });
     if (status === 'SUCCESS') assert.equal(await run, json);
     else await assert.rejects(run);
-    assert.match(accessBbs.mock.calls[0].arguments[1] ?? '', /GREATER_THAN.*2026-12-17T11:10:50\.000Z/);
+    assert.match(String(accessBbs.mock.calls[0].arguments[1]), /GREATER_THAN.*2026-12-17T11:10:50\.000Z/);
     assert.deepEqual(
       savePosts.mock.calls.map(c => c.arguments[1].map(({ internalNo }) => internalNo)),
       saved,
@@ -153,7 +155,7 @@ test('ESZ は API の最新投稿から取得日付の投稿だけを保存す�
     success: true,
     data: [visit('翌日', '2026-12-18T20:00:00.000Z'), visit('当日', '2026-12-18T10:00:00.000Z')],
   });
-  const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+  const accessBbs = t.mock.fn(async (_url: string, _body?: RequestBody) => json);
   const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
   const saveResult = t.mock.fn(async () => {});
   const findStore = async () => ({ ...store, identifier, hpBbsUrl: 'https://esz-osaka-bbs.web.app/' });
@@ -458,6 +460,44 @@ test('B_DASH は日ごとのスレッドをイベントとして、登録済み�
   );
 });
 
+test('HARNES_TOKYO は日ごとのイベントと来店予告をまとめて保存し、登録済みの投稿Noより古い投稿も含める', async t => {
+  const pages = new Map([
+    ['45', popupHtml([{ no: 9 }, { no: 6 }], { no: 45, date: '2026年12月1日(火)' })],
+    ['46', popupHtml([{ no: 8 }], { no: 46, date: '2026年12月1日(火)' })],
+  ]);
+  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
+  const result = await analyzeBbs(id, {
+    findStore: async () => ({
+      ...store,
+      identifier: 'HARNES_TOKYO',
+      hpBbsUrl: 'https://harnes.tokyo/event-calendar/',
+      latestPostNo: '7',
+    }),
+    accessBbs: async (_url, body) =>
+      body instanceof URLSearchParams
+        ? JSON.stringify({ type: 'success', content: { content: pages.get(body.get('data[postId]')!) } })
+        : JSON.stringify([...pages.keys()].map(no => ({ id: Number(no), title: { rendered: '2026/12/1　通常' } }))),
+    savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
+    saveReplies,
+    saveResult: async () => {},
+    targetDate: '2026-12-01',
+  });
+  assert.equal(result, [...pages.values()].join('\n'));
+  const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
+  assert.deepEqual(
+    events.map(event => event.internalNo),
+    ['45', '46'],
+  );
+  assert.deepEqual(
+    posts.map(({ internalNo, eventNo }) => [internalNo, eventNo]),
+    [
+      ['9', '45'],
+      ['6', '45'],
+      ['8', '46'],
+    ],
+  );
+});
+
 test('FILT は来店日ごとのスレッドと返信を全ページ分まとめて保存し、途中のページで失敗したら保存しない', async t => {
   const hpBbsUrl = 'https://filtshibuya.com/bbs/';
   const page = (eventNo: number, visitDate: string, ...replyNos: number[]) => `<div class="bbs-list">
@@ -524,7 +564,7 @@ test('KURONEKO は Firestore の投稿から、しろねこ（昼）への投稿
     document('しろ', 'shironeko', '2026-12-19T02:06:24.719Z'),
     document('スタッフ', 'kuroneko', '2026-12-19T14:22:29.154Z'),
   ]);
-  const accessBbs = t.mock.fn(async (_url: string, _json?: string) => json);
+  const accessBbs = t.mock.fn(async (_url: string, _body?: RequestBody) => json);
   const savePosts = t.mock.fn(async (_id: string, _posts: readonly BbsPost[]) => {});
   const saveResult = t.mock.fn(async () => {});
   const findStore = async () => ({

@@ -1,4 +1,5 @@
 import { fetchPublicUrl } from '../client/public-http.ts';
+import type { RequestBody } from '../model/bbs-analytics.ts';
 import { isHttpUrl } from '../shared/http-url.ts';
 
 const timeoutMs = 10_000;
@@ -43,9 +44,9 @@ export async function checkBbsUrl(
   return status;
 }
 
-export async function fetchBbsHtml(input: string, json?: string): Promise<string> {
+export async function fetchBbsHtml(input: string, body?: RequestBody): Promise<string> {
   const { status, html } = await requestBbs(input, (url, options) =>
-    fetchPublicUrl(url, { ...options, includeHtml: true, json }),
+    fetchPublicUrl(url, { ...options, includeHtml: true, body }),
   );
   assertSuccessfulStatus(status, html);
   return html ?? '';

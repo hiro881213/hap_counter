@@ -4,6 +4,9 @@ import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate } from '../shared/business-date.ts';
 import { parseShape } from '../shared/parse-shape.ts';
 
+/** 投稿者名が未入力の投稿に使う名前。 */
+export const anonymousName = '名無し';
+
 const authorSchema = v.pipe(
   v.string(),
   v.check(name => !!name.trim()),

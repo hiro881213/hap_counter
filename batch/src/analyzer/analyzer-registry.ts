@@ -11,6 +11,7 @@ import { fetchEve, parseEve } from './eve.ts';
 import { fetchFace, parseFace } from './face.ts';
 import { fetchFilt, parseFilt } from './filt.ts';
 import { fetchGently, parseGently } from './gently.ts';
+import { fetchHarnesTokyo, parseHarnesTokyo } from './harnes-tokyo.ts';
 import { fetchHideOutTen, fetchHideOutTenUntil, parseHideOutTen } from './hide-out-ten.ts';
 import { fetchHoneyTrap, parseHoneyTrap } from './honey-trap.ts';
 import { fetchKuroneko, parseKuroneko } from './kuroneko.ts';
@@ -204,6 +205,14 @@ const analyzers = new Map<string, BbsAnalyzer>([
     {
       fetch: (url, access, range) => fetchBDash(url, access, range),
       parseReplyBbs: parseBDash,
+      join: joinHtml,
+    },
+  ],
+  [
+    'HARNES_TOKYO',
+    {
+      fetch: (url, access, range) => fetchHarnesTokyo(url, access, range),
+      parseReplyBbs: parseHarnesTokyo,
       join: joinHtml,
     },
   ],

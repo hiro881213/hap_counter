@@ -1,6 +1,6 @@
 import type { CheerioAPI } from 'cheerio/slim';
 import type { EventThread } from '../model/bbs-post.ts';
-import { isCalendarDate } from '../shared/business-date.ts';
+import { isCalendarDate, matchedDate } from '../shared/business-date.ts';
 import { createDailyThreadBbs, threadNo } from './daily-thread-bbs.ts';
 
 /** 「12月30日（水）のアグリーアブル！！」のような日ごとのスレッドを、一覧の日付と一緒に返す。 */
@@ -17,12 +17,12 @@ function readThreads($: CheerioAPI): EventThread[] {
 }
 
 /** 「2026年12月30日(水)のご来店予告」の見出しの日付を返す。 */
-function readThreadDate($: CheerioAPI): string {
-  const [, year, month, day] =
+function readThreadDate($: CheerioAPI): string | null {
+  return matchedDate(
     $('.comment .pagesubttl')
       .text()
-      .match(/(\d{4})年(\d{1,2})月(\d{1,2})日/) ?? [];
-  return `${year}-${month?.padStart(2, '0')}-${day?.padStart(2, '0')}`;
+      .match(/(\d{4})年(\d{1,2})月(\d{1,2})日/),
+  );
 }
 
 export const { fetch: fetchAgreeable, parse: parseAgreeable } = createDailyThreadBbs({
