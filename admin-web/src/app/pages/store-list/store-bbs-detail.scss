@@ -1,6 +1,7 @@
 @use '@angular/material' as mat;
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/row-actions';
+@use './deleted-post';
 
 @include admin-page.detail-layout;
 
@@ -82,17 +83,27 @@ main {
   }
 }
 
+.post-pending {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.post-edited,
+.post-deletions {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .post-edited {
   color: var(--color-accent-strong);
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
 
-  &.empty {
-    color: var(--color-text-muted);
-    font-weight: 400;
-  }
+.post-deletions {
+  color: var(--color-danger);
 }
 
 .post-count {
@@ -490,6 +501,11 @@ main {
     font-variant-numeric: tabular-nums;
     white-space: normal;
   }
+}
+
+// 解析エラー投稿一覧の削除設定した投稿と同じく、全体をグレーにして取り消し線を引く。
+.post-deleted {
+  @include deleted-post.appearance('strong, time, h4, .post-content');
 }
 
 .post-analysis {

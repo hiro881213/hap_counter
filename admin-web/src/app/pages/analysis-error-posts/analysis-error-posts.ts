@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient, type HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -8,21 +8,21 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, tap } from 'rxjs';
+import { forkJoin, map, tap } from 'rxjs';
 import { AdminListComponent } from '../../shared/admin-list/admin-list';
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { createAdminListState, type AdminListViewState } from '../../shared/admin-list/admin-list-state';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
-import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { currentPostDate } from '../../shared/post-date';
 import { RegionToggleComponent } from '../../shared/region-toggle/region-toggle';
+import { confirmBulkSave, deleteBbsPost } from '../store-list/bbs-post-deletion';
 import { saveBbsVisit } from '../store-list/bbs-visit-api';
 import { PostAvatarComponent } from '../store-list/post-avatar';
 import { VisitCountsComponent } from '../store-list/visit-counts';
 import { toDate, VisitEditor } from '../store-list/visit-editor';
-import { bbsPostUrl, type BbsVisit } from '../store-list/store-record';
+import { type BbsVisit } from '../store-list/store-record';
 import { loadStoreLocations, type StoreLocations } from '../store-list/store-locations';
 import { isInRegion, loadStoreRegion } from '../store-list/store-region';
 import { type AnalysisErrorPost, loadAnalysisErrorPosts } from './analysis-error-post';
@@ -134,33 +134,16 @@ export class AnalysisErrorPostsComponent {
     if (!this.canSave()) return;
     const deletions = this.postsToDelete();
     const registrations = this.postsToRegister();
-    if (!deletions.length) {
-      this.save(deletions, registrations);
-      return;
-    }
-
-    confirmDelete(this.dialog, {
-      title: '投稿を一括削除',
-      name: `削除設定した${deletions.length}件の投稿`,
-      description: [
-        '投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
-        registrations.length ? `編集中の${registrations.length}件の投稿は、来店情報を登録します。` : '',
-      ].join(''),
-    }).subscribe(confirmed => {
-      if (confirmed) this.save(deletions, registrations);
-    });
+    confirmBulkSave(this.dialog, deletions.length, registrations.length).subscribe(() =>
+      this.save(deletions, registrations),
+    );
   }
 
   private save(deletions: readonly AnalysisErrorPost[], registrations: readonly Registration[]): void {
-    // 1件失敗しても残りは処理する。やり直したときに削除済みの投稿で失敗しないよう、削除の404は削除できたものとして扱う。
+    // 1件失敗しても残りは処理する。
     const request = forkJoin([
       ...registrations.map(({ post, visit }) => saveBbsVisit(this.http, post.storeId, post.id, visit)),
-      ...deletions.map(post =>
-        this.http.delete<void>(bbsPostUrl(post.storeId, post.id)).pipe(
-          map(() => true),
-          catchError((error: HttpErrorResponse) => of(error.status === 404)),
-        ),
-      ),
+      ...deletions.map(post => deleteBbsPost(this.http, post.storeId, post.id)),
     ]).pipe(
       tap(done => {
         if (!done.every(Boolean)) throw new Error('Some posts could not be saved');

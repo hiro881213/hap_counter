@@ -362,7 +362,7 @@ describe('AdminAppComponent', () => {
   });
 
   it('先頭の投稿を削除しても残った投稿の来店日と人数を保持し、再表示で初期化する', async () => {
-    const { fixture, page, respond, deletion, show, posts } = await openPostList();
+    const { fixture, page, http, url, mark, respond, deletion, show, posts } = await openPostList();
     expect(page.querySelectorAll('.post-author-actions > .post-avatar + [appListDelete]')).toHaveLength(2);
     expect(page.querySelectorAll('.post-bubble + .visit-controls > .visit-date + app-visit-counts')).toHaveLength(2);
     expect(page.querySelector('.visit-controls > button')).toBeNull();
@@ -379,8 +379,11 @@ describe('AdminAppComponent', () => {
     expect(dates[0].value).toBe('');
     const selected = dates[1].value;
     page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')[1].click();
-    await respond('OK', 1);
+    // 一括保存でほかの投稿の来店情報の保存に失敗しても、入力した内容を残す。
+    mark(1);
+    await respond('OK', { registrations: 1 });
     deletion('post-a').flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne(`${url}/post-b/visits`).flush(null, { status: 500, statusText: 'Server Error' });
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
     const date = () => page.querySelector<HTMLInputElement>('.visit-date input')!.value;
@@ -582,7 +585,7 @@ describe('AdminAppComponent', () => {
       fixture.detectChanges();
     };
     const save = bulkSaveButton(page);
-    const edited = () => page.querySelector('.post-edited')?.textContent;
+    const edited = () => page.querySelector('.post-edited')?.textContent.trim();
     const put = (id: string) => http.expectOne({ method: 'PUT', url: `${url}/${id}/visits` });
     const noContent = { status: 204, statusText: 'No Content' };
     const saved = { ...visit, femaleCount: 1 };
@@ -628,7 +631,7 @@ describe('AdminAppComponent', () => {
   });
 
   it('一括保存は投稿があるときだけ投稿一覧のすぐ上に表示し、投稿の削除中とBBS解析中は押せない', async () => {
-    const { fixture, page, http, button, show, respond, deletion } = await openPostList();
+    const { fixture, page, http, url, button, show, mark, respond, deletion } = await openPostList();
     const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
     const posts = ['1', '2'].map(internalNo => ({
       id: 'post-' + internalNo,
@@ -649,12 +652,15 @@ describe('AdminAppComponent', () => {
 
     display(posts);
     expect(page.querySelector('.post-save + .post-thread')).not.toBeNull();
-    expect(page.querySelector('.post-edited')?.textContent).toBe('編集中の投稿はありません');
+    expect(page.querySelector('.post-pending')?.textContent.trim()).toBe('編集中・削除設定の投稿はありません');
     page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
     fixture.detectChanges();
     expect(bulkSaveButton(page).disabled).toBe(false);
 
-    await respond('OK');
+    mark(2);
+    await respond('OK', { registrations: 1 });
+    http.expectOne(`${url}/post-1/visits`).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
     expect(bulkSaveButton(page).disabled).toBe(true);
     deletion('post-2').flush(null, { status: 500, statusText: 'Error' });
     fixture.detectChanges();
@@ -669,28 +675,51 @@ describe('AdminAppComponent', () => {
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts: true }]);
   });
 
-  it('一括保存の途中で画面を離れても、残りの保存を続けて結果を知らせる', async () => {
+  it('一括保存の途中で画面を離れても、残りの保存と削除を続けて結果を知らせる', async () => {
     const toasts = spyOnToasts();
-    const { fixture, page, http, url, router, show, posts } = await openPostList();
+    const { fixture, page, http, url, router, show, posts, mark, respond, deletion } = await openPostList();
     const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
     show.click();
     fixture.detectChanges();
     postsRequest().flush(posts.map(post => ({ ...post, visits: [visit] })));
     fixture.detectChanges();
-    for (const plus of page.querySelectorAll<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')) plus.click();
-    fixture.detectChanges();
-    bulkSaveButton(page).click();
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    mark(2);
+    await respond('OK', { registrations: 1 });
 
     await router.navigateByUrl('/stores');
     fixture.detectChanges();
     http.expectOne(happingBarsUrl).flush([]);
     http.expectOne('/api/admin/locations').flush([]);
-    for (const { id } of posts) {
-      const request = http.expectOne(`${url}/${id}/visits`);
+    for (const request of [http.expectOne(`${url}/post-a/visits`), deletion('post-b')]) {
       expect(request.cancelled).toBe(false);
       request.flush(null, { status: 204, statusText: 'No Content' });
     }
     expect(toasts()).toEqual([['保存に成功しました', 'success-toast']]);
+  });
+
+  it('来店年月日が未入力の投稿は保存せずに削除だけを行い、表示し直すと削除設定を外す', async () => {
+    const { fixture, page, http, show, posts, mark, respond, deletion } = await openPostList();
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    mark(2);
+    // 保存しない投稿は、確認の登録件数に含めない。
+    await respond('OK');
+    http.expectNone(req => req.method === 'PUT');
+    deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
+    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
+    fixture.detectChanges();
+    expect(page.querySelector('.post-edited')?.textContent).toBe('編集中 1件');
+
+    page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.1の編集を取り消す"]')!.click();
+    fixture.detectChanges();
+    mark(1);
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush(posts);
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.post')).toHaveLength(2);
+    expect(page.querySelector('.post-deleted')).toBeNull();
+    expect(bulkSaveButton(page).disabled).toBe(true);
   });
 
   it('投稿者タイプごとにアイコンとラベルを表示する', async () => {
@@ -779,15 +808,22 @@ describe('AdminAppComponent', () => {
     postsRequest().flush(posts);
     fixture.detectChanges();
 
-    async function respond(label: string, number = 2) {
+    const mark = (number: number) => {
       page.querySelector<HTMLButtonElement>(`button[aria-label="投稿No.${number}を削除"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    /** 一括保存を押し、削除の確認に答える。 */
+    async function respond(label: string, { deletions = 1, registrations = 0 } = {}) {
+      bulkSaveButton(page).click();
       await fixture.whenStable();
       const dialog = document.querySelector('app-delete-confirmation-dialog')!;
-      expect(dialog.textContent).toContain(`No.${number} 常連`);
-      // タイトルのない投稿では、区切りを表示しない。
-      expect(dialog.textContent.includes('／')).toBe(number === 2);
+      expect(dialog.textContent).toContain(`削除設定した${deletions}件の投稿`);
       expect(dialog.textContent).toContain('来店情報も削除');
-      http.expectNone(req => req.method === 'DELETE');
+      expect(dialog.textContent.includes(`編集中の${registrations}件の投稿は、来店情報を登録します。`)).toBe(
+        registrations > 0,
+      );
+      http.expectNone(req => req.method === 'DELETE' || req.method === 'PUT');
       const buttons = Array.from(dialog.querySelectorAll('button'));
       const closed = firstValueFrom(TestBed.inject(MatDialog).afterAllClosed);
       buttons.find(button => button.textContent.trim() === label)!.click();
@@ -798,28 +834,56 @@ describe('AdminAppComponent', () => {
     const url = `${happingBarsUrl}/store-a/posts`;
     const deletion = (id: string) => http.expectOne({ method: 'DELETE', url: `${url}/${id}` });
     const progress = () => page.querySelector<HTMLElement>('.post-thread > mat-spinner');
-    return { ...detail, show, posts, respond, deletion, progress, url };
+    return { ...detail, show, posts, mark, respond, deletion, progress, url };
   }
 
-  it('確認後だけ対象の投稿を削除し、失敗時は投稿を残し、成功時は再取得せず対象だけを取り除く', async () => {
+  it('削除アイコンでは削除設定だけを行い、取り消すまで来店情報を入力できない', async () => {
+    const { fixture, page, http, mark } = await openPostList();
+    const post = page.querySelectorAll<HTMLElement>('.post')[1];
+    const pending = () => page.querySelector('.post-pending')?.textContent.trim();
+    const date = post.querySelector<HTMLInputElement>('.visit-date input')!;
+    const counts = post.querySelector('app-visit-counts')!;
+    mark(2);
+    expect(document.querySelector('app-delete-confirmation-dialog')).toBeNull();
+    http.expectNone(req => req.method === 'DELETE');
+    expect(pending()).toBe('削除設定 1件');
+    expect(post.classList).toContain('post-deleted');
+    expect(getComputedStyle(post.querySelector('.post-content')!).textDecorationLine).toBe('line-through');
+    expect(date.disabled).toBe(true);
+    expect(counts.hasAttribute('inert')).toBe(true);
+    expect(bulkSaveButton(page).disabled).toBe(false);
+
+    post.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2の削除を取り消す"]')!.click();
+    fixture.detectChanges();
+    expect(pending()).toBe('編集中・削除設定の投稿はありません');
+    expect(post.classList).not.toContain('post-deleted');
+    expect(date.disabled).toBe(false);
+    expect(counts.hasAttribute('inert')).toBe(false);
+    expect(post.querySelector('button[aria-label="投稿No.2を削除"]')).not.toBeNull();
+    expect(bulkSaveButton(page).disabled).toBe(true);
+  });
+
+  it('一括保存の確認後だけ削除設定した投稿を削除し、失敗時は削除設定を残し、成功時は再取得せず対象だけを取り除く', async () => {
     const toasts = spyOnToasts();
-    const { fixture, page, http, respond, deletion, progress, url } = await openPostList();
-    const target = page.querySelector<HTMLButtonElement>('button[aria-label="投稿No.2を削除"]')!;
+    const { fixture, page, http, show, mark, respond, deletion, progress, url } = await openPostList();
+    mark(2);
     await respond('キャンセル');
     http.expectNone(req => req.method === 'DELETE');
+    expect(page.querySelectorAll('.post-deleted')).toHaveLength(1);
     await respond('OK');
     expect(progress()?.getAttribute('aria-label')).toBe('投稿を削除中');
-    expect(target.disabled).toBe(true);
-    expect(page.querySelectorAll('.post [appListDelete]:disabled')).toHaveLength(2);
+    expect(page.querySelectorAll('.post .post-row-action:disabled')).toHaveLength(2);
+    expect(bulkSaveButton(page).disabled).toBe(true);
+    expect(show.disabled).toBe(true);
+    expect(page.querySelector<HTMLButtonElement>('.manual-run-button')!.disabled).toBe(true);
     expect(page.querySelector('.post-count')?.textContent).toBe('2件');
     expect(toasts()).toEqual([]);
     deletion('post-b').flush(null, { status: 500, statusText: 'Error' });
     expect(toasts()).toEqual([['削除に失敗しました', 'error-toast']]);
     fixture.detectChanges();
     expect(progress()).toBeNull();
-    expect(page.querySelector('.post-list [role="alert"]')?.textContent).toContain('削除できません');
+    expect(page.querySelector('.post-deleted [role="alert"]')?.textContent).toContain('削除できませんでした');
     expect(page.querySelectorAll('.post')).toHaveLength(2);
-    expect(target.disabled).toBe(false);
     await respond('OK');
     deletion('post-b').flush(null, { status: 204, statusText: 'No Content' });
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
@@ -833,8 +897,52 @@ describe('AdminAppComponent', () => {
     expect(page.querySelector('.post-list [role="alert"]')).toBeNull();
   });
 
+  it('編集と削除設定をまとめて保存し、失敗した投稿だけをやり直せる', async () => {
+    const toasts = spyOnToasts();
+    const { fixture, page, http, url, show, posts, mark, respond, deletion } = await openPostList();
+    const visit = { visitDate: '2026-12-01', maleCount: 1, femaleCount: 0, unknownGenderCount: 0 };
+    show.click();
+    fixture.detectChanges();
+    postsRequest().flush(
+      [1, 2, 3].map(no => ({ ...posts[0], id: `post-${no}`, internalNo: String(no), visits: [visit] })),
+    );
+    fixture.detectChanges();
+    page.querySelector<HTMLButtonElement>('button[aria-label="女性を1人増やす"]')!.click();
+    fixture.detectChanges();
+    mark(2);
+    mark(3);
+    expect(page.querySelector('.post-edited')?.textContent).toBe('編集中 1件');
+    expect(page.querySelector('.post-deletions')?.textContent).toBe('削除設定 2件');
+
+    await respond('OK', { deletions: 2, registrations: 1 });
+    const saved = http.expectOne({ method: 'PUT', url: `${url}/post-1/visits` });
+    expect(saved.request.body).toEqual({ ...visit, femaleCount: 1 });
+    saved.flush(null, { status: 204, statusText: 'No Content' });
+    deletion('post-2').flush(null, { status: 204, statusText: 'No Content' });
+    expect(toasts()).toEqual([]);
+    deletion('post-3').flush(null, { status: 500, statusText: 'Server Error' });
+    visitSummaryRequest().flush(visit);
+    fixture.detectChanges();
+    expect(toasts()).toEqual([['保存に失敗しました', 'error-toast']]);
+    expect(Array.from(page.querySelectorAll('.post-meta > span:last-child'), el => el.textContent)).toEqual([
+      'No.1',
+      'No.3',
+    ]);
+    expect(page.querySelector('.post-edited')).toBeNull();
+
+    // 別の画面で削除済みの投稿も、削除できたものとして扱う。
+    await respond('OK');
+    http.expectNone(`${url}/post-1/visits`);
+    deletion('post-3').flush(null, { status: 404, statusText: 'Not Found' });
+    visitSummaryRequest().flush(visit);
+    fixture.detectChanges();
+    expect(toasts().at(-1)).toEqual(['削除に成功しました', 'success-toast']);
+    expect(page.querySelectorAll('.post')).toHaveLength(1);
+  });
+
   it('削除中はスクロールしても一覧の見えている部分の中央にスピナーを表示する', async () => {
-    const { fixture, page, respond, deletion, progress } = await openPostList();
+    const { fixture, page, mark, respond, deletion, progress } = await openPostList();
+    mark(2);
     await respond('OK');
     const thread = page.querySelector<HTMLElement>('.post-thread')!;
     const bounds = vi.spyOn(thread, 'getBoundingClientRect');
@@ -856,15 +964,16 @@ describe('AdminAppComponent', () => {
   it.each([
     ['残っていれば投稿Noまでの解析を選べる', true],
     ['残っていなければ投稿Noまでの解析を選べない', false],
-  ])('一覧の最後の投稿を削除すると投稿は再取得せず0件を表示し、ほかの日の投稿が%s', async (_, hasBbsPosts) => {
-    const { fixture, page, http, respond, deletion, show, posts, progress } = await openPostList();
+  ])('一覧の投稿をすべて削除すると投稿は再取得せず0件を表示し、ほかの日の投稿が%s', async (_, hasBbsPosts) => {
+    const { fixture, page, http, mark, respond, deletion, show, posts, progress } = await openPostList();
     const radio = await postNoRadio(fixture);
     expect(await radio.isChecked()).toBe(true);
-    await respond('OK');
+    mark(1);
+    mark(2);
+    await respond('OK', { deletions: 2 });
     deletion('post-b').flush(null);
-    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     fixture.detectChanges();
-    await respond('OK', 1);
+    http.expectNone(happingBarsUrl);
     deletion('post-a').flush(null);
     visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
     http.expectOne(happingBarsUrl).flush([{ id: 'store-a', name: '店舗A', hasBbsPosts }]);
@@ -878,20 +987,6 @@ describe('AdminAppComponent', () => {
     postsRequest().flush(posts);
     fixture.detectChanges();
     expect(page.querySelectorAll('.post')).toHaveLength(2);
-  });
-
-  it('再取得中に削除が完了しても古い応答で投稿が復活しない', async () => {
-    const { fixture, page, respond, deletion, show, posts } = await openPostList();
-    await respond('OK');
-    show.click();
-    fixture.detectChanges();
-    const pending = postsRequest();
-    deletion('post-b').flush(null);
-    visitSummaryRequest().flush({ maleCount: 0, femaleCount: 0, unknownGenderCount: 0 });
-    pending.flush(posts);
-    fixture.detectChanges();
-    expect(page.querySelectorAll('.post')).toHaveLength(1);
-    expect(page.querySelector('.post-meta')?.textContent).toContain('No.1');
   });
 
   it('投稿の取得失敗と0件を区別し、表示ボタンで再試行できる', async () => {
