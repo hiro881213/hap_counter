@@ -3,12 +3,17 @@ import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
 import { businessDate, dayMs } from '../shared/business-date.ts';
 import { childPageUrl, loadBbsHtml, paragraphsText } from './html-page.ts';
-import { eligibleAuthor, isInRange, japanTime, parseAuthorSymbol, parseInternalNo } from './post-fields.ts';
+import {
+  anonymousName,
+  eligibleAuthor,
+  isInRange,
+  japanTime,
+  parseAuthorSymbol,
+  parseInternalNo,
+} from './post-fields.ts';
 
 /** 店舗がコメントへの返信とお知らせに使う投稿者名。 */
 const staffName = 'miyako';
-/** 投稿者名が未入力のコメントに使う名前。 */
-const anonymousName = '名無し';
 /** 非公開のコメントの本文。来店予告の内容は読めない。 */
 const privateComment = 'このコメントは管理人のみ閲覧できます';
 

@@ -2,7 +2,7 @@ import type { CheerioAPI } from 'cheerio/slim';
 import * as v from 'valibot';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { ReplyBbs } from '../model/bbs-post.ts';
-import { addDays, businessDate, isCalendarDate } from '../shared/business-date.ts';
+import { addDays, businessDate, matchedDate } from '../shared/business-date.ts';
 import { parseShape } from '../shared/parse-shape.ts';
 import { loadBbsHtml, paragraphsText } from './html-page.ts';
 import { anonymousName, eligibleAuthor, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
@@ -24,9 +24,6 @@ const fields = {
 
 const eventsSchema = v.array(v.object({ id: v.number(), title: v.object({ rendered: v.string() }) }));
 const popupSchema = v.object({ type: v.literal('success'), content: v.object({ content: v.string() }) });
-
-/** 年月日を YYYY-MM-DD にそろえる。 */
-const toDate = ([, year, month, day]: RegExpMatchArray) => `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
 
 /**
  * 取得日付のイベント、省略した場合は前日・今日・翌日（5:00区切り）のイベントの掲示板を、来店日の順に返す。
@@ -50,17 +47,16 @@ export async function fetchHarnesTokyo(
     eventsSchema,
     JSON.parse(await access(listUrl.href)),
     '掲示板のイベントの一覧が不正です。',
-  ).flatMap(({ id, title }) => {
-    const match = title.rendered.match(/^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?!\d)/);
-    return match ? [{ id, date: toDate(match) }] : [];
-  });
-  if (!targetDate && !events.length) throw new Error('掲示板のイベントが取得できません。');
+  ).map(({ id, title }) => ({
+    id,
+    date: matchedDate(title.rendered.match(/^\s*(\d{4})\/(\d{1,2})\/(\d{1,2})(?!\d)/)),
+  }));
+  // 取得日付で検索した場合は、休業日などで見つからないことがある。
+  if (!targetDate && !events.some(event => event.date)) throw new Error('掲示板のイベントが取得できません。');
 
   const pages: string[] = [];
-  for (const date of dates) {
-    // 休業日にはイベントがない。
-    for (const event of events.filter(event => event.date === date))
-      pages.push(await fetchPopup(url, access, event.id));
+  for (const { id } of dates.flatMap(date => events.filter(event => event.date === date))) {
+    pages.push(await fetchPopup(url, access, id));
   }
   return pages;
 }
@@ -92,9 +88,8 @@ export function parseHarnesTokyo(html: string, excludedAuthors: readonly string[
   };
   const text = (root: ReturnType<CheerioAPI>, id: string) => field(root, id).text().trim();
 
-  const date = text($.root(), fields.eventDate).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
-  const visitDate = date && toDate(date);
-  if (!isCalendarDate(visitDate)) throw new Error('掲示板のイベントの日付が取得できません。');
+  const visitDate = matchedDate(text($.root(), fields.eventDate).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/));
+  if (!visitDate) throw new Error('掲示板のイベントの日付が取得できません。');
   // 投稿がないイベントにも、投稿の一覧の枠はある。
   const list = $('.jet-listing-grid__items[data-queried-id]');
   const eventNo = parseInternalNo(list.attr('data-queried-id')?.match(/^(\d+)\|/)?.[1]);

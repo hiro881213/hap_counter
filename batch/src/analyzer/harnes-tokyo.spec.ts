@@ -1,43 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
+import { analyzeVisitors } from '../service/analyze-visitors.ts';
+import { popupHtml } from './harnes-tokyo-testing.ts';
 import { fetchHarnesTokyo, parseHarnesTokyo } from './harnes-tokyo.ts';
 
 const bbsUrl = new URL('https://harnes.tokyo/event-calendar/');
-
-interface Post {
-  no: number;
-  date?: string;
-  title?: string;
-  name?: string;
-  gender?: string;
-  body?: string;
-}
-
-const field = (id: string, value: string) => `
-  <div class="elementor-element elementor-element-${id} elementor-widget" data-id="${id}"><div class="elementor-widget-container">
-    <div class="jet-listing jet-listing-dynamic-field display-inline"><div class="jet-listing-dynamic-field__inline-wrap"><div class="jet-listing-dynamic-field__content" >${value}</div></div></div>
-  </div></div>`;
-
-const postHtml = ({
-  no,
-  date = '2026.12.28 12:00',
-  title = '昼',
-  name = 'もも',
-  gender = '(女性)',
-  body = '<p>伺います</p>\n',
-}: Post) => `
-  <div class="jet-listing-grid__item jet-listing-dynamic-post-${no}" data-post-id="${no}"><style>.elementor-545{}</style>
-    ${field('5f7d5d6', title)}${field('8917014', date)}
-    <h2 class="elementor-heading-title">投稿者: </h2>${field('6e03b9e', name)}${field('7faab5a', gender)}${field('5a8a0d8', body)}
-  </div>`;
-
-/** 実際の掲示板と同じ形の、イベントのポップアップを作る。 */
-const popup = (posts: Post[], date = '2026年12月28日(月)') => `<style>#jet-popup-334{}</style>
-  <div class="elementor elementor-334">${field('e1fecb8', date)}<p>お知らせ</p>
-    <div class="jet-listing-grid jet-listing"><div class="${posts.length ? '' : 'jet-listing-not-found '}jet-listing-grid__items" data-queried-id="2116|WP_Post">${
-      posts.map(postHtml).join('') || 'まだコメントはありません'
-    }</div></div></div>`;
 
 const events = [
   [2247, '2027/1/3　'],
@@ -106,7 +74,7 @@ test('イベントの一覧や内容を取得できない場合は失敗とす�
 });
 
 test('イベントの日付を来店日として、店舗のお知らせと除外投稿者を除いた来店予告を表示順に返す', () => {
-  const html = popup([
+  const html = popupHtml([
     { no: 27650, date: '2026.12.20 17:31', name: 'A &amp;S', body: '<p>昼に<br>\n伺います</p>\n<p>楽しみです</p>\n' },
     { no: 27651, title: '', name: 'はる(髭)', gender: '(男性)' },
     { no: 27652, name: 'k&amp;h', gender: '(カップル)' },
@@ -144,16 +112,64 @@ test('イベントの日付を来店日として、店舗のお知らせと除�
   );
 });
 
+test('店舗のお知らせとみなすのは投稿者名のない投稿だけとし、読めない投稿日時は null にする', () => {
+  const { posts } = parseHarnesTokyo(
+    popupHtml([
+      { no: 1, title: 'スタッフさんに会いに', date: '2026.02.29 12:00' },
+      { no: 2, name: ' ', title: '夜スタッフ' },
+      { no: 3, name: '', title: '夜', date: '' },
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    posts.map(({ internalNo, postedAt }) => [internalNo, postedAt]),
+    [
+      ['1', null],
+      ['3', null],
+    ],
+  );
+});
+
+test('タイトルだけの投稿も、イベントの日付の来店として人数を数える', async () => {
+  const { events, posts } = parseHarnesTokyo(
+    popupHtml([
+      { no: 1, title: '初めて夜伺います', gender: '(男性)', body: '' },
+      { no: 2, title: '行けなくなりました', body: '' },
+      { no: 3, title: '', body: '' },
+    ]),
+    [],
+  );
+  const { male, counted, review } = await analyzeVisitors({
+    dryRun: true,
+    findPosts: async () =>
+      posts.map(post => ({
+        ...post,
+        id: post.internalNo,
+        storeId: 'store',
+        createdAt: new Date(),
+        eventDate: events[0].visitDate,
+      })),
+  });
+  assert.deepEqual([male, counted], [1, 1]);
+  assert.deepEqual(
+    review.map(({ internalNo, reason }) => [internalNo, reason]),
+    [
+      ['2', '取消・不参加の可能性'],
+      ['3', '来店の記載なし'],
+    ],
+  );
+});
+
 test('投稿がないイベントは、投稿なしとして返す', () => {
-  assert.deepEqual(parseHarnesTokyo(popup([], '2027年1月3日(日)'), []), {
+  assert.deepEqual(parseHarnesTokyo(popupHtml([], { date: '2027年1月3日(日)' }), []), {
     events: [{ internalNo: '2116', visitDate: '2027-01-03' }],
     posts: [],
   });
 });
 
 test('日付や投稿の項目を読めない場合は失敗とする', () => {
-  assert.throws(() => parseHarnesTokyo(popup([], '準備中'), []), /イベントの日付が取得できません/);
+  assert.throws(() => parseHarnesTokyo(popupHtml([], { date: '準備中' }), []), /イベントの日付が取得できません/);
   assert.throws(() => parseHarnesTokyo('<p>準備中</p>', []), /項目が取得できません/);
-  const html = popup([{ no: 1 }]).replaceAll('elementor-element-6e03b9e', '');
+  const html = popupHtml([{ no: 1 }]).replaceAll('elementor-element-6e03b9e', '');
   assert.throws(() => parseHarnesTokyo(html, []), /項目が取得できません/);
 });

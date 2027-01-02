@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeArticleBbs } from '../analyzer/article-bbs-testing.ts';
+import { popupHtml } from '../analyzer/harnes-tokyo-testing.ts';
 import { threadBbsHtml } from '../analyzer/thread-bbs-testing.ts';
 import type { RequestBody } from '../model/bbs-analytics.ts';
 import type { BbsPost, ReplyBbs } from '../model/bbs-post.ts';
@@ -460,19 +461,9 @@ test('B_DASH は日ごとのスレッドをイベントとして、登録済み�
 });
 
 test('HARNES_TOKYO は日ごとのイベントと来店予告をまとめて保存し、登録済みの投稿Noより古い投稿も含める', async t => {
-  const field = (id: string, value: string) =>
-    `<div class="elementor-element-${id}"><div class="jet-listing-dynamic-field__content">${value}</div></div>`;
-  const popup = (no: number, date: string, ...postNos: number[]) => `${field('e1fecb8', date)}
-    <div class="jet-listing-grid__items" data-queried-id="${no}|WP_Post">${postNos
-      .map(
-        postNo => `<div class="jet-listing-grid__item" data-post-id="${postNo}">${field('5f7d5d6', '夜')}
-          ${field('8917014', '2026.12.01 12:00')}${field('6e03b9e', 'もも')}${field('7faab5a', '(女性)')}
-          ${field('5a8a0d8', '<p>行きます</p>')}</div>`,
-      )
-      .join('')}</div>`;
   const pages = new Map([
-    ['45', popup(45, '2026年12月1日(火)', 9, 6)],
-    ['46', popup(46, '2026年12月1日(火)', 8)],
+    ['45', popupHtml([{ no: 9 }, { no: 6 }], { no: 45, date: '2026年12月1日(火)' })],
+    ['46', popupHtml([{ no: 8 }], { no: 46, date: '2026年12月1日(火)' })],
   ]);
   const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
   const result = await analyzeBbs(id, {
