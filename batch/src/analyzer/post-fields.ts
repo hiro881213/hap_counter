@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import type { AnalysisRange } from '../model/bbs-analytics.ts';
 import type { BbsPost } from '../model/bbs-post.ts';
-import { businessDate } from '../shared/business-date.ts';
+import { addDays, businessDate } from '../shared/business-date.ts';
 import { parseShape } from '../shared/parse-shape.ts';
 
 /** 投稿者名が未入力の投稿に使う名前。 */
@@ -79,6 +79,15 @@ export function isInRange(
 ): boolean {
   if (latestSavedNo && !isNewerNo(internalNo, latestSavedNo)) return false;
   return !targetDate || (!!postedAt && businessDate(postedAt) === targetDate);
+}
+
+/**
+ * 来店日ごとに分かれた掲示板で、取得する来店日を古い順に返す。取得日付を省略した場合は前日・今日・翌日（5:00区切り）とする。
+ * 営業終了までに付いた投稿と、前もって書き込まれた投稿も取得するため、前日と翌日を含める。
+ */
+export function visitDatesToFetch({ targetDate }: AnalysisRange, now: Date): string[] {
+  const today = businessDate(now);
+  return targetDate ? [targetDate] : [addDays(today, -1), today, addDays(today, 1)];
 }
 
 /**

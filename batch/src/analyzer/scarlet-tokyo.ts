@@ -1,9 +1,9 @@
 import * as v from 'valibot';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { ReplyBbs } from '../model/bbs-post.ts';
-import { addDays, businessDate, isCalendarDate } from '../shared/business-date.ts';
+import { isCalendarDate } from '../shared/business-date.ts';
 import { parseShape } from '../shared/parse-shape.ts';
-import { eligibleAuthor, parseGender, parseInternalNo, parseVisitTime } from './post-fields.ts';
+import { eligibleAuthor, parseGender, parseInternalNo, parseVisitTime, visitDatesToFetch } from './post-fields.ts';
 
 /** 店舗のお知らせ（スカーレットSTAFF）と、来店予告への自動返信（STAFF）の投稿者名。 */
 const staffName = /staff/i;
@@ -31,12 +31,11 @@ const commentsSchema = v.object({
 export async function fetchScarletTokyo(
   url: URL,
   access: AccessBbs,
-  { targetDate }: AnalysisRange,
+  range: AnalysisRange,
   now = new Date(),
 ): Promise<string[]> {
-  const today = businessDate(now);
   const pages: string[] = [];
-  for (const date of targetDate ? [targetDate] : [addDays(today, -1), today, addDays(today, 1)]) {
+  for (const date of visitDatesToFetch(range, now)) {
     const commentsUrl = new URL('/api/comments', url);
     commentsUrl.searchParams.set('date', date);
     pages.push(await access(commentsUrl.href));
