@@ -1,5 +1,6 @@
 @use '../../shared/admin-page';
 @use '../../shared/admin-list/row-actions';
+@use '../store-list/deleted-post';
 
 :host {
   // 店舗一覧と同じく画面の高さに収め、残りの高さを一覧に渡す。
@@ -261,9 +262,7 @@ app-visit-counts {
   .post-author,
   .post-title,
   .post-content {
-    text-decoration-line: line-through;
-    text-decoration-thickness: 2px;
-    text-decoration-color: var(--color-danger);
+    @include deleted-post.strikethrough;
   }
 }
 

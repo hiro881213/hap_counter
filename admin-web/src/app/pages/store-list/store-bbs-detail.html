@@ -108,13 +108,24 @@
         </div>
         <app-visit-summary [summary]="visitSummary" />
         @if (list && list.items.length) {
-          @let edited = list.edited();
+          @let editedCount = list.edited().length;
+          @let deletionCount = list.deletions().length;
           <div class="post-save">
-            <span class="post-edited" role="status" [class.empty]="!edited.length">{{ edited.length ? '編集中 ' + edited.length + '件' : '編集中の投稿はありません' }}</span>
-            <!-- 編集中の投稿があるときだけ押せる。 -->
+            <span class="post-pending" role="status">
+              @if (editedCount) {
+                <span class="post-edited">編集中 {{ editedCount }}件</span>
+              }
+              @if (deletionCount) {
+                <span class="post-deletions">削除設定 {{ deletionCount }}件</span>
+              }
+              @if (!editedCount && !deletionCount) {
+                編集中・削除設定の投稿はありません
+              }
+            </span>
+            <!-- 編集中または削除設定した投稿があるときだけ押せる。 -->
             <button mat-flat-button type="button"
-              [disabled]="!canSave(edited) || savingVisit || running() || deleteState() === 'deleting'"
-              (click)="saveVisits(store.id, edited)">{{ savingVisit ? '保存中…' : '一括保存' }}</button>
+              [disabled]="!canSave(list) || savingVisit || running()"
+              (click)="saveAll(store.id, list, detail)">{{ savingVisit ? '保存中…' : '一括保存' }}</button>
           </div>
         }
         @if (list?.failed) {
@@ -128,11 +139,8 @@
             }
           </p>
         } @else if (list || !running()) {
-          @if (list && deleteState() === 'failed') {
-            <p role="alert">投稿を削除できませんでした。「表示」で一覧を更新してから再度お試しください。</p>
-          }
           <div #thread class="post-thread">
-            @if (!running() && (!list || deleteState() === 'deleting')) {
+            @if (!running() && (!list || list.deleting())) {
               <mat-spinner [diameter]="48" [attr.aria-label]="list ? '投稿を削除中' : '投稿を読み込み中'"
                 [class.post-progress]="!!list" [style.top.px]="list ? visibleCenter(thread, viewportHeight | async) : null" />
             }
@@ -142,18 +150,24 @@
                   @let editor = post.editor;
                   @let saving = editor.saving();
                   @let postEdited = editor.edited();
-                  <article class="post" [class.post-editing]="postEdited">
+                  @let deletion = post.deletion();
+                  @let deleted = deletion !== 'none';
+                  <article class="post" [class.post-editing]="postEdited" [class.post-deleted]="deleted">
                     <div class="post-author-actions">
                       <svg [appPostAvatar]="post.authorType"></svg>
-                      <!-- 解析エラー投稿一覧と同じく、編集中の投稿は削除アイコンを編集の取り消しボタンに切り替える。 -->
-                      @if (postEdited) {
+                      <!-- 解析エラー投稿一覧と同じく、削除設定・編集中の投稿は削除アイコンを操作の取り消しボタンに切り替える。 -->
+                      @if (deleted) {
+                        <button appListUndo class="post-row-action" matTooltip="削除を取り消す"
+                          [attr.aria-label]="'投稿No.' + post.internalNo + 'の削除を取り消す'"
+                          [disabled]="savingVisit" (click)="toggleDeleted(post)"></button>
+                      } @else if (postEdited) {
                         <button appListUndo class="post-row-action" matTooltip="編集を取り消す"
                           [attr.aria-label]="'投稿No.' + post.internalNo + 'の編集を取り消す'"
                           [disabled]="saving" (click)="editor.reset()"></button>
                       } @else {
                         <button appListDelete class="post-row-action" matTooltip="投稿を削除"
                           [attr.aria-label]="'投稿No.' + post.internalNo + 'を削除'"
-                          [disabled]="deleteState() === 'deleting' || running() || savingVisit" (click)="deletePost(store.id, post, list.items.length === 1 ? detail : null)"></button>
+                          [disabled]="running() || savingVisit" (click)="toggleDeleted(post)"></button>
                       }
                     </div>
                     <div class="post-body">
@@ -176,13 +190,15 @@
                         <div class="visit-controls">
                           <mat-form-field class="visit-date" appearance="outline" subscriptSizing="dynamic">
                             <mat-label>来店年月日</mat-label>
-                            <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="saving"
+                            <input matInput readonly [matDatepicker]="visitPicker" [value]="editor.date()" [disabled]="saving || deleted"
                               (dateChange)="editor.select($event.value)" (click)="visitPicker.open()" />
                             <mat-datepicker-toggle matIconSuffix [for]="visitPicker" aria-label="来店年月日を選択" />
                             <mat-datepicker #visitPicker />
                           </mat-form-field>
-                          <app-visit-counts [editor]="editor" />
-                          @if (editor.state() === 'failed') {
+                          <app-visit-counts [editor]="editor" [class.disabled]="deleted" [attr.inert]="deleted ? '' : null" />
+                          @if (deletion === 'failed') {
+                            <span role="alert">削除できませんでした。もう一度お試しください。</span>
+                          } @else if (editor.state() === 'failed') {
                             <span role="alert">保存できませんでした。もう一度お試しください。</span>
                           } @else if (postEdited && !editor.date()) {
                             <span role="alert">来店年月日を選択すると保存できます。</span>

@@ -1,8 +1,7 @@
 import { BbsHtmlViewerComponent } from './bbs-html-viewer';
 import { AsyncPipe, DatePipe, formatDate } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, computed, DestroyRef, inject, signal, type WritableSignal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal, type Signal, type WritableSignal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatDialog } from '@angular/material/dialog';
@@ -33,12 +32,12 @@ import {
 import { ListDeleteButtonComponent } from '../../shared/admin-list/list-delete-button';
 import { ListUndoButtonComponent } from '../../shared/admin-list/list-undo-button';
 import { AutoAnimateDirective } from '../../shared/auto-animate';
-import { confirmDelete } from '../../shared/dialogs/delete-confirmation-dialog';
 import { provideJapaneseDateAdapter } from '../../shared/date-adapter';
 import { currentPostDate } from '../../shared/post-date';
 import { Toast } from '../../shared/toast';
 import { closeAnalysisProgress, openAnalysisProgress } from './analysis-progress-dialog';
 import { analyzeBbs, analyzeVisitors, type BbsAnalysisRange } from './bbs-analysis-api';
+import { confirmPostDeletions, deleteBbsPost } from './bbs-post-deletion';
 import { saveBbsVisit } from './bbs-visit-api';
 import { type AnalysisStepState } from './analysis-step';
 import { AnalysisStatusComponent, analysisStatusLabels } from './analysis-status';
@@ -47,14 +46,7 @@ import { toDate, VisitEditor } from './visit-editor';
 import { VisitCountsComponent } from './visit-counts';
 import { VisitSummaryComponent, type VisitSummary } from './visit-summary';
 import { ExcludedAuthorsComponent } from './excluded-authors';
-import {
-  bbsPostUrl,
-  happingBarsUrl,
-  type BbsPost,
-  type BbsPostDateType,
-  type BbsVisit,
-  type HappingBar,
-} from './store-record';
+import { happingBarsUrl, type BbsPost, type BbsPostDateType, type BbsVisit, type HappingBar } from './store-record';
 
 interface AnalysisResult {
   runFailed: boolean;
@@ -83,7 +75,32 @@ type DetailAction = { type: 'refresh'; result: AnalysisResult } | AnalyzeAction;
 type EditablePost = Omit<BbsPost, 'analysisStatus'> & {
   editor: VisitEditor;
   analysisStatus: WritableSignal<BbsPost['analysisStatus']>;
+  /** 一括保存で削除する設定と、その削除の状態。失敗した投稿は削除設定のまま残し、やり直せるようにする。 */
+  deletion: WritableSignal<'none' | 'marked' | 'deleting' | 'deleted' | 'failed'>;
 };
+
+interface PostList {
+  readonly items: readonly EditablePost[];
+  readonly edited: Signal<readonly EditablePost[]>;
+  /** 削除設定した投稿。 */
+  readonly deletions: Signal<readonly EditablePost[]>;
+  readonly deleting: Signal<boolean>;
+  /** 来店情報の保存中、または投稿の削除中か。 */
+  readonly saving: Signal<boolean>;
+  readonly failed: boolean;
+}
+
+function createPostList(items: readonly EditablePost[], failed = false): PostList {
+  const deleting = computed(() => items.some(post => post.deletion() === 'deleting'));
+  return {
+    items,
+    edited: computed(() => items.filter(post => post.editor.edited())),
+    deletions: computed(() => items.filter(post => post.deletion() !== 'none')),
+    deleting,
+    saving: computed(() => deleting() || items.some(post => post.editor.saving())),
+    failed,
+  };
+}
 
 interface StoreBbsDetail extends AnalysisResult {
   store: HappingBar | undefined;
@@ -137,8 +154,6 @@ export class StoreBbsDetailComponent {
   protected readonly displayed = signal<{ date: Date; dateType: BbsPostDateType } | null>(null);
   protected readonly running = signal(false);
   protected readonly progress = signal<AnalysisProgress>({ bbs: 'pending', visitors: 'pending' });
-  protected readonly deleteState = signal<'idle' | 'deleting' | 'failed'>('idle');
-  private readonly destroyRef = inject(DestroyRef);
   private readonly actions = new Subject<DetailAction>();
   private readonly http = inject(HttpClient);
   private readonly dialog = inject(MatDialog);
@@ -151,7 +166,6 @@ export class StoreBbsDetailComponent {
     return this.reloadPosts.pipe(
       startWith(undefined),
       switchMap(() => {
-        if (this.deleteState() === 'failed') this.deleteState.set('idle');
         const search = this.displayed() ?? { date: initialDate, dateType: 'POSTED' };
         const date = formatDate(search.date, 'yyyy-MM-dd', 'en-US');
         const dateType = search.dateType;
@@ -160,9 +174,10 @@ export class StoreBbsDetailComponent {
           .get<BbsPost[]>(`${happingBarsUrl}/${storeId}/posts`, { params: { date, dateType } })
           .pipe(
             map(items =>
-              items.map(post => ({
+              items.map((post): EditablePost => ({
                 ...post,
                 analysisStatus: signal(post.analysisStatus),
+                deletion: signal('none'),
                 // 来店情報がないイベントへの返信は、イベントの来店日を初期値にする。
                 editor: new VisitEditor(post.visits, {
                   preferredDate: visitDate,
@@ -178,16 +193,8 @@ export class StoreBbsDetailComponent {
           startWith(null),
         );
         return combineLatest([posts, deletions]).pipe(
-          map(([loaded]) => {
-            const items = deletedIds.size ? loaded.filter(post => !deletedIds.has(post.id)) : loaded;
-            return {
-              items,
-              edited: computed(() => items.filter(post => post.editor.edited())),
-              saving: computed(() => items.some(post => post.editor.saving())),
-              failed: false,
-            };
-          }),
-          catchError(() => of({ items: [], edited: signal([]), saving: signal(false), failed: true })),
+          map(([loaded]) => createPostList(loaded.filter(post => !deletedIds.has(post.id)))),
+          catchError(() => of(createPostList([], true))),
           startWith(null),
         );
       }),
@@ -224,19 +231,48 @@ export class StoreBbsDetailComponent {
     return (visibleTop + visibleBottom) / 2 - top;
   }
 
-  /** 来店年月日を入力済みの投稿があれば、一括保存できる。 */
-  protected canSave(edited: readonly EditablePost[]): boolean {
-    return edited.some(({ editor }) => editor.date());
+  /** 来店年月日を入力済みの編集中の投稿か、削除設定した投稿があれば、一括保存できる。 */
+  protected canSave({ edited, deletions }: PostList): boolean {
+    return deletions().length > 0 || edited().some(({ editor }) => editor.date());
+  }
+
+  /** 削除設定と取り消しを切り替える。一括保存するまでは削除しない。 */
+  protected toggleDeleted({ deletion }: EditablePost): void {
+    deletion.update(state => (state === 'none' ? 'marked' : 'none'));
   }
 
   /**
-   * 編集中の投稿の来店情報をまとめて保存する。来店年月日が未入力の投稿は保存せず、編集中のまま残す。
-   * 1件失敗しても残りは保存し、失敗した投稿だけをやり直せるようにする。画面を離れても、始めた保存は最後まで行う。
+   * 編集中の投稿の来店情報を保存し、削除設定した投稿を削除する。削除する投稿があるときだけ確認する。
+   * 来店年月日が未入力の投稿は保存せず、編集中のまま残す。
    */
-  protected saveVisits(storeId: string, edited: readonly EditablePost[]): void {
-    const requests = edited.flatMap(({ id, editor, analysisStatus }) => {
-      const visit = editor.value();
-      if (!visit || editor.saving()) return [];
+  protected saveAll(storeId: string, list: PostList, detail: StoreBbsDetail): void {
+    const deletions = list.deletions();
+    const registrations = list.edited().flatMap(post => {
+      const visit = post.editor.value();
+      return visit ? [{ post, visit }] : [];
+    });
+    const save = () =>
+      this.save(storeId, registrations, deletions, () => {
+        // 一覧の投稿をすべて削除した場合は、保存済みの投稿が残っているかを確認し直す。
+        if (list.items.every(post => post.deletion() === 'deleted')) this.refresh(detail);
+      });
+    if (!deletions.length) {
+      save();
+      return;
+    }
+    confirmPostDeletions(this.dialog, deletions.length, registrations.length)
+      .pipe(filter(confirmed => !!confirmed))
+      .subscribe(save);
+  }
+
+  /** 1件失敗しても残りは処理し、失敗した投稿だけをやり直せるようにする。画面を離れても、始めた処理は最後まで行う。 */
+  private save(
+    storeId: string,
+    registrations: readonly { post: EditablePost; visit: BbsVisit }[],
+    deletions: readonly EditablePost[],
+    completed: () => void,
+  ): void {
+    const saves = registrations.map(({ post: { id, editor, analysisStatus }, visit }) => {
       editor.state.set('saving');
       return saveBbsVisit(this.http, storeId, id, visit).pipe(
         tap(saved => {
@@ -247,41 +283,22 @@ export class StoreBbsDetailComponent {
         }),
       );
     });
-    forkJoin(requests).subscribe(results => {
-      if (results.some(Boolean)) this.reloadVisitSummary.next();
-      if (results.every(Boolean)) this.toast.success('保存');
-      else this.toast.failure('保存');
-    });
-  }
-
-  /** 一覧の最後の投稿を削除する場合は、保存済みの投稿が残っているかを確認し直すため detail を渡す。 */
-  protected deletePost(storeId: string, post: EditablePost, detail: StoreBbsDetail | null): void {
-    confirmDelete(this.dialog, {
-      title: '投稿を削除',
-      name: [`No.${post.internalNo} ${post.authorName}`, post.title].filter(Boolean).join(' ／ '),
-      description: 'この投稿に紐づく来店情報も削除されます。掲示板の元の投稿は残ります。',
-    })
-      .pipe(
-        filter(confirmed => !!confirmed),
-        switchMap(() => {
-          this.deleteState.set('deleting');
-          return this.http.delete<void>(bbsPostUrl(storeId, post.id));
+    const deletes = deletions.map(({ id, deletion }) => {
+      deletion.set('deleting');
+      return deleteBbsPost(this.http, storeId, id).pipe(
+        tap(deleted => {
+          deletion.set(deleted ? 'deleted' : 'failed');
+          if (deleted) this.deletedPost.next(id);
         }),
-        takeUntilDestroyed(this.destroyRef),
-      )
-      .subscribe({
-        next: () => {
-          this.deleteState.set('idle');
-          this.deletedPost.next(post.id);
-          if (detail) this.refresh(detail);
-          this.reloadVisitSummary.next();
-          this.toast.success('削除');
-        },
-        error: () => {
-          this.deleteState.set('failed');
-          this.toast.failure('削除');
-        },
-      });
+      );
+    });
+    forkJoin([...saves, ...deletes]).subscribe(results => {
+      completed();
+      if (results.some(Boolean)) this.reloadVisitSummary.next();
+      const action = registrations.length ? '保存' : '削除';
+      if (results.every(Boolean)) this.toast.success(action);
+      else this.toast.failure(action);
+    });
   }
 
   protected showPosts(): void {

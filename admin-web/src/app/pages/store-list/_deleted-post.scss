@@ -1,0 +1,6 @@
+// 削除設定した投稿の文字に、太い赤の取り消し線を引く。
+@mixin strikethrough {
+  text-decoration-line: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-danger);
+}
