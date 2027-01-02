@@ -23,6 +23,7 @@ import { fetchRedDragonHonten2, parseRedDragonHonten2 } from './red-dragon-honte
 import { fetchRedDragonHonten, parseRedDragonHonten } from './red-dragon-honten.ts';
 import { fetchRomantic, parseRomantic } from './romantic.ts';
 import { fetchRusk, parseRusk } from './rusk.ts';
+import { fetchScarletTokyo, parseScarletTokyo } from './scarlet-tokyo.ts';
 import { fetchSecondNanba, parseSecondNanba } from './second-nanba.ts';
 import { fetchSpear, parseSpear } from './spear.ts';
 
@@ -214,6 +215,13 @@ const analyzers = new Map<string, BbsAnalyzer>([
       fetch: (url, access, range) => fetchHarnesTokyo(url, access, range),
       parseReplyBbs: parseHarnesTokyo,
       join: joinHtml,
+    },
+  ],
+  [
+    'SCARLET_TOKYO',
+    {
+      fetch: (url, access, range) => fetchScarletTokyo(url, access, range),
+      parseReplyBbs: parseScarletTokyo,
     },
   ],
 ]);
