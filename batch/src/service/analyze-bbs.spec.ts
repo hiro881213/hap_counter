@@ -498,6 +498,65 @@ test('HARNES_TOKYO は日ごとのイベントと来店予告をまとめて保�
   );
 });
 
+test('SCARLET_TOKYO は3日分の来店予告をまとめて保存し、途中の日で失敗したら保存しない', async t => {
+  const page = (url: string) => {
+    const date = new URL(url).searchParams.get('date')!;
+    const createdAt = `${date}T03:00:00.000Z`;
+    return JSON.stringify({
+      success: true,
+      data: [{ PK: `THREAD#${date}`, name: 'もも', gender: 'FEMALE', body: '行きます', createdAt }],
+    });
+  };
+  const saveReplies = t.mock.fn(async (_id: string, _bbs: ReplyBbs) => {});
+  const saveResult = t.mock.fn(async (_id: string, _status: string) => {});
+  const run = (accessBbs: (url: string) => Promise<string>) =>
+    analyzeBbs(id, {
+      findStore: async () => ({
+        ...store,
+        identifier: 'SCARLET_TOKYO',
+        hpBbsUrl: 'https://scarlet.tokyo/',
+        // 登録済みの最大の投稿Noより古い投稿も、未登録なら保存する。
+        latestPostNo: '9999999999999',
+      }),
+      accessBbs,
+      savePosts: async () => assert.fail('個別投稿型の表には保存しない'),
+      saveReplies,
+      saveResult,
+      untilSavedPost: true,
+    });
+
+  const urls: string[] = [];
+  const result = await run(async url => {
+    urls.push(url);
+    return page(url);
+  });
+  assert.equal(urls.length, 3);
+  assert.deepEqual(
+    JSON.parse(result!),
+    urls.map(url => JSON.parse(page(url))),
+  );
+  const [{ events, posts }] = saveReplies.mock.calls.map(call => call.arguments[1]);
+  assert.deepEqual(
+    events.map(event => event.visitDate),
+    urls.map(url => new URL(url).searchParams.get('date')),
+  );
+  assert.deepEqual(
+    posts.map(post => post.eventNo),
+    events.map(event => event.internalNo),
+  );
+
+  let count = 0;
+  await assert.rejects(
+    run(async url => (++count === 3 ? '{"success":false}' : page(url))),
+    /投稿データの形式が不正です/,
+  );
+  assert.equal(saveReplies.mock.callCount(), 1);
+  assert.deepEqual(
+    saveResult.mock.calls.map(call => call.arguments[1]),
+    ['SUCCESS', 'ERROR'],
+  );
+});
+
 test('FILT は来店日ごとのスレッドと返信を全ページ分まとめて保存し、途中のページで失敗したら保存しない', async t => {
   const hpBbsUrl = 'https://filtshibuya.com/bbs/';
   const page = (eventNo: number, visitDate: string, ...replyNos: number[]) => `<div class="bbs-list">

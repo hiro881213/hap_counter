@@ -2,10 +2,17 @@ import type { CheerioAPI } from 'cheerio/slim';
 import * as v from 'valibot';
 import type { AccessBbs, AnalysisRange } from '../model/bbs-analytics.ts';
 import type { ReplyBbs } from '../model/bbs-post.ts';
-import { addDays, businessDate, matchedDate } from '../shared/business-date.ts';
+import { matchedDate } from '../shared/business-date.ts';
 import { parseShape } from '../shared/parse-shape.ts';
 import { loadBbsHtml, paragraphsText } from './html-page.ts';
-import { anonymousName, eligibleAuthor, japanTime, parseGender, parseInternalNo } from './post-fields.ts';
+import {
+  anonymousName,
+  eligibleAuthor,
+  japanTime,
+  parseGender,
+  parseInternalNo,
+  visitDatesToFetch,
+} from './post-fields.ts';
 
 /** イベントカレンダーで日付を選んだときに開く、イベントの詳細と掲示板のポップアップの番号。 */
 const popupId = '334';
@@ -32,12 +39,10 @@ const popupSchema = v.object({ type: v.literal('success'), content: v.object({ c
 export async function fetchHarnesTokyo(
   url: URL,
   access: AccessBbs,
-  { targetDate }: AnalysisRange,
+  range: AnalysisRange,
   now = new Date(),
 ): Promise<string[]> {
-  const today = businessDate(now);
-  const dates = targetDate ? [targetDate] : [addDays(today, -1), today, addDays(today, 1)];
-
+  const { targetDate } = range;
   const listUrl = new URL('/wp-json/wp/v2/event', url);
   listUrl.searchParams.set('per_page', eventsPerPage);
   listUrl.searchParams.set('_fields', 'id,title');
@@ -55,7 +60,7 @@ export async function fetchHarnesTokyo(
   if (!targetDate && !events.some(event => event.date)) throw new Error('掲示板のイベントが取得できません。');
 
   const pages: string[] = [];
-  for (const { id } of dates.flatMap(date => events.filter(event => event.date === date))) {
+  for (const { id } of visitDatesToFetch(range, now).flatMap(date => events.filter(event => event.date === date))) {
     pages.push(await fetchPopup(url, access, id));
   }
   return pages;
@@ -99,8 +104,8 @@ export function parseHarnesTokyo(html: string, excludedAuthors: readonly string[
     const post = $(element);
     const title = text(post, fields.title);
     const name = text(post, fields.authorName);
-    // 店舗は、投稿者名を入力せずに「昼スタッフ」のようなタイトルでお知らせを投稿する。
-    if (!name && title.includes('スタッフ')) continue;
+    // 店舗は、投稿者名を入力せずに「昼スタッフ」のようなタイトルか、「スタッフ○○」の投稿者名でお知らせを投稿する。
+    if (name ? name.startsWith('スタッフ') : title.includes('スタッフ')) continue;
     const authorName = eligibleAuthor(name || anonymousName, excludedAuthors);
     if (!authorName) continue;
 
